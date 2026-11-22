@@ -1,4 +1,4 @@
-import { DecimalPipe, NgClass, NgStyle } from '@angular/common';
+import { NgClass, NgStyle } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -24,7 +24,7 @@ import {
 } from '@db-astro-suite/ui';
 import type { AnnotationKind } from '../../models/annotation-kind.model';
 import type { AnnotationMarkerView } from '../../models/annotation-marker-view.model';
-import { ImageAnnotation } from '../../models/annotation.models';
+import { DistanceMethod, ImageAnnotation } from '../../models/annotation.models';
 import { ViewState } from '../../models/stellar-view.model';
 import { StellarUploadPanelComponent } from '../../panels/stellar-upload/stellar-upload-panel.component';
 import { CardDataService } from '../../services/card-data.service';
@@ -52,7 +52,10 @@ import {
   isAnonymousStar,
   resolveAnnotationRadius,
 } from '../../utils/annotation-star.util';
-import { formatLightYears } from '../../utils/format-distance.util';
+import {
+  formatDistanceSubline,
+  formatMagnitudeSubline,
+} from '../../utils/annotation-subline.util';
 import {
   clampZoom,
   IDENTITY_VIEW,
@@ -76,7 +79,6 @@ import { WHEEL_ZOOM_SENSITIVITY, ZOOM_BUTTON_FACTOR } from './stellar-view.const
   imports: [
     NgClass,
     NgStyle,
-    DecimalPipe,
     BaseCardPreviewComponent,
     StellarUploadPanelComponent,
     IconButtonComponent,
@@ -688,9 +690,20 @@ export class StellarMapPreviewComponent implements OnInit {
     return this.mapData().globalAnnotationSettings.showDistance ?? false;
   }
 
-  /** Compact light-year label for an annotation's distance (empty when unknown). */
-  formatDistance(distanceLy: number | undefined): string {
-    return formatLightYears(distanceLy);
+  /**
+   * Magnitude drawn under a label: one decimal place, followed by its band
+   * when the catalogue gives one ("14.2 B").
+   */
+  formatMagnitude(magnitude: number, band?: string): string {
+    return formatMagnitudeSubline(magnitude, band);
+  }
+
+  /**
+   * Compact light-year label for an annotation's distance, marked `~` when the
+   * distance is an estimate (empty when unknown).
+   */
+  formatDistance(distanceLy: number | undefined, method?: DistanceMethod): string {
+    return formatDistanceSubline(distanceLy, method);
   }
 
   getLabelPosition(xPercent: number, yPercent: number): string {

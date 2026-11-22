@@ -1,4 +1,4 @@
-import { DecimalPipe, NgClass, NgStyle } from '@angular/common';
+import { NgClass, NgStyle } from '@angular/common';
 import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
@@ -1051,6 +1051,18 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
       expect(component.formatDistance(ann.distanceLy)).toBe('24,100 ly');
       expect(component.formatDistance(undefined)).toBe('');
     });
+
+    it('marks an estimated distance with a tilde and leaves a measured one bare', () => {
+      const component = mountComponent();
+      expect(component.formatDistance(2_100_000_000, 'photometric-redshift')).toBe('~2.1 Bly');
+      expect(component.formatDistance(2_100_000_000, 'redshift')).toBe('2.1 Bly');
+    });
+
+    it('appends the band to the magnitude when it is known', () => {
+      const component = mountComponent();
+      expect(component.formatMagnitude(14.2, 'B')).toBe('14.2 B');
+      expect(component.formatMagnitude(14.2)).toBe('14.2');
+    });
   });
 });
 
@@ -1117,7 +1129,6 @@ describe('StellarMapPreviewComponent rendered markers', () => {
           imports: [
             NgClass,
             NgStyle,
-            DecimalPipe,
             BaseCardPreviewStub,
             StellarUploadPanelStub,
             IconButtonComponent,
@@ -1193,6 +1204,67 @@ describe('StellarMapPreviewComponent rendered markers', () => {
 
   // The image exporter captures this same DOM, so what is asserted here is
   // also what lands in the exported picture.
+  describe('magnitude and distance under a label', () => {
+    /** The text of a label with its whitespace collapsed, as it reads on the map. */
+    function labelText(id: string): string {
+      return (label(id)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    function showSublines(): void {
+      data.stellarMapData.update((d) => ({
+        ...d,
+        globalAnnotationSettings: {
+          ...d.globalAnnotationSettings,
+          showMagnitude: true,
+          showDistance: true,
+        },
+      }));
+    }
+
+    it('should draw the band after the magnitude when the catalogue gives one', () => {
+      showSublines();
+      render([{ ...NAMED_GALAXY, magnitude: 14.2, magnitudeBand: 'B' }]);
+
+      expect(labelText('ngc')).toBe('NGC 3031 14.2 B');
+    });
+
+    it('should draw the magnitude alone when the band is unknown', () => {
+      showSublines();
+      render([NAMED_GALAXY]);
+
+      expect(labelText('ngc')).toBe('NGC 3031 7.0');
+    });
+
+    it('should mark an estimated distance with a tilde', () => {
+      showSublines();
+      render([
+        {
+          ...DEEP_SURVEY_GALAXY,
+          magnitudeBand: 'K',
+          distanceLy: 2_100_000_000,
+          distanceMethod: 'photometric-redshift',
+        },
+      ]);
+
+      expect(labelText('glade')).toBe('2MASX J1403+5414 15.4 K · ~2.1 Bly');
+    });
+
+    it('should draw a measured distance without a tilde', () => {
+      showSublines();
+      render([{ ...NAMED_GALAXY, distanceLy: 11_500_000, distanceMethod: 'standard-candle' }]);
+
+      expect(labelText('ngc')).toBe('NGC 3031 7.0 · 11.5 Mly');
+    });
+
+    it('should draw neither while magnitudes and distances are switched off', () => {
+      render([
+        { ...NAMED_GALAXY, magnitudeBand: 'B', distanceLy: 11_500_000, distanceMethod: 'estimated' },
+      ]);
+
+      expect(labelText('ngc')).toBe('NGC 3031');
+    });
+  });
+
   describe('coordinate-style survey names', () => {
     it('should draw a coordinate-style survey name shortened', () => {
       render([DEEP_SURVEY_GALAXY]);
