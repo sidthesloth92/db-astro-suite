@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import {
   BottomNavComponent,
   FloatingSheetComponent,
@@ -126,6 +133,20 @@ export class MobileShellComponent {
 
   /** Whether the floating sheet is currently expanded. */
   readonly sheetExpanded = signal<boolean>(false);
+
+  /**
+   * Collapses the sheet when the app points the user at an object ("Find" in
+   * the picture summary). Tapping a marker never opens or closes the sheet,
+   * and "Find" is pressed inside the open Filters sheet, which covers most of
+   * the map: collapsing it leaves the same view as tapping that marker with
+   * the sheet closed, the object selected and in sight. Only a new request
+   * triggers it, so the user can reopen the sheet straight away.
+   */
+  private readonly collapseSheetOnReveal = effect(() => {
+    if (this.dataService.revealRequest()) {
+      this.sheetExpanded.set(false);
+    }
+  });
 
   /** Bottom-nav items for infographic mode. */
   readonly infographicItems: ReadonlyArray<MobileNavItem<MobileInfographicId>> = [
