@@ -5,6 +5,9 @@
  * route layer. The JSDoc `@typedef` annotations are retained for IDE support.
  */
 
+/** @typedef {import("./wcs-solution.model.js").ImagePosition} ImagePosition */
+/** @typedef {import("./image-measure.model.js").ObjectVisibility} ObjectVisibility */
+
 /**
  * Metadata produced by the Astrometry.net plate-solve step.
  */
@@ -122,6 +125,25 @@ export class CatalogObject {
     this.axisRatio = details.axisRatio ?? null;
     this.positionAngle = details.positionAngle ?? null;
     this.flags = details.flags ?? null;
+  }
+
+  /**
+   * A copy of this object that also carries what the solved picture says
+   * about it. The solve service calls this for every object it returns, so
+   * both fields are part of each object of the API response.
+   *
+   * @param {ImagePosition | null} position - Where the object sits in the
+   *   picture, as fractions of its width and height; null when the plate
+   *   solution could not be read
+   * @param {ObjectVisibility | null} visibility - Verdict of the image
+   *   measurement; null when the object was not measured
+   * @returns {CatalogObject} A new object; this one is left unchanged
+   */
+  withImageData(position, visibility) {
+    return Object.assign(Object.create(CatalogObject.prototype), this, {
+      position,
+      visibility,
+    });
   }
 
   /**

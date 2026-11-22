@@ -52,6 +52,10 @@ const CREATE_TABLE_SQL = `
     objects_returned_other        INTEGER,
     objects_returned_from_local   INTEGER,
     objects_returned_from_simbad  INTEGER,
+    measure_status                TEXT,
+    measure_duration_ms           INTEGER,
+    objects_measured              INTEGER,
+    objects_confirmed             INTEGER,
     total_duration_ms             INTEGER NOT NULL,
     diagnostics                   TEXT
   );
@@ -99,6 +103,10 @@ export class SqliteSolveEventDao extends SqliteBaseDao {
       "ALTER TABLE solve_events ADD COLUMN os_name TEXT",
       "ALTER TABLE solve_events ADD COLUMN os_version TEXT",
       "ALTER TABLE solve_events ADD COLUMN device_type TEXT",
+      "ALTER TABLE solve_events ADD COLUMN measure_status TEXT",
+      "ALTER TABLE solve_events ADD COLUMN measure_duration_ms INTEGER",
+      "ALTER TABLE solve_events ADD COLUMN objects_measured INTEGER",
+      "ALTER TABLE solve_events ADD COLUMN objects_confirmed INTEGER",
     ]) {
       idempotentAlter(db, ddl);
     }

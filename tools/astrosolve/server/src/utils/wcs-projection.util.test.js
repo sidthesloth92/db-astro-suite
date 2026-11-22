@@ -10,19 +10,7 @@ import {
   IC342_IMAGE_WIDTH,
   IC342_IMAGE_HEIGHT,
 } from "../test/fixtures/ic342-wcs.fixture.js";
-
-/**
- * Builds a header as solve-field writes it: 80-character cards, no separator.
- *
- * @param {Record<string, number | string>} keywords
- * @returns {string}
- */
-function buildHeader(keywords) {
-  return Object.entries(keywords)
-    .map(([keyword, value]) => `${keyword.padEnd(8)}= ${String(value).padStart(20)} / comment`.padEnd(80))
-    .join("")
-    .concat("END".padEnd(80));
-}
+import { buildWcsHeader as buildHeader } from "../test/wcs-header.util.js";
 
 /** A plain TAN solution: north up, east left, 3.6 arcsec per pixel, 1000 x 800 px. */
 const PLAIN_TAN = {

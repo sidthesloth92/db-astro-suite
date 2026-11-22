@@ -14,6 +14,9 @@ import { describe, it, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import PQueue from "p-queue";
 import crypto from "crypto";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { buildTestApp } from "../test/build-test-app.util.js";
 import {
   buildMultipart,
@@ -25,6 +28,7 @@ import {
   SolveMetadata,
   CatalogObject,
 } from "../models/solve.model.js";
+import { MeasurementSummary } from "../models/image-measure.model.js";
 
 const VALID_KEY = "test-plain-key";
 const VALID_KEY_HASH = crypto
@@ -542,6 +546,267 @@ describe("POST /api/v1/solve", () => {
     const body = res.json();
     assertApiContract(body);
     assert.equal(body.code, "SOLVE_TIMEOUT");
+  });
+
+  describe("image measurement", () => {
+    /** The upload descriptor the multipart parser hands the route. */
+    const upload = (filePath) => ({
+      filePath,
+      hints: { min_magnitude: 20, types: [], ra_hint: null, dec_hint: null },
+      fileSizeBytes: 1024,
+      imageWidthPx: 2000,
+      imageHeightPx: 2000,
+      fileExtension: ".jpg",
+    });
+
+    /**
+     * A solve event DAO that keeps the rows it is given.
+     *
+     * @returns {{ insertEvent: Function, events: object[] }}
+     */
+    function recordingSolveEventDao() {
+      const events = [];
+      return {
+        events,
+        insertEvent: (event) => events.push(event),
+        listRecent: () => [],
+        listSince: () => [],
+        listRecentFailures: () => [],
+        iterateAll: () => [],
+      };
+    }
+
+    /**
+     * Posts one picture to the solve endpoint.
+     *
+     * @returns {Promise<import("light-my-request").Response>}
+     */
+    const postSolve = () => {
+      const { payload, headers } = buildSingleImageMultipart();
+      return app.inject({
+        method: "POST",
+        url: "/api/v1/solve",
+        headers: { ...headers, "x-access-key": VALID_KEY },
+        payload,
+      });
+    };
+
+    it("200 — sends details.measurement and the position and visibility of each object", async () => {
+      const galaxy = new CatalogObject("PGC 166076", "G", 55.8725, 68.041, null, "local", "PGC", "PGC166076", null, 0.4);
+      const star = new CatalogObject("HD 1", "Star", 55.9, 68.0, 8.2, "local", "HIP", "HD1");
+      const fakeResult = buildFakeSolveResult({
+        objects: [
+          galaxy.withImageData({ x: 0.612345, y: 0.401234 }, { snr: 13.79, confirmed: true }),
+          star.withImageData({ x: 0.25, y: 0.75 }, null),
+        ],
+      });
+      fakeResult.measurement = new MeasurementSummary("measured", 412, 1, 1);
+      app = await buildTestApp({
+        overrides: {
+          accessKeyDao: buildAccessKeyDao(),
+          parseMultipartRequest: mock.fn(async () => upload("/tmp/fake.jpg")),
+          processSolveRequest: mock.fn(async () => fakeResult),
+        },
+      });
+
+      const res = await postSolve();
+      assert.equal(res.statusCode, 200);
+      const body = res.json();
+      assertApiContract(body);
+      assert.deepEqual(body.details.measurement, {
+        status: "measured",
+        durationMs: 412,
+        measured: 1,
+        confirmed: 1,
+      });
+      assert.deepEqual(body.details.objects[0].position, { x: 0.612345, y: 0.401234 });
+      assert.deepEqual(body.details.objects[0].visibility, { snr: 13.79, confirmed: true });
+      assert.deepEqual(body.details.objects[1].position, { x: 0.25, y: 0.75 });
+      assert.equal(body.details.objects[1].visibility, null);
+      // The fields the response had before are still there.
+      assert.equal(body.details.objects[0].name, "PGC 166076");
+      assert.equal(typeof body.details.metadata.wcs, "string");
+    });
+
+    it("200 — a measurement that timed out still answers with the objects", async () => {
+      const fakeResult = buildFakeSolveResult();
+      fakeResult.measurement = new MeasurementSummary("timeout", 5003);
+      app = await buildTestApp({
+        overrides: {
+          accessKeyDao: buildAccessKeyDao(),
+          parseMultipartRequest: mock.fn(async () => upload("/tmp/fake.jpg")),
+          processSolveRequest: mock.fn(async () => fakeResult),
+        },
+      });
+
+      const res = await postSolve();
+      assert.equal(res.statusCode, 200);
+      const body = res.json();
+      assert.equal(body.code, "SOLVE_SUCCESS");
+      assert.equal(body.details.objects.length, 1);
+      assert.deepEqual(body.details.measurement, { status: "timeout", durationMs: 5003, measured: 0, confirmed: 0 });
+    });
+
+    it("records the measurement in the solve event", async () => {
+      const solveEventDao = recordingSolveEventDao();
+      const fakeResult = buildFakeSolveResult();
+      fakeResult.measurement = new MeasurementSummary("measured", 412, 46, 16);
+      fakeResult.diagnostics.measurement = { status: "measured", thresholds: [{ radius_px: 4, threshold: 10.21 }] };
+      app = await buildTestApp({
+        overrides: {
+          accessKeyDao: buildAccessKeyDao(),
+          solveEventDao,
+          parseMultipartRequest: mock.fn(async () => upload("/tmp/fake.jpg")),
+          processSolveRequest: mock.fn(async () => fakeResult),
+        },
+      });
+
+      const res = await postSolve();
+      assert.equal(res.statusCode, 200);
+      // The analytics row is written by the onResponse hook, after the reply.
+      for (let i = 0; i < 50 && solveEventDao.events.length === 0; i += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      assert.equal(solveEventDao.events.length, 1);
+      const event = solveEventDao.events[0];
+      assert.equal(event.measure_status, "measured");
+      assert.equal(event.measure_duration_ms, 412);
+      assert.equal(event.objects_measured, 46);
+      assert.equal(event.objects_confirmed, 16);
+      assert.equal(event.outcome, "success");
+      assert.deepEqual(JSON.parse(event.diagnostics).measurement, {
+        status: "measured",
+        thresholds: [{ radius_px: 4, threshold: 10.21 }],
+      });
+    });
+
+    it("records no measurement for a solve result that carries none", async () => {
+      const solveEventDao = recordingSolveEventDao();
+      app = await buildTestApp({
+        overrides: {
+          accessKeyDao: buildAccessKeyDao(),
+          solveEventDao,
+          parseMultipartRequest: mock.fn(async () => upload("/tmp/fake.jpg")),
+          processSolveRequest: mock.fn(async () => buildFakeSolveResult()),
+        },
+      });
+
+      const res = await postSolve();
+      assert.equal(res.statusCode, 200);
+      assert.equal(Object.prototype.hasOwnProperty.call(res.json().details, "measurement"), false);
+      for (let i = 0; i < 50 && solveEventDao.events.length === 0; i += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      const event = solveEventDao.events[0];
+      assert.equal(event.measure_status, null);
+      assert.equal(event.measure_duration_ms, null);
+      assert.equal(event.objects_measured, null);
+      assert.equal(event.objects_confirmed, null);
+    });
+
+    describe("upload cleanup", () => {
+      let directory;
+      let uploadPath;
+
+      /**
+       * @returns {Promise<boolean>} Whether the upload is still on disk
+       */
+      const uploadExists = () =>
+        fs.access(uploadPath).then(
+          () => true,
+          () => false,
+        );
+
+      /**
+       * Waits for the route to remove the upload. The handler deletes it in
+       * its `finally`, which completes just after the reply has gone out.
+       *
+       * @returns {Promise<boolean>} True once the upload is gone; false if it
+       *   is still on disk after two seconds
+       */
+      const uploadRemoved = async () => {
+        const deadline = Date.now() + 2000;
+        while (Date.now() < deadline) {
+          if (!(await uploadExists())) return true;
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+        return false;
+      };
+
+      /**
+       * Creates the upload the way the multipart parser does: a real file in
+       * a temporary folder.
+       *
+       * @returns {Promise<void>}
+       */
+      const createUpload = async () => {
+        directory = await fs.mkdtemp(path.join(os.tmpdir(), "astrosolve-route-"));
+        uploadPath = path.join(directory, "0f9c2a.jpg");
+        await fs.writeFile(uploadPath, "the uploaded picture");
+      };
+
+      afterEach(async () => {
+        if (directory) await fs.rm(directory, { recursive: true, force: true });
+        directory = undefined;
+      });
+
+      it("keeps the upload while the solve runs and removes it once the solve has answered", async () => {
+        await createUpload();
+        let existedDuringSolve = null;
+        // The solve pipeline no longer deletes the upload itself (the image
+        // measurement reads it after the plate solve): the route must.
+        const processSolveRequest = mock.fn(async (filePath) => {
+          assert.equal(filePath, uploadPath);
+          existedDuringSolve = await uploadExists();
+          return buildFakeSolveResult();
+        });
+        app = await buildTestApp({
+          overrides: {
+            accessKeyDao: buildAccessKeyDao(),
+            parseMultipartRequest: mock.fn(async () => upload(uploadPath)),
+            processSolveRequest,
+          },
+        });
+
+        const res = await postSolve();
+        assert.equal(res.statusCode, 200);
+        assert.equal(existedDuringSolve, true);
+        assert.equal(await uploadRemoved(), true, "the upload was left on disk after a successful solve");
+      });
+
+      it("removes the upload when the solve fails", async () => {
+        await createUpload();
+        app = await buildTestApp({
+          overrides: {
+            accessKeyDao: buildAccessKeyDao(),
+            parseMultipartRequest: mock.fn(async () => upload(uploadPath)),
+            processSolveRequest: mock.fn(async () => {
+              throw new AstrometryError("no stars");
+            }),
+          },
+        });
+
+        const res = await postSolve();
+        assert.equal(res.statusCode, 500);
+        assert.equal(await uploadRemoved(), true, "the upload was left on disk after a failed solve");
+      });
+
+      it("removes the upload when the queue is full", async () => {
+        await createUpload();
+        app = await buildTestApp({
+          overrides: {
+            accessKeyDao: buildAccessKeyDao(),
+            parseMultipartRequest: mock.fn(async () => upload(uploadPath)),
+            processSolveRequest: mock.fn(async () => buildFakeSolveResult()),
+            config: { queueMaxSize: 0 },
+          },
+        });
+
+        const res = await postSolve();
+        assert.equal(res.statusCode, 503);
+        assert.equal(await uploadRemoved(), true, "the upload was left on disk after a rejected request");
+      });
+    });
   });
 
   // TODO(abort-on-disconnect): The 499 CLIENT_CLOSED_REQUEST path is disabled

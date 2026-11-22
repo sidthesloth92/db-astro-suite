@@ -209,3 +209,59 @@ test("listSince filters by created_at", () => {
   assert.equal(rows.length, 1);
   assert.equal(rows[0].request_id, "new");
 });
+
+test("insert + listRecent round-trips the image measurement columns", () => {
+  const dao = newDao();
+  dao.insertEvent(
+    baseEvent({
+      measure_status: "measured",
+      measure_duration_ms: 412,
+      objects_measured: 46,
+      objects_confirmed: 16,
+    }),
+  );
+  dao.insertEvent(baseEvent({ request_id: "req-timeout", measure_status: "timeout", measure_duration_ms: 5003 }));
+
+  const [timeout, measured] = dao.listRecent(2);
+  assert.equal(measured.measure_status, "measured");
+  assert.equal(measured.measure_duration_ms, 412);
+  assert.equal(measured.objects_measured, 46);
+  assert.equal(measured.objects_confirmed, 16);
+  assert.equal(timeout.measure_status, "timeout");
+  assert.equal(timeout.measure_duration_ms, 5003);
+  assert.equal(timeout.objects_measured, null);
+  assert.equal(timeout.objects_confirmed, null);
+});
+
+test("opening a table created before the image measurement adds its columns and keeps the rows", () => {
+  const MEASURE_COLUMNS = ["measure_status", "measure_duration_ms", "objects_measured", "objects_confirmed"];
+  const columnNames = (db) => db.prepare("PRAGMA table_info(solve_events)").all().map((column) => column.name);
+
+  // Rebuild the table as an older server left it: the current schema without
+  // the measurement columns, holding one row.
+  const db = new Database(":memory:");
+  // eslint-disable-next-line no-new
+  new SqliteSolveEventDao(db);
+  for (const column of MEASURE_COLUMNS) db.exec(`ALTER TABLE solve_events DROP COLUMN ${column}`);
+  db.exec(`
+    INSERT INTO solve_events (request_id, outcome, http_status, response_code, objects_returned, total_duration_ms)
+    VALUES ('req-old', 'success', 200, 'SOLVE_SUCCESS', 12, 900)
+  `);
+  assert.ok(MEASURE_COLUMNS.every((column) => !columnNames(db).includes(column)));
+
+  const dao = new SqliteSolveEventDao(db);
+  for (const column of MEASURE_COLUMNS) {
+    assert.ok(columnNames(db).includes(column), `${column} was not added`);
+  }
+
+  dao.insertEvent(
+    baseEvent({ request_id: "req-new", measure_status: "measured", objects_measured: 3, objects_confirmed: 2 }),
+  );
+  const [fresh, old] = dao.listRecent(2);
+  assert.equal(old.request_id, "req-old");
+  assert.equal(old.objects_returned, 12);
+  assert.equal(old.measure_status, null);
+  assert.equal(fresh.measure_status, "measured");
+  assert.equal(fresh.objects_measured, 3);
+  assert.equal(fresh.objects_confirmed, 2);
+});

@@ -5,6 +5,7 @@ import {
   SolveErrorResponse,
 } from "./solve-response.model.js";
 import { CatalogObject } from "./solve.model.js";
+import { MeasurementSummary } from "./image-measure.model.js";
 
 describe("SolveSuccessResponse", () => {
   it("serialises to the API contract { code, message, details }", () => {
@@ -127,6 +128,68 @@ describe("SolveSuccessResponse with catalogue objects", () => {
     const json = JSON.parse(JSON.stringify(new SolveSuccessResponse({ ra: 1, dec: 2 }, [m101])));
     assert.deepEqual(Object.keys(json), ["code", "message", "details"]);
     assert.deepEqual(Object.keys(json.details), ["metadata", "objects"]);
+  });
+});
+
+describe("SolveSuccessResponse with the image measurement", () => {
+  const galaxy = new CatalogObject("PGC 166076", "G", 55.8725, 68.041, null, "local", "PGC", "PGC166076", null, 0.4);
+  const metadata = { ra: 1, dec: 2 };
+
+  it("sends the measurement summary as details.measurement", () => {
+    const measurement = new MeasurementSummary("measured", 412, 46, 16);
+    const json = JSON.parse(JSON.stringify(new SolveSuccessResponse(metadata, [], [], measurement)));
+    assert.deepEqual(json.details.measurement, {
+      status: "measured",
+      durationMs: 412,
+      measured: 46,
+      confirmed: 16,
+    });
+    assert.deepEqual(Object.keys(json), ["code", "message", "details"]);
+    assert.deepEqual(Object.keys(json.details), ["metadata", "objects", "measurement"]);
+  });
+
+  it("sends zero counts for a measurement that did not complete", () => {
+    for (const status of ["skipped", "failed", "timeout", "disabled"]) {
+      const json = JSON.parse(
+        JSON.stringify(new SolveSuccessResponse(metadata, [], [], new MeasurementSummary(status, 5000))),
+      );
+      assert.deepEqual(json.details.measurement, { status, durationMs: 5000, measured: 0, confirmed: 0 });
+    }
+  });
+
+  it("leaves details.measurement out when there is no measurement", () => {
+    const json = JSON.parse(JSON.stringify(new SolveSuccessResponse(metadata, [])));
+    assert.equal(Object.prototype.hasOwnProperty.call(json.details, "measurement"), false);
+  });
+
+  it("puts warnings before the measurement and keeps both", () => {
+    const json = JSON.parse(
+      JSON.stringify(
+        new SolveSuccessResponse(metadata, [], ["SIMBAD unavailable"], new MeasurementSummary("measured", 1)),
+      ),
+    );
+    assert.deepEqual(Object.keys(json.details), ["metadata", "objects", "warnings", "measurement"]);
+  });
+
+  it("sends the position and the verdict of a measured object", () => {
+    const measured = galaxy.withImageData({ x: 0.612345, y: 0.401234 }, { snr: 13.79, confirmed: true });
+    const json = JSON.parse(JSON.stringify(new SolveSuccessResponse(metadata, [measured]))).details.objects[0];
+    assert.deepEqual(json.position, { x: 0.612345, y: 0.401234 });
+    assert.deepEqual(json.visibility, { snr: 13.79, confirmed: true });
+  });
+
+  it("sends visibility null for an object that was not measured", () => {
+    const placed = galaxy.withImageData({ x: 0.5, y: 0.5 }, null);
+    const json = JSON.parse(JSON.stringify(new SolveSuccessResponse(metadata, [placed]))).details.objects[0];
+    assert.deepEqual(json.position, { x: 0.5, y: 0.5 });
+    assert.equal(json.visibility, null);
+    assert.ok(Object.prototype.hasOwnProperty.call(json, "visibility"));
+  });
+
+  it("sends snr null for a measured object that gave no measurement", () => {
+    const masked = galaxy.withImageData({ x: 0.5, y: 0.5 }, { snr: null, confirmed: false });
+    const json = JSON.parse(JSON.stringify(new SolveSuccessResponse(metadata, [masked]))).details.objects[0];
+    assert.deepEqual(json.visibility, { snr: null, confirmed: false });
   });
 });
 
