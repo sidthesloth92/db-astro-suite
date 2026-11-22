@@ -23,6 +23,9 @@ import {
 const BASE_SELECT_COLUMNS =
   "catalog, entryId, name, commonName, type, ra, dec, magnitude, sizeArcmin";
 
+/** Type literal the local catalogue uses for every stellar row. */
+const STAR_TYPE = "Star";
+
 /** Optional column present only after a distance-aware catalog re-ingest. */
 const DISTANCE_COLUMN = "distanceLy";
 
@@ -82,9 +85,10 @@ export class SqliteLocalCatalogDao extends SqliteBaseDao {
    * 4. stars down to a field-size-aware magnitude cutoff, brightest first.
    *
    * The three deep-sky classes are split by catalogue, so they can never share
-   * a row. Handles RA wraparound at the 0/360° seam by issuing one query per
-   * class per non-wrapping RA range, then re-ranking and capping each class
-   * across the ranges.
+   * a row. All three come from ONE scan of the box, split by class in code, so
+   * the box is not re-read per class. Handles RA wraparound at the 0/360° seam
+   * by issuing one deep-sky scan and one star query per non-wrapping RA range,
+   * then ranking and capping each class across the ranges.
    *
    * The returned rows are a bounding-box prefilter; the service refines them
    * with an exact spherical-distance (conical) check.
@@ -106,18 +110,25 @@ export class SqliteLocalCatalogDao extends SqliteBaseDao {
     const quasarRows = [];
     const starRows = [];
     for (const { minRA, maxRA } of ranges) {
-      showpieceRows.push(
-        ...this.#queryShowpieces({ minRA, maxRA, minDec, maxDec, types }),
-      );
-      galaxyRows.push(...this.#queryGalaxies({ minRA, maxRA, minDec, maxDec }));
-      quasarRows.push(...this.#queryQuasars({ minRA, maxRA, minDec, maxDec }));
+      // ONE scan of the box for every deep-sky row, split by class here. A
+      // query per class would rescan the whole box (stars included) each time,
+      // which costs seconds on very wide Milky Way fields.
+      for (const row of this.#iterateDeepSky({ minRA, maxRA, minDec, maxDec, types })) {
+        if (row.catalog === GALAXY_SURVEY_CATALOG) {
+          if (row.type !== STAR_TYPE) galaxyRows.push(row);
+        } else if (row.catalog === QUASAR_SURVEY_CATALOG) {
+          if (row.type !== STAR_TYPE) quasarRows.push(row);
+        } else {
+          showpieceRows.push(row);
+        }
+      }
       starRows.push(
         ...this.#queryStars({ minRA, maxRA, minDec, maxDec, starCutoff }),
       );
     }
 
-    // Every class comes back ranked per range; re-rank the merged set so the
-    // global cap keeps the best rows across both ranges, then cap each class.
+    // Rank each class across all ranges, then cap it, so the cap always keeps
+    // the best rows of the whole field.
     starRows.sort((a, b) => (a.magnitude ?? Infinity) - (b.magnitude ?? Infinity));
     return [
       ...rankAndCap(showpieceRows, compareBySizeThenMagnitude, SHOWPIECE_RESULT_CAP),
@@ -128,104 +139,40 @@ export class SqliteLocalCatalogDao extends SqliteBaseDao {
   }
 
   /**
-   * Returns the showpiece deep-sky rows inside the bounding box: every row
-   * that is not a star (type other than the stellar literal 'Star') and does
-   * not belong to a bulk survey catalogue, plus any explicitly requested
-   * types/catalogs. Largest first, then brightest, capped.
-   *
-   * The survey-catalogue exclusion is ANDed in front of the `types` extension,
-   * so no requested type or catalog can pull a PGC or Milliquas row into this
-   * class: those rows only ever come from their own capped class.
+   * Iterates every deep-sky row inside the bounding box in one scan: each row
+   * that is not a star (type other than the stellar literal 'Star'), plus any
+   * explicitly requested types/catalogs. Unordered and uncapped on purpose:
+   * the caller splits the rows into classes and ranks and caps each class, so
+   * the box is read once instead of once per class.
    *
    * @param {{minRA:number,maxRA:number,minDec:number,maxDec:number,types:string[]}} box
-   * @returns {Array<Object>}
+   * @returns {IterableIterator<Object>}
    */
-  #queryShowpieces({ minRA, maxRA, minDec, maxDec, types }) {
+  #iterateDeepSky({ minRA, maxRA, minDec, maxDec, types }) {
+    const { spatialClause, spatialParams } = this.#spatialPrefilter({
+      minRA,
+      maxRA,
+      minDec,
+      maxDec,
+    });
+
     // The `types` extension widens *DSO* inclusion; pure stars already have
     // their own (magnitude-capped) tier, so 'Star' is stripped to avoid a row
     // matching both tiers and being returned twice.
-    const dsoTypes = (types ?? []).filter((t) => t !== "Star");
+    const dsoTypes = (types ?? []).filter((t) => t !== STAR_TYPE);
     const placeholders = dsoTypes.map(() => "?").join(",");
     const typeClause =
       dsoTypes.length > 0
-        ? `(o.type <> 'Star' OR o.type IN (${placeholders}) OR o.catalog IN (${placeholders}))`
-        : "o.type <> 'Star'";
-
-    return this.#queryRanked({
-      box: { minRA, maxRA, minDec, maxDec },
-      classClause: `(o.catalog IS NULL OR o.catalog NOT IN (?, ?)) AND ${typeClause}`,
-      classParams: [
-        GALAXY_SURVEY_CATALOG,
-        QUASAR_SURVEY_CATALOG,
-        ...dsoTypes,
-        ...dsoTypes,
-      ],
-      orderBy: "o.sizeArcmin DESC NULLS LAST, o.magnitude ASC NULLS LAST",
-      cap: SHOWPIECE_RESULT_CAP,
-    });
-  }
-
-  /**
-   * Returns the PGC survey galaxies inside the bounding box, largest first,
-   * capped. PGC rows carry no magnitude, so angular size is the only ranking
-   * signal; the cap trims the smallest.
-   *
-   * @param {{minRA:number,maxRA:number,minDec:number,maxDec:number}} box
-   * @returns {Array<Object>}
-   */
-  #queryGalaxies({ minRA, maxRA, minDec, maxDec }) {
-    return this.#queryRanked({
-      box: { minRA, maxRA, minDec, maxDec },
-      classClause: "o.catalog = ? AND o.type <> 'Star'",
-      classParams: [GALAXY_SURVEY_CATALOG],
-      orderBy: "o.sizeArcmin DESC NULLS LAST",
-      cap: GALAXY_RESULT_CAP,
-    });
-  }
-
-  /**
-   * Returns the Milliquas quasars inside the bounding box, brightest first,
-   * capped. The cap trims the faintest.
-   *
-   * @param {{minRA:number,maxRA:number,minDec:number,maxDec:number}} box
-   * @returns {Array<Object>}
-   */
-  #queryQuasars({ minRA, maxRA, minDec, maxDec }) {
-    return this.#queryRanked({
-      box: { minRA, maxRA, minDec, maxDec },
-      classClause: "o.catalog = ? AND o.type <> 'Star'",
-      classParams: [QUASAR_SURVEY_CATALOG],
-      orderBy: "o.magnitude ASC NULLS LAST",
-      cap: QUASAR_RESULT_CAP,
-    });
-  }
-
-  /**
-   * Runs one deep-sky class query: the rows inside the bounding box that match
-   * the class predicate, in the class ranking order, limited to the class cap.
-   * Uses the same spatial prefilter as every other query, so it works with and
-   * without the R-tree index.
-   *
-   * @param {Object} query
-   * @param {{minRA:number,maxRA:number,minDec:number,maxDec:number}} query.box
-   * @param {string} query.classClause - SQL predicate selecting the class
-   * @param {string[]} query.classParams - Bind params for `classClause`
-   * @param {string} query.orderBy - SQL ORDER BY expression (the class ranking)
-   * @param {number} query.cap - Maximum number of rows to return
-   * @returns {Array<Object>}
-   */
-  #queryRanked({ box, classClause, classParams, orderBy, cap }) {
-    const { spatialClause, spatialParams } = this.#spatialPrefilter(box);
+        ? `(o.type <> '${STAR_TYPE}' OR o.type IN (${placeholders}) OR o.catalog IN (${placeholders}))`
+        : `o.type <> '${STAR_TYPE}'`;
 
     const sql = `
       SELECT ${this.#selectList()}
       FROM objects o${this.#rtreeJoin()}
       WHERE ${spatialClause}
-        AND ${classClause}
-      ORDER BY ${orderBy}
-      LIMIT ${cap}
+        AND ${typeClause}
     `;
-    return this.db.prepare(sql).all(...spatialParams, ...classParams);
+    return this.db.prepare(sql).iterate(...spatialParams, ...dsoTypes, ...dsoTypes);
   }
 
   /**
@@ -247,7 +194,7 @@ export class SqliteLocalCatalogDao extends SqliteBaseDao {
       SELECT ${this.#selectList()}
       FROM objects o${this.#rtreeJoin()}
       WHERE ${spatialClause}
-        AND o.type = 'Star'
+        AND o.type = '${STAR_TYPE}'
         AND o.magnitude IS NOT NULL
         AND o.magnitude <= ?
       ORDER BY o.magnitude ASC
