@@ -6,7 +6,6 @@ import axios from "axios";
 import {
   parallaxToLy,
   parsecsToLy,
-  kiloparsecsToLy,
   measurementToLy,
 } from "../../src/utils/distance.util.js";
 import {
@@ -19,13 +18,17 @@ import {
   SPATIAL_TIER_TABLES,
 } from "../../src/constants/catalog.constants.js";
 import { FAMOUS_DISTANCE_BY_KEY } from "./famous-object-distances.constants.mjs";
+import { loadAbell } from "./abell.loader.mjs";
 import { catalogBuildConfig } from "./catalog-build.config.mjs";
 import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
 import { ensureCatalogSchema } from "./catalog-schema.util.mjs";
+import { fillOpenClusterDistances } from "./cluster-fill.loader.mjs";
 import { crossFillGalaxiesFromHyperLeda } from "./galaxy-crossfill.loader.mjs";
 import { loadGaia, verifyGaia } from "./gaia.loader.mjs";
 import { loadGlade } from "./glade.loader.mjs";
+import { loadGlobulars } from "./globulars.loader.mjs";
 import { loadHyperLeda } from "./hyperleda.loader.mjs";
+import { completeMessier } from "./messier.loader.mjs";
 import { loadMilliquas } from "./milliquas.loader.mjs";
 import { buildSpatialIndexes, ensureStarIndex } from "./spatial-index.util.mjs";
 import { fillStarDistances } from "./star-fill.loader.mjs";
@@ -264,36 +267,6 @@ async function seed() {
         },
       })) || changed;
 
-    // Abell galaxy clusters (VizieR VII/110A/table3). Uses the retrying fetch so
-    // a transient "socket hang up" doesn't drop the catalog for the whole run.
-    changed =
-      (await loadCatalog(db, insert, {
-        source: "aco",
-        tags: ["ACO"],
-        label: "Abell Galaxy Clusters (ACO)",
-        fetchRows: async () => {
-          console.log("Downloading Abell Galaxy Clusters (ACO) from VizieR...");
-          const acoLines = await fetchVizierTsv(
-            "VII/110A/table3",
-            "_RAJ2000,_DEJ2000,ACO,m10,Diam",
-            9999,
-          );
-          const rows = [];
-          for (const line of acoLines) {
-            const cols = line.split("\t").map((c) => c.trim());
-            if (cols.length < 3) continue;
-            const ra = parseFloat(cols[0]);
-            const dec = parseFloat(cols[1]);
-            const acoNum = cols[2];
-            const mag = parseFloat(cols[3]) || null;
-            const diam = parseFloat(cols[4]) || null;
-            if (isNaN(ra) || isNaN(dec) || !acoNum) continue;
-            rows.push(["ACO", `Abell ${acoNum}`, `Abell ${acoNum}`, null, "GClus", ra, dec, mag, diam, null]);
-          }
-          return rows;
-        },
-      })) || changed;
-
     // Hipparcos (VizieR I/239/hip_main) — milliarcsec positions for HD stars,
     // stored as catalog='HIP' (name "HD <n>") so solve.js prefers them over
     // legacy HD entries. A concrete -out.max avoids VizieR's empty-body quirk.
@@ -453,9 +426,6 @@ async function seed() {
     changed =
       (await runStep(db, "clusters", ["OCL"], () => seedClusters(db, insert))) ||
       changed;
-    changed =
-      (await runStep(db, "globulars", ["GCL"], () => seedGlobulars(db, insert))) ||
-      changed;
 
     // Backfill galaxy & nebula distances from SIMBAD's mesDistance table (one
     // time, ingest only). Runs after the named DSO catalogues are loaded; an
@@ -498,6 +468,16 @@ async function seed() {
     // from the cache. Runs after the Gaia repair because it vetoes rows that
     // sit on a catalogue star.
     changed = (await loadGlade(db, { cacheDir: catalogBuildConfig.cacheDir })) || changed;
+
+    // Smaller fills: globular clusters with magnitude and distance
+    // (globulars_v2), open cluster distances from MWSC (clusters_fill_v1),
+    // Abell clusters with a redshift or an estimated distance (aco_v2), and
+    // the three missing Messier objects plus a distance on all 110
+    // (messier_complete_v1).
+    changed = (await loadGlobulars(db, { fetcher })) || changed;
+    changed = (await fillOpenClusterDistances(db)) || changed;
+    changed = (await loadAbell(db, { fetcher })) || changed;
+    changed = (await completeMessier(db)) || changed;
 
     // Spatial indexes over point positions, so the runtime DAO can prefilter a
     // cone with an R-tree instead of scanning the full table (essential at
@@ -621,50 +601,6 @@ async function seedClusters(db, insert) {
     return n;
   } catch (err) {
     console.warn("Open clusters download failed (skipping):", err.message);
-    return 0;
-  }
-}
-
-/**
- * Harris (2010) Milky Way globular clusters (~160). Closes the one coverage gap
- * left by making the local catalog the single source (SIMBAD off by default),
- * and supplies their distances. Normalised to catalog='GCL', type='GlC' (the
- * classifier buckets it as a cluster); names keep their NGC/M designation so each
- * merges with the OpenNGC globular row that carries the size + common name.
- * VizieR source: VII/202 (Harris).
- *
- * @param {import('better-sqlite3').Database} db
- * @param {import('better-sqlite3').Statement} insert
- * @returns {Promise<number>} Rows inserted (0 on failure, so the step retries)
- */
-async function seedGlobulars(db, insert) {
-  console.log("Downloading Harris globular clusters from VizieR...");
-  try {
-    const lines = await fetchVizierTsv(
-      "VII/202/catalog",
-      "_RAJ2000,_DEJ2000,Name,Rsun",
-      9999,
-    );
-    let n = 0;
-    const run = db.transaction(() => {
-      for (const line of lines) {
-        const c = line.split("\t").map((x) => x.trim());
-        if (c.length < 3) continue;
-        const ra = parseFloat(c[0]);
-        const dec = parseFloat(c[1]);
-        const name = c[2];
-        if (isNaN(ra) || isNaN(dec) || !name) continue;
-        // Rsun is the heliocentric distance in kiloparsecs.
-        const distanceLy = kiloparsecsToLy(parseFloat(c[3]));
-        insert.run("GCL", name, name, null, "GlC", ra, dec, null, null, distanceLy);
-        n++;
-      }
-    });
-    run();
-    console.log(`Globular clusters seeded: ${n}.`);
-    return n;
-  } catch (err) {
-    console.warn("Globular clusters download failed (skipping):", err.message);
     return 0;
   }
 }

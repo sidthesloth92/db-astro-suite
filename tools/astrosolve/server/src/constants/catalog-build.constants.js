@@ -32,6 +32,14 @@ export const CATALOG_SOURCE_KEYS = Object.freeze({
   starDistanceFill: "star_distance_fill_v1",
   /** GLADE+ galaxies that HyperLEDA does not list. */
   glade: "glade_v1",
+  /** Harris globular clusters with integrated magnitude and distance. */
+  globulars: "globulars_v2",
+  /** OpenNGC and Messier open cluster rows given the distance of their MWSC row. */
+  clustersFill: "clusters_fill_v1",
+  /** Abell clusters with a measured or estimated redshift distance. */
+  abell: "aco_v2",
+  /** The three Messier objects OpenNGC does not list, and a distance on all 110. */
+  messierComplete: "messier_complete_v1",
   /** The spatial indexes, rebuilt after any source changed the objects. */
   spatialIndexes: "spatial_indexes_v1",
   /**
@@ -50,6 +58,8 @@ export const SUPERSEDED_SOURCE_KEYS = Object.freeze({
   [CATALOG_SOURCE_KEYS.hyperLeda]: Object.freeze(["hyperleda", "hyperleda_v2"]),
   [CATALOG_SOURCE_KEYS.ngcFromHyperLeda]: Object.freeze(["ngc_from_hyperleda_v1"]),
   [CATALOG_SOURCE_KEYS.milliquas]: Object.freeze(["milliquas"]),
+  [CATALOG_SOURCE_KEYS.globulars]: Object.freeze(["globulars"]),
+  [CATALOG_SOURCE_KEYS.abell]: Object.freeze(["aco"]),
 });
 
 /**
@@ -64,7 +74,6 @@ export const SUPERSEDED_SOURCE_KEYS = Object.freeze({
 export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   openngc: 13_000,
   sh2: 300,
-  aco: 2_500,
   hip: 95_000,
   tyc: 100_000,
   named: 400,
@@ -73,7 +82,6 @@ export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   nebula_ldn: 1_700,
   nebula_barnard: 340,
   clusters: 2_900,
-  globulars: 40,
   [CATALOG_SOURCE_KEYS.hyperLeda]: 3_300_000,
   [CATALOG_SOURCE_KEYS.ngcFromHyperLeda]: 8_000,
   [CATALOG_SOURCE_KEYS.milliquas]: 900_000,
@@ -83,6 +91,13 @@ export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   [CATALOG_SOURCE_KEYS.starDistanceFill]: 95_000,
   // Counted in galaxies inserted.
   [CATALOG_SOURCE_KEYS.glade]: 10_000_000,
+  // Counted in clusters read from the Harris catalogue.
+  [CATALOG_SOURCE_KEYS.globulars]: 140,
+  // Counted in open cluster rows that found their MWSC row.
+  [CATALOG_SOURCE_KEYS.clustersFill]: 400,
+  [CATALOG_SOURCE_KEYS.abell]: 2_500,
+  // Counted in Messier rows that have a distance: all 110.
+  [CATALOG_SOURCE_KEYS.messierComplete]: 110,
 });
 
 /** Row minimum of a source that has no entry in {@link CATALOG_SOURCE_MIN_ROWS}. */
@@ -336,3 +351,80 @@ export const GLADE_TARGET_STATE = Object.freeze({
   NEEDS_DISTANCE: 2,
   REDSHIFT_REJECTED: 4,
 });
+
+/**
+ * The Harris catalogue of Milky Way globular clusters on VizieR and the
+ * columns read from it, in this order.
+ */
+export const HARRIS_SOURCE = Object.freeze({
+  table: "VII/202/catalog",
+  columns: "_RAJ2000,_DEJ2000,ID,Name,Rsun,Vt",
+  maxRows: 9_999,
+  cacheFile: "vizier/VII_202_catalog.tsv",
+});
+
+/**
+ * The northern Abell catalogue on VizieR and the columns read from it, in
+ * this order. `z` is the redshift of Struble and Rood (1987) where the
+ * catalogue has one.
+ */
+export const ABELL_SOURCE = Object.freeze({
+  table: "VII/110A/table3",
+  columns: "_RAJ2000,_DEJ2000,ACO,m10,z",
+  maxRows: 9_999,
+  cacheFile: "vizier/VII_110A_table3.tsv",
+});
+
+/** Columns a magnitude and distance fill reads and may set on the row it fills. */
+export const MAGNITUDE_DISTANCE_FILL_COLUMNS = Object.freeze([
+  "magnitude",
+  "magBand",
+  "distanceLy",
+  "distanceMethod",
+  "flags",
+]);
+
+/** OpenNGC types of the rows the open cluster distance fill covers. */
+export const OPEN_CLUSTER_TYPES = Object.freeze(["OCl", "Cl+N", "*Ass"]);
+
+/** Catalogue code of the MWSC open cluster rows, the source of those distances. */
+export const OPEN_CLUSTER_CATALOG = "OCL";
+
+/** Catalogue code and type of the Harris globular clusters that are not NGC/IC objects. */
+export const GLOBULAR_CLUSTER_CATALOG = "GCL";
+export const GLOBULAR_CLUSTER_TYPE = "GlC";
+
+/**
+ * The Messier objects OpenNGC's main table does not list, as rows to add.
+ * M 102 is NGC 5866 and is copied from that row instead.
+ */
+export const MISSING_MESSIER_ROWS = Object.freeze([
+  Object.freeze({
+    entryId: "M40",
+    name: "M 40",
+    commonName: "Winnecke 4",
+    type: "**",
+    ra: 185.567083, // 12h22m16.1s
+    dec: 58.084444, // +58d05m04s
+    magnitude: 8.0,
+    magBand: "V",
+    sizeArcmin: null,
+  }),
+  Object.freeze({
+    entryId: "M45",
+    name: "M 45",
+    commonName: "Pleiades",
+    type: "OCl",
+    ra: 56.869167, // 03h47m28.6s
+    dec: 24.105278, // +24d06m19s
+    magnitude: 1.2,
+    magBand: "V",
+    sizeArcmin: 150,
+  }),
+]);
+
+/** The Messier number that is a second entry of an NGC object, and that object. */
+export const MESSIER_102 = Object.freeze({ entryId: "M102", name: "M 102", parent: "NGC5866" });
+
+/** Number of Messier objects. */
+export const MESSIER_COUNT = 110;

@@ -103,6 +103,17 @@ const FAMOUS_OBJECT_DISTANCES_LY = [
   ["M 1", 6500], // Crab
   ["IC 443", 5000], // Jellyfish
 
+  // ── Messier objects with no NGC/IC entry to take a distance from ──────────
+  // M 24, the Small Sagittarius Star Cloud: a window onto the Sagittarius arm.
+  // About 3 kpc to the bulk of its stars (SEDS Messier database; Burnham's
+  // Celestial Handbook gives 10,000 ly).
+  ["M 24", 10000],
+  // M 40, Winnecke 4: an optical double, not a physical pair. The distance is
+  // that of the brighter star, HD 238107, from its Gaia parallax (about 350 pc;
+  // Nugent and Iglesias-Groth 2020 discuss both components). The fainter star
+  // is at about 144 pc.
+  ["M 40", 1140],
+
   // ── Dark nebulae ──────────────────────────────────────────────────────────
   ["B 33", 1375], // Horsehead
   ["Horsehead", 1375], // (our `Neb` special row)
