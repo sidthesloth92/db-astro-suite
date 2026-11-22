@@ -22,13 +22,32 @@ import {
   rotateCcwIcon,
   trashIcon,
 } from '@db-astro-suite/ui';
+import type { AnnotationKind } from '../../models/annotation-kind.model';
+import type { AnnotationMarkerView } from '../../models/annotation-marker-view.model';
 import { ImageAnnotation } from '../../models/annotation.models';
 import { ViewState } from '../../models/stellar-view.model';
 import { StellarUploadPanelComponent } from '../../panels/stellar-upload/stellar-upload-panel.component';
 import { CardDataService } from '../../services/card-data.service';
 import { ExportCoordinatorService } from '../../services/export-coordinator.service';
+import { resolveAnnotationColor } from '../../utils/annotation-color.util';
 import { findHitAnnotationId } from '../../utils/annotation-hit-test.util';
+import {
+  GALAXY_CLUSTER_TYPES,
+  GALAXY_TYPES,
+  GLOBULAR_CLUSTER_TYPES,
+  NEBULA_TYPES,
+  OPEN_CLUSTER_TYPES,
+  PLANETARY_NEBULA_TYPES,
+  QUASAR_TYPES,
+  STAR_TYPES,
+} from '../../utils/annotation-kind.constants';
+import { classifyAnnotationKind } from '../../utils/annotation-kind.util';
 import { isNamedAnnotation } from '../../utils/annotation-named.util';
+import {
+  classifyStar,
+  isAnonymousStar,
+  resolveAnnotationRadius,
+} from '../../utils/annotation-star.util';
 import { formatLightYears } from '../../utils/format-distance.util';
 import {
   clampZoom,
@@ -561,13 +580,25 @@ export class StellarMapPreviewComponent implements OnInit {
   // approach is `color-mix(in srgb, <color> 40%, transparent)`, but that
   // requires the colour to come in as a CSS token rather than a hex
   // literal — pre-existing pattern carried into this PR untouched.
-  markerStyle(ann: ImageAnnotation): Record<string, string> {
-    const g = this.mapData().globalAnnotationSettings;
+  /**
+   * Inline ring style of an annotation. The colour is resolved object, then
+   * kind, then global, and emitted as plain hex because the image exporter
+   * captures these inline styles. Anonymous field stars get a smaller ring.
+   *
+   * @param ann The annotation to style.
+   * @param kind Its kind, when the caller has already classified it.
+   */
+  markerStyle(
+    ann: ImageAnnotation,
+    kind: AnnotationKind = classifyAnnotationKind(ann),
+  ): Record<string, string> {
+    const d = this.mapData();
+    const g = d.globalAnnotationSettings;
     const s = ann.style ?? {};
-    const color = s.color ?? g.color;
+    const color = resolveAnnotationColor('color', ann.style, kind, d);
     const thickness = s.thickness ?? g.thickness;
     const opacity = s.opacity ?? g.circleOpacity;
-    const radius = (s.radiusOverride ?? ann.radiusDb) * 2;
+    const radius = resolveAnnotationRadius(ann, kind) * 2;
     return {
       width: radius + 'px',
       height: radius + 'px',
@@ -578,10 +609,21 @@ export class StellarMapPreviewComponent implements OnInit {
     };
   }
 
-  labelStyle(ann: ImageAnnotation): Record<string, string> {
-    const g = this.mapData().globalAnnotationSettings;
+  /**
+   * Inline label style of an annotation. The colour is resolved object, then
+   * kind, then global, and emitted as plain hex for the image exporter.
+   *
+   * @param ann The annotation to style.
+   * @param kind Its kind, when the caller has already classified it.
+   */
+  labelStyle(
+    ann: ImageAnnotation,
+    kind: AnnotationKind = classifyAnnotationKind(ann),
+  ): Record<string, string> {
+    const d = this.mapData();
+    const g = d.globalAnnotationSettings;
     const s = ann.style ?? {};
-    const color = s.labelColor ?? g.labelColor;
+    const color = resolveAnnotationColor('labelColor', ann.style, kind, d);
     const opacity = s.labelOpacity ?? g.labelOpacity;
     return {
       color,
@@ -596,8 +638,27 @@ export class StellarMapPreviewComponent implements OnInit {
     return ann.style?.customLabel || ann.label;
   }
 
-  effectiveShowLabel(ann: ImageAnnotation): boolean {
-    return ann.style?.showLabel ?? this.mapData().globalAnnotationSettings.showLabels ?? true;
+  /**
+   * Whether an annotation's text label is drawn. Its own show-label override
+   * always wins; otherwise the global toggle decides, except that an anonymous
+   * field star is a bare mark and only shows its label while it is selected.
+   *
+   * @param ann The annotation to test.
+   * @param kind Its kind, when the caller has already classified it.
+   */
+  effectiveShowLabel(
+    ann: ImageAnnotation,
+    kind: AnnotationKind = classifyAnnotationKind(ann),
+  ): boolean {
+    const override = ann.style?.showLabel;
+    if (override !== undefined) {
+      return override;
+    }
+    const isGlobalOn = this.mapData().globalAnnotationSettings.showLabels ?? true;
+    if (isAnonymousStar(ann, kind)) {
+      return isGlobalOn && this.selectedAnnotationId() === ann.id;
+    }
+    return isGlobalOn;
   }
 
   effectiveShowMagnitude(ann: ImageAnnotation): boolean {
@@ -635,107 +696,50 @@ export class StellarMapPreviewComponent implements OnInit {
     return '';
   }
 
-  // ── Type lookup sets (OpenNGC codes + SIMBAD OTYPEs, all uppercase) ────────
-  private static readonly STAR_TYPES = new Set([
-    'STAR',
-    '*',
-    '**',
-    '*ASS',
-    'V*',
-    'CE*',
-    'RR*',
-    'LP*',
-    'MI*',
-    'SR*',
-    'NO*',
-    'SN*',
-    'WR*',
-    'C*',
-    'BE*',
-    'HB*',
-    'WD*',
-    'N*',
-    'TT*',
-    'AE*',
-    'HS*',
-    'S*',
-    'SG*',
-    'S*R',
-    'S*B',
-    'S*Y',
-    'EM*',
-    'OR*',
-  ]);
-  private static readonly GALAXY_TYPES = new Set([
-    'G',
-    'GPAIR',
-    'GTRPL',
-    'GGROUP',
-    'GX',
-    'GIP',
-    'GIG',
-    'GIC',
-    'BCLG',
-    'SY*',
-    'SY1',
-    'SY2',
-    'LINER',
-    'EMG',
-  ]);
-  private static readonly OPEN_CLUSTER_TYPES = new Set(['OCL', 'CL+N', 'OPC', 'CL*', 'AS*', 'OAS']);
-  private static readonly GLOB_CLUSTER_TYPES = new Set(['GCL', 'GLC']);
-  private static readonly NEBULA_TYPES = new Set([
-    'HII',
-    'EMN',
-    'NEB',
-    'RFN',
-    'DARKNEB',
-    'SNR',
-    'NOVA',
-    'RNE',
-    'MOC',
-    'DNE',
-    'EMO',
-    'BUB',
-    'HH',
-  ]);
-  private static readonly GALAXY_CLUSTER_TYPES = new Set(['GCLUS', 'CLG']);
-  private static readonly QUASAR_TYPES = new Set(['QSO', 'BLA', 'AGN']);
-
+  /**
+   * Annotations that pass the filter panel. Custom circles follow their own
+   * visibility flag. Stars are governed solely by the Stars section (the three
+   * star toggles plus the magnitude limit). Deep-sky objects pass through the
+   * "Named objects only" gate and then the catalogue and type toggles. The
+   * type-code sets are shared with the per-kind colours (see
+   * `annotation-kind.constants.ts`).
+   */
   readonly visibleAnnotations = computed(() => {
     const f = this.mapData().filters;
-    const T = StellarMapPreviewComponent;
 
     return this.mapData().annotations.filter((ann) => {
       if (ann.source === 'custom') {
         return ann.visible;
       }
 
-      // Declutter gate (additive): when "Named objects only" is on, drop any
-      // catalog/survey object that lacks a human-recognisable designation. The
-      // remaining catalog/type/magnitude filters below still apply on top.
+      const type = (ann.type ?? '').toUpperCase();
+      const mag = ann.magnitude ?? Infinity;
+
+      if (STAR_TYPES.has(type)) {
+        // One toggle per star class: named, HD, or anonymous survey star
+        // (e.g. Gaia). The same classification decides which stars are drawn
+        // as small unlabelled marks.
+        const starClass = classifyStar(ann);
+        const isClassShown =
+          starClass === 'named'
+            ? f.showNamedStars
+            : starClass === 'hd'
+              ? f.showHDStars
+              : f.showFieldStars;
+        return isClassShown && mag <= f.maxStarMagnitude;
+      }
+
+      // Declutter gate for deep-sky objects (additive): when "Named objects
+      // only" is on, drop any that lacks a human-recognisable designation. The
+      // remaining catalogue/type filters below still apply on top. Stars never
+      // reach this gate.
       if (f.onlyNamed && !isNamedAnnotation(ann)) {
         return false;
       }
 
-      const type = (ann.type ?? '').toUpperCase();
       const catalog = (ann.catalog ?? '').toUpperCase();
       const name = (ann.name ?? '').toUpperCase();
       const label = (ann.label ?? '').toUpperCase();
-      const mag = ann.magnitude ?? Infinity;
-
-      if (T.STAR_TYPES.has(type)) {
-        const isHD = catalog === 'HD' || name.startsWith('HD ') || label.startsWith('HD ');
-        const namedMatch =
-          f.showNamedStars && !!ann.commonName && !isHD && mag <= f.maxStarMagnitude;
-        const hdMatch = f.showHDStars && isHD && mag <= f.maxStarMagnitude;
-        // Anonymous survey stars (e.g. Gaia): a star that is neither named nor
-        // HD-catalogued. Without this branch they were filtered out entirely,
-        // so the magnitude slider appeared to do nothing for deep fields.
-        const isFieldStar = !isHD && !ann.commonName;
-        const fieldMatch = f.showFieldStars && isFieldStar && mag <= f.maxStarMagnitude;
-        return namedMatch || hdMatch || fieldMatch;
-      }
 
       let show = false;
 
@@ -750,13 +754,13 @@ export class StellarMapPreviewComponent implements OnInit {
       if (!name.startsWith('NGC') && label.startsWith('NGC')) show ||= f.showNGC;
       if (!name.startsWith('IC') && label.startsWith('IC')) show ||= f.showIC;
 
-      if (T.GALAXY_TYPES.has(type)) show ||= f.showGalaxies;
-      if (T.OPEN_CLUSTER_TYPES.has(type)) show ||= f.showOpenClusters;
-      if (T.GLOB_CLUSTER_TYPES.has(type)) show ||= f.showGlobularClusters;
-      if (type === 'PN') show ||= f.showPlanetaryNebulae;
-      if (T.NEBULA_TYPES.has(type)) show ||= f.showNebulae;
-      if (T.GALAXY_CLUSTER_TYPES.has(type)) show ||= f.showAbellClusters;
-      if (T.QUASAR_TYPES.has(type)) show ||= f.showQuasars;
+      if (GALAXY_TYPES.has(type)) show ||= f.showGalaxies;
+      if (OPEN_CLUSTER_TYPES.has(type)) show ||= f.showOpenClusters;
+      if (GLOBULAR_CLUSTER_TYPES.has(type)) show ||= f.showGlobularClusters;
+      if (PLANETARY_NEBULA_TYPES.has(type)) show ||= f.showPlanetaryNebulae;
+      if (NEBULA_TYPES.has(type)) show ||= f.showNebulae;
+      if (GALAXY_CLUSTER_TYPES.has(type)) show ||= f.showAbellClusters;
+      if (QUASAR_TYPES.has(type)) show ||= f.showQuasars;
 
       if (!show) {
         if (catalog === 'NGC/IC' || name.startsWith('NGC') || label.startsWith('NGC'))
@@ -775,4 +779,25 @@ export class StellarMapPreviewComponent implements OnInit {
       return show;
     });
   });
+
+  /**
+   * Render-ready markers, one per visible annotation. Each object is
+   * classified and styled here once per change of the map document or the
+   * selection, so a wide field (several thousand objects) is not re-classified
+   * on every change-detection pass (pan, zoom, hover).
+   */
+  readonly markerViews = computed<AnnotationMarkerView[]>(() =>
+    this.visibleAnnotations().map((annotation) => {
+      const kind = classifyAnnotationKind(annotation);
+      const showLabel = this.effectiveShowLabel(annotation, kind);
+      return {
+        annotation,
+        kind,
+        isAnonymousStar: isAnonymousStar(annotation, kind),
+        markerStyle: this.markerStyle(annotation, kind),
+        showLabel,
+        labelStyle: showLabel ? this.labelStyle(annotation, kind) : null,
+      };
+    }),
+  );
 }

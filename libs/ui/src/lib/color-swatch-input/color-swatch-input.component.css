@@ -17,6 +17,36 @@
   border-color: var(--db-color-border-active);
 }
 
+/* Swatch-only mode: no pill and no hex text, just the clickable swatch. The
+   border stays in the layout (transparent) so hover and keyboard focus can
+   light it up without shifting neighbours. */
+:host(.is-swatch-only) {
+  display: inline-block;
+}
+
+.row.is-swatch-only {
+  gap: 0;
+  padding: 3px;
+  background: transparent;
+  border-color: transparent;
+}
+
+.row.is-swatch-only:hover {
+  border-color: var(--db-color-border-strong);
+}
+
+.row.is-swatch-only:focus-within {
+  border-color: var(--db-color-border-active);
+}
+
+/* Keyboard focus ring. The native input is visually hidden, so the ring is
+   drawn on the swatch that stands in for it (same ring as the other
+   focusable controls in this library). */
+.row.is-swatch-only:has(.native:focus-visible) {
+  outline: 2px solid var(--db-color-cyan);
+  outline-offset: 1px;
+}
+
 .swatch {
   width: 16px;
   height: 16px;

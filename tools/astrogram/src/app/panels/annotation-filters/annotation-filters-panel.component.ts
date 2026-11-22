@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import {
+  ColorSwatchInputComponent,
   IconComponent,
   InspectorSectionComponent,
   MicroSliderComponent,
@@ -8,24 +9,31 @@ import {
   eyeIcon,
   globeIcon,
   layersIcon,
+  rotateCcwIcon,
   starsIcon,
 } from '@db-astro-suite/ui';
-import type { AnnotationFilters } from '../../models/card-data.model';
+import type { ColoredAnnotationKind } from '../../models/annotation-kind.model';
+import type { BooleanAnnotationFilterKey } from '../../models/card-data.model';
 import { CardDataService } from '../../services/card-data.service';
-
-/** Filter keys that are simple booleans (i.e. checkbox-driven). */
-type BooleanFilterKey = Exclude<keyof AnnotationFilters, 'maxStarMagnitude'>;
 
 /**
  * Inspector panel that drives annotation filters: which catalogs +
  * object types render, plus the max-magnitude slider for stars.
+ * It doubles as the colour legend: each object type carries a swatch
+ * showing, and editing, the colour of that type on the map.
  * Replaces the filter accordion inside the legacy
  * `AnnotationControlsComponent`.
  */
 @Component({
   selector: 'dba-ag-annotation-filters-panel',
   standalone: true,
-  imports: [InspectorSectionComponent, MicroSliderComponent, IconComponent, TooltipDirective],
+  imports: [
+    InspectorSectionComponent,
+    MicroSliderComponent,
+    ColorSwatchInputComponent,
+    IconComponent,
+    TooltipDirective,
+  ],
   templateUrl: './annotation-filters-panel.component.html',
   styleUrls: ['./annotation-filters-panel.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,6 +50,8 @@ export class AnnotationFiltersPanelComponent {
   protected readonly globeIcon = globeIcon;
   protected readonly layersIcon = layersIcon;
   protected readonly starsIcon = starsIcon;
+  /** Counter-clockwise rotate glyph rendered on the reset-colours button. */
+  protected readonly rotateCcwIcon = rotateCcwIcon;
 
   /** Current filter state used by the template. */
   readonly filters = computed(() => this.mapData().filters);
@@ -49,8 +59,21 @@ export class AnnotationFiltersPanelComponent {
   /** Global label/magnitude/distance visibility used by the Display toggles. */
   readonly settings = computed(() => this.mapData().globalAnnotationSettings);
 
+  /** Colour of each object type, shown by the legend swatches. */
+  readonly kindStyles = computed(() => this.mapData().kindStyles);
+
+  /** Sets the ring and label colour of one object type from its swatch. */
+  setKindColor(kind: ColoredAnnotationKind, hex: string): void {
+    this.dataService.updateKindColor(kind, hex);
+  }
+
+  /** Restores the default colour of every object type. */
+  resetKindColors(): void {
+    this.dataService.resetKindColors();
+  }
+
   /** Flips a boolean filter by key. */
-  toggle(key: BooleanFilterKey): void {
+  toggle(key: BooleanAnnotationFilterKey): void {
     this.dataService.stellarMapData.update((d) => ({
       ...d,
       filters: { ...d.filters, [key]: !d.filters[key] },

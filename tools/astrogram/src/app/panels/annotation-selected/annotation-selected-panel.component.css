@@ -246,3 +246,40 @@
   border-color: var(--db-color-neon-pink);
   color: var(--db-color-neon-pink);
 }
+
+/* Colour picker with its "Apply to all <type>" action stacked beneath it, so
+   the action reads as belonging to that colour field. */
+.color-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.color-stack dba-ui-color-swatch-input {
+  align-self: stretch;
+}
+
+/* "Apply to all galaxies": promotes this object's own colour to its type.
+   Styled like the name chips so it reads as a small, secondary action. */
+.apply-kind-btn {
+  font-family: var(--db-font-ui);
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--db-color-text-dim);
+  background: var(--db-color-surface-raised);
+  border: 1px solid var(--db-color-border);
+  border-radius: 8px;
+  padding: 2px 8px;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background 150ms ease;
+}
+
+.apply-kind-btn:hover {
+  color: var(--db-color-cyan);
+  border-color: var(--db-color-cyan);
+  background: var(--db-color-cyan-soft);
+}

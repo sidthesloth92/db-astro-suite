@@ -1,6 +1,7 @@
 /**
  * AstroGram Data Models
  */
+import type { AnnotationKindStyles } from './annotation-kind.model';
 import {
   DEFAULT_GLOBAL_ANNOTATION_SETTINGS,
   GlobalAnnotationSettings,
@@ -97,14 +98,22 @@ export interface StellarMapData {
   filters: AnnotationFilters;
   /** Global visual theme applied to all annotations unless overridden per-annotation. */
   globalAnnotationSettings: GlobalAnnotationSettings;
+  /**
+   * Ring and label colour of each object kind (galaxy, nebula, star and so
+   * on), seeded from the theme palette. Sits between an annotation's own
+   * colour override and the global colour: see `resolveAnnotationColor`.
+   */
+  kindStyles: AnnotationKindStyles;
 }
 
 export interface AnnotationFilters {
   /**
-   * Declutter view: when true, only objects with a real catalogue designation
-   * (Messier/NGC/IC/Caldwell/Sharpless/Abell + named DSOs) and HD stars are
-   * shown; anonymous survey sources (Gaia/2MASS field stars, bracketed/
-   * coordinate IDs) are hidden. Applied additively on top of the other filters.
+   * Declutter view for deep-sky objects: when true, only deep-sky objects with
+   * a real catalogue designation (Messier/NGC/IC/Caldwell/Sharpless/Abell and
+   * named DSOs) are shown; ones that only have a survey number (PGC galaxies,
+   * bracketed or coordinate IDs) are hidden. Applied additively on top of the
+   * catalogue and type filters. Stars are not affected: they are governed
+   * solely by the star toggles and the magnitude limit below.
    */
   onlyNamed: boolean;
   // Catalogs
@@ -128,6 +137,9 @@ export interface AnnotationFilters {
   showFieldStars: boolean;
   maxStarMagnitude: number;
 }
+
+/** Filter keys that are simple booleans (i.e. checkbox-driven). */
+export type BooleanAnnotationFilterKey = Exclude<keyof AnnotationFilters, 'maxStarMagnitude'>;
 
 // Default filter configurations
 export const DEFAULT_FILTERS: FilterExposure[] = [

@@ -1,10 +1,16 @@
 <div class="panel-root">
   <dba-ui-inspector-section title="Circle" sub="Annotation circle parameters">
     <dba-ui-icon slot="icon" [def]="targetIcon" [size]="14" />
-    <dba-ui-inspector-field label="Color" [dbaTooltip]="'Outline colour of every annotation circle.'">
+    <dba-ui-inspector-field
+      label="Color"
+      [dbaTooltip]="
+        'Outline color of every annotation circle. Picking one here replaces the circle color of every object type. Objects with their own color keep it.'
+      "
+    >
       <dba-ui-color-swatch-input
         [value]="settings().color"
-        (valueChange)="update({ color: $event })"
+        ariaLabel="Circle color"
+        (valueChange)="setCircleColor($event)"
       />
     </dba-ui-inspector-field>
     <dba-ui-inspector-field label="Thickness" [dbaTooltip]="'Line thickness of the annotation circle, in pixels.'">
@@ -32,10 +38,16 @@
 
   <dba-ui-inspector-section title="Label" sub="Annotation label parameters">
     <dba-ui-icon slot="icon" [def]="tagIcon" [size]="14" />
-    <dba-ui-inspector-field label="Color" [dbaTooltip]="'Text colour of every annotation label.'">
+    <dba-ui-inspector-field
+      label="Color"
+      [dbaTooltip]="
+        'Text color of every annotation label. Picking one here replaces the label color of every object type. Objects with their own color keep it.'
+      "
+    >
       <dba-ui-color-swatch-input
         [value]="settings().labelColor"
-        (valueChange)="update({ labelColor: $event })"
+        ariaLabel="Label color"
+        (valueChange)="setLabelColor($event)"
       />
     </dba-ui-inspector-field>
     <dba-ui-inspector-field label="Font size" [dbaTooltip]="'Text size of annotation labels.'">

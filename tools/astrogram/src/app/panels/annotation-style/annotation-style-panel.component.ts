@@ -16,7 +16,9 @@ import { CardDataService } from '../../services/card-data.service';
 /**
  * Inspector panel that drives the global annotation style: circle
  * colour / thickness / opacity, plus label colour / size / opacity and
- * the show-magnitude toggle. Replaces `AnnotationSettingsComponent`.
+ * the show-magnitude toggle. Its two colour pickers also overwrite the
+ * colour of every object type, so one pick recolours the whole map.
+ * Replaces `AnnotationSettingsComponent`.
  */
 @Component({
   selector: 'dba-ag-annotation-style-panel',
@@ -52,6 +54,24 @@ export class AnnotationStylePanelComponent {
   /** Generic patcher over the GlobalAnnotationSettings. */
   update(patch: Partial<GlobalAnnotationSettings>): void {
     this.dataService.updateGlobalAnnotationSettings(patch);
+  }
+
+  /**
+   * Sets one circle colour for everything: the global colour and the colour
+   * of every object type. Objects with their own colour keep it.
+   */
+  setCircleColor(hex: string): void {
+    this.update({ color: hex });
+    this.dataService.applyColorToAllKinds('color', hex);
+  }
+
+  /**
+   * Sets one label colour for everything: the global colour and the colour
+   * of every object type. Objects with their own colour keep it.
+   */
+  setLabelColor(hex: string): void {
+    this.update({ labelColor: hex });
+    this.dataService.applyColorToAllKinds('labelColor', hex);
   }
 
   /** Sets the circle opacity (slider emits 0–100, model stores 0–1). */

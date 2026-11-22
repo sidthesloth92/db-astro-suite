@@ -1,12 +1,21 @@
-import { Component, signal } from '@angular/core';
+import { DecimalPipe, NgClass, NgStyle } from '@angular/common';
+import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AnalyticsService } from '@db-astro-suite/ui';
+import {
+  AnalyticsService,
+  IconButtonComponent,
+  IconComponent,
+  PillBadgeComponent,
+} from '@db-astro-suite/ui';
+import type { ColoredAnnotationKind } from '../../models/annotation-kind.model';
 import { DEFAULT_GLOBAL_ANNOTATION_SETTINGS } from '../../models/annotation-settings.models';
 import { ImageAnnotation } from '../../models/annotation.models';
-import { StellarMapData } from '../../models/card-data.model';
+import { AnnotationFilters, StellarMapData } from '../../models/card-data.model';
 import { AstrosolveService } from '../../services/astrosolve.service';
 import { CardDataService } from '../../services/card-data.service';
 import { WcsService } from '../../services/wcs.service';
+import { buildKindStyles } from '../../utils/annotation-kind.util';
+import { ANONYMOUS_STAR_RADIUS_SCALE } from '../../utils/annotation-star.constants';
 import { StellarMapPreviewComponent } from './stellar-map-preview';
 
 /** Minimal stub for the upload panel so viewChild.required('upload') resolves. */
@@ -18,6 +27,61 @@ import { StellarMapPreviewComponent } from './stellar-map-preview';
 class StellarUploadPanelStub {
   resetMap = jasmine.createSpy('resetMap');
 }
+
+/**
+ * Stand-in for the base card so the real stellar-map template can render
+ * without the export pipeline. It accepts the same inputs and projects the
+ * same slots, so the annotations layer is laid out as in the app.
+ */
+@Component({
+  selector: 'dba-ag-base-card-preview',
+  template:
+    '<ng-content select="[headerAction]" />' +
+    '<ng-content select="[fullBleed]" />' +
+    '<ng-content select="[viewportOverlay]" />' +
+    '<ng-content select="[footer]" />',
+  standalone: true,
+})
+class BaseCardPreviewStub {
+  readonly aspectRatio = input<string>('auto');
+  readonly backgroundImage = input<string | null>(null);
+  readonly fillMode = input<string>('cover');
+  readonly cardOpacity = input<number>(0.85);
+  readonly author = input<string | undefined>('');
+  readonly exportName = input<string>('');
+  readonly exportTag = input<string>('');
+  readonly disableDownload = input<boolean>(false);
+  readonly contentTransform = input<string>('');
+  exportCard = jasmine.createSpy('exportCard');
+}
+
+/** Test palette: a distinct ring colour per kind, standing in for the theme tokens. */
+const KIND_RING: Record<ColoredAnnotationKind, string> = {
+  galaxy: '#110000',
+  'open-cluster': '#220000',
+  'globular-cluster': '#330000',
+  'planetary-nebula': '#440000',
+  nebula: '#550000',
+  quasar: '#660000',
+  star: '#770000',
+  'galaxy-cluster': '#880000',
+};
+
+/** Test palette: a distinct label colour per kind, different from every ring colour. */
+const KIND_TEXT: Record<ColoredAnnotationKind, string> = {
+  galaxy: '#001100',
+  'open-cluster': '#002200',
+  'globular-cluster': '#003300',
+  'planetary-nebula': '#004400',
+  nebula: '#005500',
+  quasar: '#006600',
+  star: '#007700',
+  'galaxy-cluster': '#008800',
+};
+
+/** Global ring and label colours used by the colour tests (not palette colours). */
+const GLOBAL_RING = '#0000aa';
+const GLOBAL_TEXT = '#0000bb';
 
 const MINIMAL_MAP_DATA: StellarMapData = {
   backgroundImage: null,
@@ -43,7 +107,12 @@ const MINIMAL_MAP_DATA: StellarMapData = {
     showFieldStars: true,
     maxStarMagnitude: 7,
   },
-  globalAnnotationSettings: { ...DEFAULT_GLOBAL_ANNOTATION_SETTINGS },
+  globalAnnotationSettings: {
+    ...DEFAULT_GLOBAL_ANNOTATION_SETTINGS,
+    color: GLOBAL_RING,
+    labelColor: GLOBAL_TEXT,
+  },
+  kindStyles: buildKindStyles((kind) => ({ color: KIND_RING[kind], labelColor: KIND_TEXT[kind] })),
 };
 
 const makeAnnotation = (id: string): ImageAnnotation => ({
@@ -55,6 +124,79 @@ const makeAnnotation = (id: string): ImageAnnotation => ({
   visible: true,
   source: 'custom',
 });
+
+/** A deep-sky object with a real catalogue designation. */
+const NAMED_GALAXY: ImageAnnotation = {
+  id: 'ngc',
+  xPercent: 40,
+  yPercent: 40,
+  radiusDb: 40,
+  label: 'NGC 3031',
+  name: 'NGC 3031',
+  visible: true,
+  source: 'local',
+  type: 'G',
+  catalog: 'NGC/IC',
+  magnitude: 7,
+};
+
+/** A deep-sky object that only has a survey number. */
+const SURVEY_GALAXY: ImageAnnotation = {
+  id: 'pgc',
+  xPercent: 45,
+  yPercent: 45,
+  radiusDb: 12,
+  label: 'PGC 28630',
+  name: 'PGC 28630',
+  visible: true,
+  source: 'local',
+  type: 'G',
+  magnitude: 15,
+};
+
+/** An anonymous survey star: neither named nor HD catalogued. */
+const FIELD_STAR: ImageAnnotation = {
+  id: 'gaia',
+  xPercent: 60,
+  yPercent: 60,
+  radiusDb: 8,
+  label: 'Gaia DR3 1',
+  name: 'Gaia DR3 1',
+  visible: true,
+  source: 'local',
+  type: 'Star',
+  magnitude: 5,
+};
+
+/** A star with a proper name. */
+const NAMED_STAR: ImageAnnotation = {
+  id: 'vega',
+  xPercent: 30,
+  yPercent: 30,
+  radiusDb: 8,
+  label: 'Vega',
+  name: '* alf Lyr',
+  commonName: 'Vega',
+  visible: true,
+  source: 'local',
+  type: 'Star',
+  magnitude: 0,
+};
+
+/** A Henry Draper catalogue star. */
+const HD_STAR: ImageAnnotation = {
+  id: 'hd',
+  xPercent: 70,
+  yPercent: 30,
+  radiusDb: 8,
+  label: 'HD 46105',
+  name: 'HD 46105',
+  catalog: 'HD',
+  visible: true,
+  source: 'local',
+  type: 'Star',
+  magnitude: 6,
+};
 
 function makeAnalyticsStub(): Record<string, jasmine.Spy> {
   return new Proxy({} as Record<string, jasmine.Spy>, {
@@ -440,60 +582,350 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
   });
 
   describe('named-objects-only declutter filter', () => {
-    const namedGalaxy: ImageAnnotation = {
-      id: 'ngc',
-      xPercent: 40,
-      yPercent: 40,
-      radiusDb: 40,
-      label: 'NGC 3031',
-      name: 'NGC 3031',
-      visible: true,
-      source: 'local',
-      type: 'G',
-      catalog: 'NGC/IC',
-      magnitude: 7,
-    };
-    const fieldStar: ImageAnnotation = {
-      id: 'gaia',
-      xPercent: 60,
-      yPercent: 60,
-      radiusDb: 8,
-      label: 'Gaia DR3 1',
-      name: 'Gaia DR3 1',
-      visible: true,
-      source: 'local',
-      type: 'Star',
-      magnitude: 5,
-    };
-
-    function seed(onlyNamed: boolean): void {
+    function seed(onlyNamed: boolean, filters: Partial<AnnotationFilters> = {}): void {
       mockDataService.stellarMapData.update((d) => ({
         ...d,
-        filters: { ...d.filters, onlyNamed },
-        annotations: [namedGalaxy, fieldStar, makeAnnotation('custom-1')],
+        filters: { ...d.filters, ...filters, onlyNamed },
+        annotations: [
+          NAMED_GALAXY,
+          SURVEY_GALAXY,
+          FIELD_STAR,
+          NAMED_STAR,
+          HD_STAR,
+          makeAnnotation('custom-1'),
+        ],
       }));
     }
 
-    it('shows both catalog objects and customs when the filter is off', () => {
+    it('should show every object, survey-number galaxies included, when the filter is off', () => {
       const component = mountComponent();
       seed(false);
 
       const ids = component.visibleAnnotations().map((a) => a.id);
-      expect(ids).toContain('ngc');
-      expect(ids).toContain('gaia');
-      expect(ids).toContain('custom-1');
-      expect(component.visibleCount()).toBe(3);
+      expect(ids).toEqual(['ngc', 'pgc', 'gaia', 'vega', 'hd', 'custom-1']);
+      expect(component.visibleCount()).toBe(6);
     });
 
-    it('hides un-named survey sources but keeps named objects and customs when on', () => {
+    it('should hide deep-sky objects that only have a survey number when the filter is on', () => {
       const component = mountComponent();
       seed(true);
 
       const ids = component.visibleAnnotations().map((a) => a.id);
+      expect(ids).not.toContain('pgc');
       expect(ids).toContain('ngc');
       expect(ids).toContain('custom-1');
-      expect(ids).not.toContain('gaia');
-      expect(component.visibleCount()).toBe(2);
+    });
+
+    it('should leave stars alone when the filter is on', () => {
+      const component = mountComponent();
+      seed(true);
+
+      const ids = component.visibleAnnotations().map((a) => a.id);
+      expect(ids).toContain('gaia');
+      expect(ids).toContain('vega');
+      expect(ids).toContain('hd');
+      expect(component.visibleCount()).toBe(5);
+    });
+
+    it('should hide anonymous stars through the Field Stars toggle, whatever the filter says', () => {
+      const component = mountComponent();
+
+      for (const onlyNamed of [false, true]) {
+        seed(onlyNamed, { showFieldStars: false });
+
+        const ids = component.visibleAnnotations().map((a) => a.id);
+        expect(ids).withContext(`onlyNamed ${onlyNamed}`).not.toContain('gaia');
+        expect(ids).withContext(`onlyNamed ${onlyNamed}`).toContain('vega');
+        expect(ids).withContext(`onlyNamed ${onlyNamed}`).toContain('hd');
+      }
+    });
+
+    it('should hide named and HD stars only through their own toggles', () => {
+      const component = mountComponent();
+      seed(true, { showNamedStars: false, showHDStars: false });
+
+      const ids = component.visibleAnnotations().map((a) => a.id);
+      expect(ids).not.toContain('vega');
+      expect(ids).not.toContain('hd');
+      expect(ids).toContain('gaia');
+    });
+
+    it('should keep the magnitude limit on stars while the filter is on', () => {
+      const component = mountComponent();
+      seed(true, { maxStarMagnitude: 5.5 });
+
+      const ids = component.visibleAnnotations().map((a) => a.id);
+      expect(ids).toContain('vega');
+      expect(ids).toContain('gaia');
+      expect(ids).not.toContain('hd');
+    });
+  });
+
+  describe('anonymous field stars', () => {
+    function seed(patch: Partial<StellarMapData> = {}): void {
+      mockDataService.stellarMapData.update((d) => ({
+        ...d,
+        annotations: [NAMED_GALAXY, FIELD_STAR, NAMED_STAR, HD_STAR],
+        ...patch,
+      }));
+    }
+
+    function view(component: StellarMapPreviewComponent, id: string) {
+      const found = component.markerViews().find((marker) => marker.annotation.id === id);
+      if (!found) {
+        throw new Error(`No marker for "${id}"`);
+      }
+      return found;
+    }
+
+    it('should draw an anonymous star as a mark without a label', () => {
+      const component = mountComponent();
+      seed();
+
+      const mark = view(component, 'gaia');
+      expect(mark.isAnonymousStar).toBeTrue();
+      expect(mark.showLabel).toBeFalse();
+      expect(mark.labelStyle).toBeNull();
+    });
+
+    it('should keep the labels of named stars, HD stars and deep-sky objects', () => {
+      const component = mountComponent();
+      seed();
+
+      for (const id of ['vega', 'hd', 'ngc']) {
+        const marker = view(component, id);
+        expect(marker.isAnonymousStar).withContext(id).toBeFalse();
+        expect(marker.showLabel).withContext(id).toBeTrue();
+        expect(marker.labelStyle).withContext(id).not.toBeNull();
+      }
+    });
+
+    it('should show the label of an anonymous star while it is selected', () => {
+      const component = mountComponent();
+      seed();
+
+      mockDataService.selectedAnnotationId.set('gaia');
+
+      const mark = view(component, 'gaia');
+      expect(mark.showLabel).toBeTrue();
+      expect(mark.labelStyle).not.toBeNull();
+    });
+
+    it('should hide the label again once the anonymous star is deselected', () => {
+      const component = mountComponent();
+      seed();
+      mockDataService.selectedAnnotationId.set('gaia');
+      expect(view(component, 'gaia').showLabel).toBeTrue();
+
+      mockDataService.selectedAnnotationId.set('vega');
+
+      expect(view(component, 'gaia').showLabel).toBeFalse();
+    });
+
+    it('should keep the label of a selected anonymous star hidden while labels are globally off', () => {
+      const component = mountComponent();
+      seed({
+        globalAnnotationSettings: {
+          ...MINIMAL_MAP_DATA.globalAnnotationSettings,
+          showLabels: false,
+        },
+      });
+
+      mockDataService.selectedAnnotationId.set('gaia');
+
+      expect(view(component, 'gaia').showLabel).toBeFalse();
+    });
+
+    it('should let a show-label override pin the label on an anonymous star', () => {
+      const component = mountComponent();
+      seed({ annotations: [{ ...FIELD_STAR, style: { showLabel: true } }] });
+
+      expect(view(component, 'gaia').showLabel).toBeTrue();
+    });
+
+    it('should draw an anonymous star with a smaller ring than its catalogue radius', () => {
+      const component = mountComponent();
+      seed();
+
+      const diameter = FIELD_STAR.radiusDb * 2 * ANONYMOUS_STAR_RADIUS_SCALE;
+      const mark = view(component, 'gaia').markerStyle;
+      expect(mark['width']).toBe(`${diameter}px`);
+      expect(mark['height']).toBe(`${diameter}px`);
+      expect(diameter).toBeLessThan(FIELD_STAR.radiusDb * 2);
+    });
+
+    it('should draw named and HD stars at their full catalogue radius', () => {
+      const component = mountComponent();
+      seed();
+
+      expect(view(component, 'vega').markerStyle['width']).toBe(`${NAMED_STAR.radiusDb * 2}px`);
+      expect(view(component, 'hd').markerStyle['width']).toBe(`${HD_STAR.radiusDb * 2}px`);
+    });
+
+    it('should keep an anonymous star selectable', () => {
+      const component = mountComponent();
+      seed();
+
+      component.pressAnnotation(FIELD_STAR, makePointer('pointerdown', 100, 100));
+      component.onLayerPointerup(makePointer('pointerup', 100, 100));
+
+      expect(mockDataService.selectAnnotation).toHaveBeenCalledWith('gaia');
+    });
+
+    it('should not draw anonymous stars at all while Field Stars is off', () => {
+      const component = mountComponent();
+      seed({ filters: { ...MINIMAL_MAP_DATA.filters, showFieldStars: false } });
+
+      const ids = component.markerViews().map((marker) => marker.annotation.id);
+      expect(ids).toEqual(['ngc', 'vega', 'hd']);
+    });
+  });
+
+  describe('annotation colours', () => {
+    /** One catalogue object per coloured kind, by its object-type code. */
+    const TYPE_OF_KIND: Record<ColoredAnnotationKind, string> = {
+      galaxy: 'G',
+      'open-cluster': 'OCl',
+      'globular-cluster': 'GCl',
+      'planetary-nebula': 'PN',
+      nebula: 'HII',
+      quasar: 'QSO',
+      star: 'Star',
+      'galaxy-cluster': 'GClus',
+    };
+
+    function seed(annotations: ImageAnnotation[]): void {
+      mockDataService.stellarMapData.update((d) => ({ ...d, annotations }));
+    }
+
+    function view(component: StellarMapPreviewComponent, id: string) {
+      const found = component.markerViews().find((marker) => marker.annotation.id === id);
+      if (!found) {
+        throw new Error(`No marker for "${id}"`);
+      }
+      return found;
+    }
+
+    it('should colour an object by its kind when it has no colour of its own', () => {
+      const component = mountComponent();
+      seed([NAMED_GALAXY]);
+
+      const marker = view(component, 'ngc');
+      expect(marker.kind).toBe('galaxy');
+      expect(marker.markerStyle['border-color']).toBe(KIND_RING.galaxy);
+      expect(marker.labelStyle?.['color']).toBe(KIND_TEXT.galaxy);
+    });
+
+    it('should give every kind its own ring and label colour', () => {
+      const component = mountComponent();
+      const kinds = Object.keys(TYPE_OF_KIND) as ColoredAnnotationKind[]; // keys of a Record keyed by kind
+      seed(
+        kinds.map((kind) => ({
+          ...NAMED_GALAXY,
+          id: kind,
+          label: `M ${kinds.indexOf(kind) + 1}`,
+          name: `M ${kinds.indexOf(kind) + 1}`,
+          commonName: `Object ${kind}`,
+          catalog: 'M',
+          type: TYPE_OF_KIND[kind],
+          magnitude: 1,
+        })),
+      );
+
+      for (const kind of kinds) {
+        const marker = view(component, kind);
+        expect(marker.kind).withContext(kind).toBe(kind);
+        expect(marker.markerStyle['border-color']).withContext(kind).toBe(KIND_RING[kind]);
+        expect(marker.labelStyle?.['color']).withContext(kind).toBe(KIND_TEXT[kind]);
+      }
+    });
+
+    it("should let an object's own colour win over its kind's colour", () => {
+      const component = mountComponent();
+      seed([{ ...NAMED_GALAXY, style: { color: '#abcdef', labelColor: '#fedcba' } }]);
+
+      const marker = view(component, 'ngc');
+      expect(marker.markerStyle['border-color']).toBe('#abcdef');
+      expect(marker.labelStyle?.['color']).toBe('#fedcba');
+    });
+
+    it('should resolve the ring and the label colour independently', () => {
+      const component = mountComponent();
+      seed([{ ...NAMED_GALAXY, style: { color: '#abcdef' } }]);
+
+      const marker = view(component, 'ngc');
+      expect(marker.markerStyle['border-color']).toBe('#abcdef');
+      expect(marker.labelStyle?.['color']).toBe(KIND_TEXT.galaxy);
+    });
+
+    it('should use the global colour for a custom circle, which has no kind colour', () => {
+      const component = mountComponent();
+      seed([makeAnnotation('custom-1')]);
+
+      const marker = view(component, 'custom-1');
+      expect(marker.kind).toBe('other');
+      expect(marker.markerStyle['border-color']).toBe(GLOBAL_RING);
+      expect(marker.labelStyle?.['color']).toBe(GLOBAL_TEXT);
+    });
+
+    it('should use the global colour for a catalogue object of an unrecognised type', () => {
+      const component = mountComponent();
+      seed([{ ...NAMED_GALAXY, type: 'X' }]);
+
+      const marker = view(component, 'ngc');
+      expect(marker.kind).toBe('other');
+      expect(marker.markerStyle['border-color']).toBe(GLOBAL_RING);
+    });
+
+    it("should let a custom circle's own colour win over the global colour", () => {
+      const component = mountComponent();
+      seed([{ ...makeAnnotation('custom-1'), style: { color: '#abcdef' } }]);
+
+      expect(view(component, 'custom-1').markerStyle['border-color']).toBe('#abcdef');
+    });
+
+    it('should recolour every object of a kind when the kind colour changes', () => {
+      const component = mountComponent();
+      seed([NAMED_GALAXY, SURVEY_GALAXY, NAMED_STAR]);
+
+      mockDataService.stellarMapData.update((d) => ({
+        ...d,
+        kindStyles: { ...d.kindStyles, galaxy: { color: '#123456', labelColor: '#654321' } },
+      }));
+
+      expect(view(component, 'ngc').markerStyle['border-color']).toBe('#123456');
+      expect(view(component, 'pgc').markerStyle['border-color']).toBe('#123456');
+      expect(view(component, 'ngc').labelStyle?.['color']).toBe('#654321');
+      expect(view(component, 'vega').markerStyle['border-color']).toBe(KIND_RING.star);
+    });
+
+    it('should not recolour kinded objects when only the global colour changes', () => {
+      const component = mountComponent();
+      seed([NAMED_GALAXY, makeAnnotation('custom-1')]);
+
+      mockDataService.stellarMapData.update((d) => ({
+        ...d,
+        globalAnnotationSettings: { ...d.globalAnnotationSettings, color: '#123456' },
+      }));
+
+      expect(view(component, 'ngc').markerStyle['border-color']).toBe(KIND_RING.galaxy);
+      expect(view(component, 'custom-1').markerStyle['border-color']).toBe('#123456');
+    });
+
+    it('should colour an anonymous star mark with the star colour', () => {
+      const component = mountComponent();
+      seed([FIELD_STAR]);
+
+      expect(view(component, 'gaia').markerStyle['border-color']).toBe(KIND_RING.star);
+    });
+
+    it('should emit plain hex with alpha suffixes, the form the image exporter captures', () => {
+      const component = mountComponent();
+      seed([NAMED_GALAXY]);
+
+      const marker = view(component, 'ngc');
+      expect(marker.markerStyle['box-shadow']).toMatch(new RegExp(`${KIND_RING.galaxy}66$`));
+      expect(marker.labelStyle?.['border']).toBe(`1px solid ${KIND_TEXT.galaxy}4d`);
     });
   });
 
@@ -573,5 +1005,143 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
       expect(component.formatDistance(ann.distanceLy)).toBe('24,100 ly');
       expect(component.formatDistance(undefined)).toBe('');
     });
+  });
+});
+
+describe('StellarMapPreviewComponent rendered markers', () => {
+  let data: {
+    stellarMapData: ReturnType<typeof signal<StellarMapData>>;
+    cardData: ReturnType<typeof signal<{ author: string; title: string }>>;
+    selectedAnnotationId: ReturnType<typeof signal<string | null>>;
+    selectAnnotation: jasmine.Spy;
+  };
+  let fixture: ComponentFixture<StellarMapPreviewComponent>;
+
+  /** How the browser serialises a colour in an inline style (hex comes back as `rgb()`). */
+  function cssColor(hex: string): string {
+    const probe = document.createElement('span');
+    probe.style.color = hex;
+    return probe.style.color;
+  }
+
+  function markers(): HTMLElement[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '[data-testid="annotation-marker"]',
+      ),
+    );
+  }
+
+  function marker(id: string): HTMLElement {
+    const found = markers().find((el) => el.dataset['annotationId'] === id);
+    if (!found) {
+      throw new Error(`No rendered marker for "${id}"`);
+    }
+    return found;
+  }
+
+  function label(id: string): HTMLElement | null {
+    return marker(id).querySelector<HTMLElement>('[data-testid="annotation-label"]');
+  }
+
+  function render(annotations: ImageAnnotation[]): void {
+    data.stellarMapData.update((d) => ({ ...d, annotations }));
+    fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    data = {
+      stellarMapData: signal<StellarMapData>({ ...MINIMAL_MAP_DATA }),
+      cardData: signal({ author: '@tester', title: 'Test field' }),
+      selectedAnnotationId: signal<string | null>(null),
+      selectAnnotation: jasmine.createSpy('selectAnnotation'),
+    };
+
+    // The real template is kept; only the heavy children are swapped for stubs.
+    await TestBed.configureTestingModule({
+      providers: [
+        { provide: CardDataService, useValue: data },
+        { provide: AstrosolveService, useValue: {} },
+        { provide: WcsService, useValue: {} },
+        { provide: AnalyticsService, useValue: makeAnalyticsStub() },
+      ],
+    })
+      .overrideComponent(StellarMapPreviewComponent, {
+        set: {
+          imports: [
+            NgClass,
+            NgStyle,
+            DecimalPipe,
+            BaseCardPreviewStub,
+            StellarUploadPanelStub,
+            IconButtonComponent,
+            IconComponent,
+            PillBadgeComponent,
+          ],
+        },
+      })
+      .compileComponents();
+
+    fixture = TestBed.createComponent(StellarMapPreviewComponent);
+    fixture.detectChanges();
+  });
+
+  it('should render one marker per visible annotation, tagged with its kind', () => {
+    render([NAMED_GALAXY, NAMED_STAR, makeAnnotation('custom-1')]);
+
+    expect(markers().length).toBe(3);
+    expect(marker('ngc').dataset['kind']).toBe('galaxy');
+    expect(marker('vega').dataset['kind']).toBe('star');
+    expect(marker('custom-1').dataset['kind']).toBe('other');
+  });
+
+  it('should paint the ring and the label in the kind colour as inline styles', () => {
+    render([NAMED_GALAXY]);
+
+    expect(marker('ngc').style.borderColor).toBe(cssColor(KIND_RING.galaxy));
+    expect(label('ngc')?.style.color).toBe(cssColor(KIND_TEXT.galaxy));
+  });
+
+  it("should paint an object's own colour over its kind colour", () => {
+    render([{ ...NAMED_GALAXY, style: { color: '#abcdef', labelColor: '#fedcba' } }]);
+
+    expect(marker('ngc').style.borderColor).toBe(cssColor('#abcdef'));
+    expect(label('ngc')?.style.color).toBe(cssColor('#fedcba'));
+  });
+
+  it('should paint a custom circle in the global colour', () => {
+    render([makeAnnotation('custom-1')]);
+
+    expect(marker('custom-1').style.borderColor).toBe(cssColor(GLOBAL_RING));
+    expect(label('custom-1')?.style.color).toBe(cssColor(GLOBAL_TEXT));
+  });
+
+  it('should render an anonymous star as a small mark without a label', () => {
+    render([FIELD_STAR, NAMED_STAR]);
+
+    const mark = marker('gaia');
+    expect(mark.dataset['anonymousStar']).toBe('true');
+    expect(label('gaia')).toBeNull();
+    expect(mark.style.width).toBe(`${FIELD_STAR.radiusDb * 2 * ANONYMOUS_STAR_RADIUS_SCALE}px`);
+    expect(mark.style.borderColor).toBe(cssColor(KIND_RING.star));
+  });
+
+  it('should label named stars and leave them unmarked as anonymous', () => {
+    render([FIELD_STAR, NAMED_STAR]);
+
+    expect(marker('vega').dataset['anonymousStar']).toBeUndefined();
+    expect(label('vega')?.textContent).toContain('Vega');
+    expect(marker('vega').style.width).toBe(`${NAMED_STAR.radiusDb * 2}px`);
+  });
+
+  it('should show the label of an anonymous star once it is selected', () => {
+    render([FIELD_STAR]);
+    expect(label('gaia')).toBeNull();
+
+    data.selectedAnnotationId.set('gaia');
+    fixture.detectChanges();
+
+    expect(label('gaia')?.textContent).toContain('Gaia DR3 1');
+    expect(marker('gaia').classList.contains('selected')).toBeTrue();
   });
 });

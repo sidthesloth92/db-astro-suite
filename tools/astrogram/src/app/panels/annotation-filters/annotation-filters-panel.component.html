@@ -51,7 +51,7 @@
         class="check"
         [class.is-on]="filters().onlyNamed"
         [dbaTooltip]="
-          'Hide anonymous survey sources — keep only catalogued objects (Messier, NGC/IC, named and HD stars).'
+          'Hide deep-sky objects that only have a survey number, such as PGC galaxies. Stars are controlled in the Stars section.'
         "
         (click)="toggle('onlyNamed')"
       >
@@ -69,6 +69,14 @@
 
   <dba-ui-inspector-section title="Stars" sub="Star catalog visibility">
     <dba-ui-icon slot="icon" [def]="starsIcon" [size]="14" />
+    <dba-ui-color-swatch-input
+      slot="action"
+      [swatchOnly]="true"
+      [value]="kindStyles().star.color"
+      ariaLabel="Color for stars"
+      [dbaTooltip]="'Ring and label color of stars.'"
+      (valueChange)="setKindColor('star', $event)"
+    />
     <div class="check-grid">
       <button
         type="button"
@@ -102,7 +110,9 @@
         type="button"
         class="check"
         [class.is-on]="filters().showFieldStars"
-        [dbaTooltip]="'Show anonymous survey stars (e.g. Gaia), limited by the magnitude slider.'"
+        [dbaTooltip]="
+          'Show anonymous survey stars (for example Gaia), limited by the magnitude slider. They appear as small marks without labels.'
+        "
         (click)="toggle('showFieldStars')"
       >
         <span class="box">
@@ -213,20 +223,32 @@
         </span>
         <span class="lbl">Sharpless</span>
       </button>
-      <button
-        type="button"
-        class="check"
-        [class.is-on]="filters().showAbellClusters"
-        [dbaTooltip]="'Show Abell galaxy clusters.'"
-        (click)="toggle('showAbellClusters')"
-      >
-        <span class="box">
-          @if (filters().showAbellClusters) {
-            <dba-ui-icon [def]="checkIcon" [size]="9" />
-          }
-        </span>
-        <span class="lbl">Abell</span>
-      </button>
+      <!-- Abell is the galaxy-cluster catalogue, so its tile carries the
+           galaxy-cluster colour swatch. The swatch is a sibling of the
+           checkbox button, never a child (no nested interactive elements). -->
+      <div class="check-cell">
+        <button
+          type="button"
+          class="check"
+          [class.is-on]="filters().showAbellClusters"
+          [dbaTooltip]="'Show Abell galaxy clusters.'"
+          (click)="toggle('showAbellClusters')"
+        >
+          <span class="box">
+            @if (filters().showAbellClusters) {
+              <dba-ui-icon [def]="checkIcon" [size]="9" />
+            }
+          </span>
+          <span class="lbl">Abell</span>
+        </button>
+        <dba-ui-color-swatch-input
+          [swatchOnly]="true"
+          [value]="kindStyles()['galaxy-cluster'].color"
+          ariaLabel="Color for galaxy clusters"
+          [dbaTooltip]="'Ring and label color of galaxy clusters.'"
+          (valueChange)="setKindColor('galaxy-cluster', $event)"
+        />
+      </div>
     </div>
   </dba-ui-inspector-section>
 
@@ -234,91 +256,159 @@
 
   <dba-ui-inspector-section title="Object types">
     <dba-ui-icon slot="icon" [def]="globeIcon" [size]="14" />
+    <button
+      slot="action"
+      type="button"
+      class="reset-btn"
+      [dbaTooltip]="
+        'Restore the default color of every object type, including stars and galaxy clusters.'
+      "
+      (click)="resetKindColors()"
+    >
+      <dba-ui-icon [def]="rotateCcwIcon" [size]="12" />
+      <span>Reset type colors</span>
+    </button>
+    <!-- Each tile pairs its checkbox with the colour swatch of that type. The
+         swatch is a sibling of the checkbox button, never a child. -->
     <div class="check-grid">
-      <button
-        type="button"
-        class="check"
-        [class.is-on]="filters().showGalaxies"
-        [dbaTooltip]="'Show galaxies.'"
-        (click)="toggle('showGalaxies')"
-      >
-        <span class="box">
-          @if (filters().showGalaxies) {
-            <dba-ui-icon [def]="checkIcon" [size]="9" />
-          }
-        </span>
-        <span class="lbl">Galaxies</span>
-      </button>
-      <button
-        type="button"
-        class="check"
-        [class.is-on]="filters().showOpenClusters"
-        [dbaTooltip]="'Show open star clusters.'"
-        (click)="toggle('showOpenClusters')"
-      >
-        <span class="box">
-          @if (filters().showOpenClusters) {
-            <dba-ui-icon [def]="checkIcon" [size]="9" />
-          }
-        </span>
-        <span class="lbl">Open Clusters</span>
-      </button>
-      <button
-        type="button"
-        class="check"
-        [class.is-on]="filters().showGlobularClusters"
-        [dbaTooltip]="'Show globular star clusters.'"
-        (click)="toggle('showGlobularClusters')"
-      >
-        <span class="box">
-          @if (filters().showGlobularClusters) {
-            <dba-ui-icon [def]="checkIcon" [size]="9" />
-          }
-        </span>
-        <span class="lbl">Globular Clusters</span>
-      </button>
-      <button
-        type="button"
-        class="check"
-        [class.is-on]="filters().showPlanetaryNebulae"
-        [dbaTooltip]="'Show planetary nebulae.'"
-        (click)="toggle('showPlanetaryNebulae')"
-      >
-        <span class="box">
-          @if (filters().showPlanetaryNebulae) {
-            <dba-ui-icon [def]="checkIcon" [size]="9" />
-          }
-        </span>
-        <span class="lbl">Planetary Nebulae</span>
-      </button>
-      <button
-        type="button"
-        class="check"
-        [class.is-on]="filters().showNebulae"
-        [dbaTooltip]="'Show emission, reflection and dark nebulae.'"
-        (click)="toggle('showNebulae')"
-      >
-        <span class="box">
-          @if (filters().showNebulae) {
-            <dba-ui-icon [def]="checkIcon" [size]="9" />
-          }
-        </span>
-        <span class="lbl">Nebulae</span>
-      </button>
-      <button
-        type="button"
-        class="check"
-        [class.is-on]="filters().showQuasars"
-        [dbaTooltip]="'Show quasars and active galactic nuclei.'"
-        (click)="toggle('showQuasars')"
-      >
-        <span class="box">
-          @if (filters().showQuasars) {
-            <dba-ui-icon [def]="checkIcon" [size]="9" />
-          }
-        </span>
-        <span class="lbl">Quasars</span>
-      </button>
+      <div class="check-cell">
+        <button
+          type="button"
+          class="check"
+          [class.is-on]="filters().showGalaxies"
+          [dbaTooltip]="'Show galaxies.'"
+          (click)="toggle('showGalaxies')"
+        >
+          <span class="box">
+            @if (filters().showGalaxies) {
+              <dba-ui-icon [def]="checkIcon" [size]="9" />
+            }
+          </span>
+          <span class="lbl">Galaxies</span>
+        </button>
+        <dba-ui-color-swatch-input
+          [swatchOnly]="true"
+          [value]="kindStyles().galaxy.color"
+          ariaLabel="Color for galaxies"
+          [dbaTooltip]="'Ring and label color of galaxies.'"
+          (valueChange)="setKindColor('galaxy', $event)"
+        />
+      </div>
+      <div class="check-cell">
+        <button
+          type="button"
+          class="check"
+          [class.is-on]="filters().showOpenClusters"
+          [dbaTooltip]="'Show open star clusters.'"
+          (click)="toggle('showOpenClusters')"
+        >
+          <span class="box">
+            @if (filters().showOpenClusters) {
+              <dba-ui-icon [def]="checkIcon" [size]="9" />
+            }
+          </span>
+          <span class="lbl">Open Clusters</span>
+        </button>
+        <dba-ui-color-swatch-input
+          [swatchOnly]="true"
+          [value]="kindStyles()['open-cluster'].color"
+          ariaLabel="Color for open clusters"
+          [dbaTooltip]="'Ring and label color of open clusters.'"
+          (valueChange)="setKindColor('open-cluster', $event)"
+        />
+      </div>
+      <div class="check-cell">
+        <button
+          type="button"
+          class="check"
+          [class.is-on]="filters().showGlobularClusters"
+          [dbaTooltip]="'Show globular star clusters.'"
+          (click)="toggle('showGlobularClusters')"
+        >
+          <span class="box">
+            @if (filters().showGlobularClusters) {
+              <dba-ui-icon [def]="checkIcon" [size]="9" />
+            }
+          </span>
+          <span class="lbl">Globular Clusters</span>
+        </button>
+        <dba-ui-color-swatch-input
+          [swatchOnly]="true"
+          [value]="kindStyles()['globular-cluster'].color"
+          ariaLabel="Color for globular clusters"
+          [dbaTooltip]="'Ring and label color of globular clusters.'"
+          (valueChange)="setKindColor('globular-cluster', $event)"
+        />
+      </div>
+      <div class="check-cell">
+        <button
+          type="button"
+          class="check"
+          [class.is-on]="filters().showPlanetaryNebulae"
+          [dbaTooltip]="'Show planetary nebulae.'"
+          (click)="toggle('showPlanetaryNebulae')"
+        >
+          <span class="box">
+            @if (filters().showPlanetaryNebulae) {
+              <dba-ui-icon [def]="checkIcon" [size]="9" />
+            }
+          </span>
+          <span class="lbl">Planetary Nebulae</span>
+        </button>
+        <dba-ui-color-swatch-input
+          [swatchOnly]="true"
+          [value]="kindStyles()['planetary-nebula'].color"
+          ariaLabel="Color for planetary nebulae"
+          [dbaTooltip]="'Ring and label color of planetary nebulae.'"
+          (valueChange)="setKindColor('planetary-nebula', $event)"
+        />
+      </div>
+      <div class="check-cell">
+        <button
+          type="button"
+          class="check"
+          [class.is-on]="filters().showNebulae"
+          [dbaTooltip]="'Show emission, reflection and dark nebulae.'"
+          (click)="toggle('showNebulae')"
+        >
+          <span class="box">
+            @if (filters().showNebulae) {
+              <dba-ui-icon [def]="checkIcon" [size]="9" />
+            }
+          </span>
+          <span class="lbl">Nebulae</span>
+        </button>
+        <dba-ui-color-swatch-input
+          [swatchOnly]="true"
+          [value]="kindStyles().nebula.color"
+          ariaLabel="Color for nebulae"
+          [dbaTooltip]="'Ring and label color of nebulae.'"
+          (valueChange)="setKindColor('nebula', $event)"
+        />
+      </div>
+      <div class="check-cell">
+        <button
+          type="button"
+          class="check"
+          [class.is-on]="filters().showQuasars"
+          [dbaTooltip]="'Show quasars and active galactic nuclei.'"
+          (click)="toggle('showQuasars')"
+        >
+          <span class="box">
+            @if (filters().showQuasars) {
+              <dba-ui-icon [def]="checkIcon" [size]="9" />
+            }
+          </span>
+          <span class="lbl">Quasars</span>
+        </button>
+        <dba-ui-color-swatch-input
+          [swatchOnly]="true"
+          [value]="kindStyles().quasar.color"
+          ariaLabel="Color for quasars"
+          [dbaTooltip]="'Ring and label color of quasars.'"
+          (valueChange)="setKindColor('quasar', $event)"
+        />
+      </div>
     </div>
   </dba-ui-inspector-section>
 </div>

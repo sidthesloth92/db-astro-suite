@@ -62,21 +62,26 @@
     (pointerup)="onLayerPointerup($event)"
     (pointercancel)="onLayerPointercancel($event)"
   >
-    @for (ann of visibleAnnotations(); track ann.id) {
+    @for (marker of markerViews(); track marker.annotation.id) {
+      @let ann = marker.annotation;
       <div
         class="annotation-marker"
+        data-testid="annotation-marker"
         [class.selected]="selectedAnnotationId() === ann.id"
         [style.left.%]="ann.xPercent"
         [style.top.%]="ann.yPercent"
-        [ngStyle]="markerStyle(ann)"
+        [ngStyle]="marker.markerStyle"
         [attr.data-annotation-id]="ann.id"
+        [attr.data-kind]="marker.kind"
+        [attr.data-anonymous-star]="marker.isAnonymousStar ? 'true' : null"
         [title]="ann.label"
       >
-        @if (effectiveShowLabel(ann)) {
+        @if (marker.showLabel) {
           <span
             class="annotation-label"
+            data-testid="annotation-label"
             [ngClass]="getLabelPosition(ann.xPercent, ann.yPercent)"
-            [ngStyle]="labelStyle(ann)"
+            [ngStyle]="marker.labelStyle"
           >
             {{ effectiveLabel(ann) }}
             @if (

@@ -4,7 +4,11 @@ import {
   PREVIEW_SIZES,
   type PreviewSizeKey,
 } from '../constants/preview-sizes.constants';
+import type { ColoredAnnotationKind } from '../models/annotation-kind.model';
+import { DEFAULT_GLOBAL_ANNOTATION_SETTINGS } from '../models/annotation-settings.models';
 import { ImageAnnotation } from '../models/annotation.models';
+import { buildKindStyles } from '../utils/annotation-kind.util';
+import { AnnotationPaletteService } from './annotation-palette.service';
 import { CardDataService } from './card-data.service';
 
 describe('CardDataService', () => {
@@ -237,6 +241,215 @@ describe('CardDataService', () => {
       expect(after.title).toBe(titleBefore);
       expect(after.accentColor).toBe(accentBefore);
       expect(after.secondaryAccentColor).toBe('#abcdef');
+    });
+  });
+
+  describe('stellar map filter defaults', () => {
+    it('should show deep-sky objects that only have a survey number by default', () => {
+      expect(service.stellarMapData().filters.onlyNamed).toBeFalse();
+    });
+
+    it('should keep anonymous field stars and quasars off by default', () => {
+      const filters = service.stellarMapData().filters;
+      expect(filters.showFieldStars).toBeFalse();
+      expect(filters.showQuasars).toBeFalse();
+    });
+
+    it('should keep named stars, HD stars and every deep-sky type on by default', () => {
+      const filters = service.stellarMapData().filters;
+      expect(filters.showNamedStars).toBeTrue();
+      expect(filters.showHDStars).toBeTrue();
+      expect(filters.showGalaxies).toBeTrue();
+      expect(filters.showOpenClusters).toBeTrue();
+      expect(filters.showGlobularClusters).toBeTrue();
+      expect(filters.showPlanetaryNebulae).toBeTrue();
+      expect(filters.showNebulae).toBeTrue();
+    });
+  });
+});
+
+describe('CardDataService kind colours', () => {
+  const KINDS: readonly ColoredAnnotationKind[] = [
+    'galaxy',
+    'open-cluster',
+    'globular-cluster',
+    'planetary-nebula',
+    'nebula',
+    'quasar',
+    'star',
+    'galaxy-cluster',
+  ];
+
+  /** A palette with a known, distinct colour per kind, standing in for the theme tokens. */
+  function paletteColor(kind: ColoredAnnotationKind): string {
+    return `#0000${(KINDS.indexOf(kind) + 1).toString(16).padStart(2, '0')}`;
+  }
+
+  let service: CardDataService;
+  let palette: { kindStyles: jasmine.Spy<AnnotationPaletteService['kindStyles']> };
+
+  beforeEach(() => {
+    palette = {
+      kindStyles: jasmine
+        .createSpy('kindStyles')
+        .and.callFake(() =>
+          buildKindStyles((kind) => ({ color: paletteColor(kind), labelColor: paletteColor(kind) })),
+        ),
+    };
+    TestBed.configureTestingModule({
+      providers: [{ provide: AnnotationPaletteService, useValue: palette }],
+    });
+    service = TestBed.inject(CardDataService);
+  });
+
+  it('should seed a ring and label colour for every kind from the palette', () => {
+    const styles = service.stellarMapData().kindStyles;
+    for (const kind of KINDS) {
+      expect(styles[kind]).toEqual({ color: paletteColor(kind), labelColor: paletteColor(kind) });
+    }
+  });
+
+  it('should seed with the default global colours as the fallback for unreadable tokens', () => {
+    expect(palette.kindStyles).toHaveBeenCalledOnceWith(DEFAULT_GLOBAL_ANNOTATION_SETTINGS);
+  });
+
+  describe('updateKindColor', () => {
+    it('should set both the ring and the label colour of that kind', () => {
+      service.updateKindColor('galaxy', '#123456');
+
+      expect(service.stellarMapData().kindStyles.galaxy).toEqual({
+        color: '#123456',
+        labelColor: '#123456',
+      });
+    });
+
+    it('should leave every other kind as it was', () => {
+      service.updateKindColor('galaxy', '#123456');
+
+      const styles = service.stellarMapData().kindStyles;
+      for (const kind of KINDS.filter((k) => k !== 'galaxy')) {
+        expect(styles[kind].color).toBe(paletteColor(kind));
+      }
+    });
+
+    it('should replace the document and the colour record instead of mutating them', () => {
+      const before = service.stellarMapData();
+
+      service.updateKindColor('nebula', '#123456');
+
+      const after = service.stellarMapData();
+      expect(after).not.toBe(before);
+      expect(after.kindStyles).not.toBe(before.kindStyles);
+      expect(before.kindStyles.nebula.color).toBe(paletteColor('nebula'));
+    });
+  });
+
+  describe('updateKindColorField', () => {
+    it('should set only the ring colour of that kind', () => {
+      service.updateKindColorField('star', 'color', '#123456');
+
+      expect(service.stellarMapData().kindStyles.star).toEqual({
+        color: '#123456',
+        labelColor: paletteColor('star'),
+      });
+    });
+
+    it('should set only the label colour of that kind', () => {
+      service.updateKindColorField('star', 'labelColor', '#654321');
+
+      expect(service.stellarMapData().kindStyles.star).toEqual({
+        color: paletteColor('star'),
+        labelColor: '#654321',
+      });
+    });
+
+    it('should not mutate the previous colour record', () => {
+      const before = service.stellarMapData().kindStyles;
+
+      service.updateKindColorField('star', 'color', '#123456');
+
+      expect(before.star.color).toBe(paletteColor('star'));
+      expect(service.stellarMapData().kindStyles.star).not.toBe(before.star);
+    });
+  });
+
+  describe('applyColorToAllKinds', () => {
+    it('should give every kind the same ring colour and keep their label colours', () => {
+      service.applyColorToAllKinds('color', '#abcdef');
+
+      const styles = service.stellarMapData().kindStyles;
+      for (const kind of KINDS) {
+        expect(styles[kind]).toEqual({ color: '#abcdef', labelColor: paletteColor(kind) });
+      }
+    });
+
+    it('should give every kind the same label colour and keep their ring colours', () => {
+      service.applyColorToAllKinds('labelColor', '#abcdef');
+
+      const styles = service.stellarMapData().kindStyles;
+      for (const kind of KINDS) {
+        expect(styles[kind]).toEqual({ color: paletteColor(kind), labelColor: '#abcdef' });
+      }
+    });
+
+    it("should leave an object's own colour override alone", () => {
+      service.addAnnotation({
+        id: 'm81',
+        xPercent: 50,
+        yPercent: 50,
+        radiusDb: 40,
+        label: 'M 81',
+        visible: true,
+        source: 'local',
+        type: 'G',
+        style: { color: '#ff0000' },
+      });
+
+      service.applyColorToAllKinds('color', '#abcdef');
+
+      expect(service.stellarMapData().annotations[0].style?.color).toBe('#ff0000');
+    });
+
+    it('should not mutate the previous colour record', () => {
+      const before = service.stellarMapData().kindStyles;
+
+      service.applyColorToAllKinds('color', '#abcdef');
+
+      expect(before.galaxy.color).toBe(paletteColor('galaxy'));
+    });
+  });
+
+  describe('resetKindColors', () => {
+    it('should restore every kind to its palette colour', () => {
+      service.updateKindColor('galaxy', '#123456');
+      service.applyColorToAllKinds('labelColor', '#abcdef');
+
+      service.resetKindColors();
+
+      const styles = service.stellarMapData().kindStyles;
+      for (const kind of KINDS) {
+        expect(styles[kind]).toEqual({ color: paletteColor(kind), labelColor: paletteColor(kind) });
+      }
+    });
+
+    it('should pass the current global colours as the fallback for unreadable tokens', () => {
+      service.updateGlobalAnnotationSettings({ color: '#111111', labelColor: '#222222' });
+
+      service.resetKindColors();
+
+      const fallback = palette.kindStyles.calls.mostRecent().args[0];
+      expect(fallback.color).toBe('#111111');
+      expect(fallback.labelColor).toBe('#222222');
+    });
+
+    it('should leave the global colours and the filters untouched', () => {
+      service.updateGlobalAnnotationSettings({ color: '#111111' });
+      const filtersBefore = service.stellarMapData().filters;
+
+      service.resetKindColors();
+
+      expect(service.stellarMapData().globalAnnotationSettings.color).toBe('#111111');
+      expect(service.stellarMapData().filters).toBe(filtersBefore);
     });
   });
 });

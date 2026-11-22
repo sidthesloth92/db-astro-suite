@@ -272,6 +272,23 @@
 
   /** Error text colour used in inline form / upload validations. */
   --db-color-text-error: #ff6b6b;
+
+  /**
+   * Astrogram stellar-map annotation palette: the default ring and label
+   * colour of each object type. Eight hues chosen to read on a dark sky and
+   * to stay apart under protanopia, deuteranopia and tritanopia (an
+   * Okabe-Ito style set, brightened; galaxies keep the original cyan).
+   * Astrogram reads these into plain hex strings at runtime, so keep each
+   * value a six-digit hex colour.
+   */
+  --db-color-ann-galaxy: #00f3ff;
+  --db-color-ann-open-cluster: #fdff12;
+  --db-color-ann-globular-cluster: #f1bd60;
+  --db-color-ann-planetary: #52b68e;
+  --db-color-ann-nebula: #ff5f6a;
+  --db-color-ann-quasar: #d982b7;
+  --db-color-ann-star: #ffe1d5;
+  --db-color-ann-galaxy-cluster: #9685ff;
 }
 
 /* ========================================

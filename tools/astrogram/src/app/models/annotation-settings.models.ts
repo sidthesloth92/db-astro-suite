@@ -8,6 +8,10 @@
  *  │  Cascade: global → per-annotation (undefined = fall to global)  │
  *  └─────────────────────────────────────────────────────────────────┘
  *
+ *  Colours have one more layer in between: global → per-kind colour
+ *  (`StellarMapData.kindStyles`) → per-annotation. See
+ *  `resolveAnnotationColor`.
+ *
  *  fontFamily is a first-class model field even though the UI picker
  *  is not yet built. The rendering engine already consumes it, so
  *  adding a font-picker later requires ONLY a UI control — no model
@@ -19,7 +23,7 @@
  * Absent (undefined) means "inherit from GlobalAnnotationSettings".
  */
 export interface AnnotationStyle {
-  /** Circle border colour. Overrides global circleColor. */
+  /** Circle border colour. Overrides the object's kind colour and the global colour. */
   color?: string;
   /** Circle border thickness in px. Overrides global thickness. */
   thickness?: number;
@@ -27,7 +31,7 @@ export interface AnnotationStyle {
   radiusOverride?: number;
   /** Circle opacity 0.0–1.0. Overrides global circleOpacity. */
   opacity?: number;
-  /** Label text colour. Overrides global labelColor. */
+  /** Label text colour. Overrides the object's kind colour and the global labelColor. */
   labelColor?: string;
   /** Label opacity 0.0–1.0. Overrides global labelOpacity. */
   labelOpacity?: number;

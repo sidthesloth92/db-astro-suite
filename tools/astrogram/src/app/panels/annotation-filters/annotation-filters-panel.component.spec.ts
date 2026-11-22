@@ -1,6 +1,33 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ColoredAnnotationKind } from '../../models/annotation-kind.model';
+import { AnnotationPaletteService } from '../../services/annotation-palette.service';
 import { CardDataService } from '../../services/card-data.service';
+import { buildKindStyles } from '../../utils/annotation-kind.util';
 import { AnnotationFiltersPanelComponent } from './annotation-filters-panel.component';
+
+/** Test palette: a known colour per kind, standing in for the theme tokens. */
+const PALETTE: Record<ColoredAnnotationKind, string> = {
+  galaxy: '#000001',
+  'open-cluster': '#000002',
+  'globular-cluster': '#000003',
+  'planetary-nebula': '#000004',
+  nebula: '#000005',
+  quasar: '#000006',
+  star: '#000007',
+  'galaxy-cluster': '#000008',
+};
+
+/** Accessible name of the swatch of each kind. */
+const SWATCH_LABELS: Record<ColoredAnnotationKind, string> = {
+  galaxy: 'Color for galaxies',
+  'open-cluster': 'Color for open clusters',
+  'globular-cluster': 'Color for globular clusters',
+  'planetary-nebula': 'Color for planetary nebulae',
+  nebula: 'Color for nebulae',
+  quasar: 'Color for quasars',
+  star: 'Color for stars',
+  'galaxy-cluster': 'Color for galaxy clusters',
+};
 
 describe('AnnotationFiltersPanelComponent', () => {
   let svc: CardDataService;
@@ -8,6 +35,15 @@ describe('AnnotationFiltersPanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AnnotationFiltersPanelComponent],
+      providers: [
+        {
+          provide: AnnotationPaletteService,
+          useValue: {
+            kindStyles: () =>
+              buildKindStyles((kind) => ({ color: PALETTE[kind], labelColor: PALETTE[kind] })),
+          },
+        },
+      ],
     }).compileComponents();
     svc = TestBed.inject(CardDataService);
   });
@@ -46,5 +82,178 @@ describe('AnnotationFiltersPanelComponent', () => {
     const distance = svc.stellarMapData().globalAnnotationSettings.showDistance;
     fixture.componentInstance.toggleGlobal('showDistance');
     expect(svc.stellarMapData().globalAnnotationSettings.showDistance).toBe(!distance);
+  });
+
+  describe('default view', () => {
+    function tile(root: HTMLElement, label: string): HTMLButtonElement | undefined {
+      return Array.from(root.querySelectorAll<HTMLButtonElement>('button.check')).find(
+        (button) => button.textContent?.trim() === label,
+      );
+    }
+
+    it('should leave "Named objects only" off so survey-number galaxies show', () => {
+      const fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
+      fixture.detectChanges();
+      const named = tile(fixture.nativeElement, 'Named objects only');
+      expect(named?.classList.contains('is-on')).toBeFalse();
+    });
+
+    it('should leave Field Stars and Quasars off, and the other types on', () => {
+      const fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
+      fixture.detectChanges();
+      const root: HTMLElement = fixture.nativeElement;
+      expect(tile(root, 'Field Stars')?.classList.contains('is-on')).toBeFalse();
+      expect(tile(root, 'Quasars')?.classList.contains('is-on')).toBeFalse();
+      expect(tile(root, 'Named Stars')?.classList.contains('is-on')).toBeTrue();
+      expect(tile(root, 'HD Stars')?.classList.contains('is-on')).toBeTrue();
+      expect(tile(root, 'Galaxies')?.classList.contains('is-on')).toBeTrue();
+      expect(tile(root, 'Nebulae')?.classList.contains('is-on')).toBeTrue();
+    });
+  });
+
+  describe('type colour swatches', () => {
+    let fixture: ComponentFixture<AnnotationFiltersPanelComponent>;
+    let root: HTMLElement;
+
+    /** The native colour input of a kind's swatch, found by its accessible name. */
+    function swatch(kind: ColoredAnnotationKind): HTMLInputElement {
+      const input = root.querySelector<HTMLInputElement>(
+        `input[type="color"][aria-label="${SWATCH_LABELS[kind]}"]`,
+      );
+      if (!input) {
+        throw new Error(`No swatch labelled "${SWATCH_LABELS[kind]}"`);
+      }
+      return input;
+    }
+
+    /** Picks a colour in a kind's swatch, as the native picker would. */
+    function pick(kind: ColoredAnnotationKind, hex: string): void {
+      const input = swatch(kind);
+      input.value = hex;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function resetButton(): HTMLButtonElement {
+      const button = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
+        (candidate) => candidate.textContent?.trim() === 'Reset type colors',
+      );
+      if (!button) {
+        throw new Error('No "Reset type colors" button');
+      }
+      return button;
+    }
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
+      fixture.detectChanges();
+      root = fixture.nativeElement;
+    });
+
+    it('should show one swatch for every object type, for stars and for galaxy clusters', () => {
+      const kinds = Object.keys(SWATCH_LABELS) as ColoredAnnotationKind[]; // keys of a Record keyed by kind
+      for (const kind of kinds) {
+        expect(swatch(kind)).withContext(kind).toBeTruthy();
+      }
+      expect(root.querySelectorAll('input[type="color"]').length).toBe(kinds.length);
+    });
+
+    it('should show each swatch in the colour of its type', () => {
+      expect(swatch('galaxy').value).toBe(PALETTE.galaxy);
+      expect(swatch('planetary-nebula').value).toBe(PALETTE['planetary-nebula']);
+      expect(swatch('star').value).toBe(PALETTE.star);
+    });
+
+    it('should render the swatches without a hex readout', () => {
+      expect(root.querySelector('dba-ui-color-swatch-input .hex')).toBeNull();
+    });
+
+    it('should place each swatch beside its checkbox, never inside the checkbox button', () => {
+      const hosts = Array.from(root.querySelectorAll('dba-ui-color-swatch-input'));
+      expect(hosts.length).toBeGreaterThan(0);
+      for (const host of hosts) {
+        expect(host.closest('button')).toBeNull();
+      }
+      expect(root.querySelector('button input, button button, button label')).toBeNull();
+    });
+
+    it('should pair the galaxies swatch with the Galaxies checkbox in the same tile', () => {
+      const cell = swatch('galaxy').closest('.check-cell');
+      expect(cell?.querySelector('button.check')?.textContent?.trim()).toBe('Galaxies');
+    });
+
+    it('should pair the galaxy clusters swatch with the Abell checkbox', () => {
+      const cell = swatch('galaxy-cluster').closest('.check-cell');
+      expect(cell?.querySelector('button.check')?.textContent?.trim()).toBe('Abell');
+    });
+
+    it('should keep every swatch reachable by keyboard', () => {
+      for (const input of Array.from(root.querySelectorAll<HTMLInputElement>('input[type="color"]'))) {
+        expect(input.tabIndex).toBe(0);
+        expect(input.disabled).toBeFalse();
+      }
+    });
+
+    it('should set the ring and label colour of a type when its swatch is picked', () => {
+      pick('galaxy', '#123456');
+
+      expect(svc.stellarMapData().kindStyles.galaxy).toEqual({
+        color: '#123456',
+        labelColor: '#123456',
+      });
+      expect(swatch('galaxy').value).toBe('#123456');
+    });
+
+    it('should change only the picked type', () => {
+      pick('nebula', '#123456');
+
+      const styles = svc.stellarMapData().kindStyles;
+      expect(styles.nebula.color).toBe('#123456');
+      expect(styles.galaxy.color).toBe(PALETTE.galaxy);
+      expect(styles['planetary-nebula'].color).toBe(PALETTE['planetary-nebula']);
+    });
+
+    it('should set the star colour from the Stars section swatch', () => {
+      pick('star', '#abcdef');
+
+      expect(svc.stellarMapData().kindStyles.star.color).toBe('#abcdef');
+    });
+
+    it('should not toggle the filter when a swatch is used', () => {
+      const before = svc.stellarMapData().filters;
+
+      swatch('galaxy').click();
+      pick('galaxy', '#123456');
+
+      expect(svc.stellarMapData().filters).toEqual(before);
+    });
+
+    it('should offer "Reset type colors" as a real button', () => {
+      const button = resetButton();
+      expect(button.tagName).toBe('BUTTON');
+      expect(button.type).toBe('button');
+    });
+
+    it('should restore every type colour when "Reset type colors" is clicked', () => {
+      pick('galaxy', '#123456');
+      pick('star', '#abcdef');
+
+      resetButton().click();
+      fixture.detectChanges();
+
+      const styles = svc.stellarMapData().kindStyles;
+      expect(styles.galaxy).toEqual({ color: PALETTE.galaxy, labelColor: PALETTE.galaxy });
+      expect(styles.star).toEqual({ color: PALETTE.star, labelColor: PALETTE.star });
+      expect(swatch('galaxy').value).toBe(PALETTE.galaxy);
+    });
+
+    it('should leave the filters as they are when the colours are reset', () => {
+      fixture.componentInstance.toggle('showQuasars');
+      const before = svc.stellarMapData().filters;
+
+      resetButton().click();
+
+      expect(svc.stellarMapData().filters).toEqual(before);
+    });
   });
 });

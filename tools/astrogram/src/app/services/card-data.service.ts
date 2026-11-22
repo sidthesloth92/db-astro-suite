@@ -1,10 +1,11 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { DEFAULT_DARK_THEME_OPACITY } from '../constants/theme-canvas.constants';
 import {
   DEFAULT_PREVIEW_SIZE_KEY,
   PREVIEW_SIZES,
   type PreviewSizeKey,
 } from '../constants/preview-sizes.constants';
+import type { AnnotationColorField, ColoredAnnotationKind } from '../models/annotation-kind.model';
 import { AnnotationStyle, GlobalAnnotationSettings } from '../models/annotation-settings.models';
 import { ImageAnnotation } from '../models/annotation.models';
 import {
@@ -14,11 +15,15 @@ import {
   StellarMapData,
 } from '../models/card-data.model';
 import type { CardThemeAccents, CardThemeId } from '../models/card-theme.model';
+import { buildKindStyles } from '../utils/annotation-kind.util';
+import { AnnotationPaletteService } from './annotation-palette.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class CardDataService {
+  private readonly annotationPalette = inject(AnnotationPaletteService);
+
   readonly cardData = signal<CardData>({
     title: 'NGC 2237 - Rosette Nebula',
     description:
@@ -79,7 +84,9 @@ export class CardDataService {
     aspectRatio: 'auto',
     annotations: [],
     filters: {
-      onlyNamed: true,
+      // Off by default: most galaxies in a frame only have a survey number
+      // (PGC), and hiding them left users unable to find them.
+      onlyNamed: false,
       showMessier: true,
       showNGC: true,
       showIC: true,
@@ -91,13 +98,18 @@ export class CardDataService {
       showGlobularClusters: true,
       showPlanetaryNebulae: true,
       showNebulae: true,
-      showQuasars: true,
+      // Quasars and anonymous field stars are opt-in: on a wide field they
+      // outnumber everything else and bury the deep-sky targets.
+      showQuasars: false,
       showNamedStars: true,
       showHDStars: true,
-      showFieldStars: true,
+      showFieldStars: false,
       maxStarMagnitude: 7,
     },
     globalAnnotationSettings: { ...DEFAULT_GLOBAL_ANNOTATION_SETTINGS },
+    // Seeded from the theme palette. Any kind whose token cannot be read
+    // starts on the global annotation colour instead.
+    kindStyles: this.annotationPalette.kindStyles(DEFAULT_GLOBAL_ANNOTATION_SETTINGS),
   });
 
   /**
@@ -114,6 +126,41 @@ export class CardDataService {
     this.stellarMapData.update((d) => ({
       ...d,
       globalAnnotationSettings: { ...d.globalAnnotationSettings, ...patch },
+    }));
+  }
+
+  /** Sets both the ring and the label colour of one annotation kind. */
+  updateKindColor(kind: ColoredAnnotationKind, hex: string): void {
+    this.stellarMapData.update((d) => ({
+      ...d,
+      kindStyles: { ...d.kindStyles, [kind]: { color: hex, labelColor: hex } },
+    }));
+  }
+
+  /** Sets one colour (ring or label) of one annotation kind, leaving the other as it is. */
+  updateKindColorField(kind: ColoredAnnotationKind, field: AnnotationColorField, hex: string): void {
+    this.stellarMapData.update((d) => ({
+      ...d,
+      kindStyles: { ...d.kindStyles, [kind]: { ...d.kindStyles[kind], [field]: hex } },
+    }));
+  }
+
+  /** Gives every annotation kind the same ring or label colour. */
+  applyColorToAllKinds(field: AnnotationColorField, hex: string): void {
+    this.stellarMapData.update((d) => ({
+      ...d,
+      kindStyles: buildKindStyles((kind) => ({ ...d.kindStyles[kind], [field]: hex })),
+    }));
+  }
+
+  /**
+   * Restores every annotation kind to its default palette colour. A kind whose
+   * theme token cannot be read falls back to the current global colours.
+   */
+  resetKindColors(): void {
+    this.stellarMapData.update((d) => ({
+      ...d,
+      kindStyles: this.annotationPalette.kindStyles(d.globalAnnotationSettings),
     }));
   }
 
