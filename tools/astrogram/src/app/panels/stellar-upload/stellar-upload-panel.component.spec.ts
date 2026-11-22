@@ -178,6 +178,93 @@ describe('StellarUploadPanelComponent', () => {
     expect(dataStub.stellarMapData().annotations.length).toBe(0);
   });
 
+  describe('faint-object check of a solve', () => {
+    const response: AstroSolveResponse = {
+      metadata: { ra: 10, dec: 20, scale: 2, wcs: 'WCS', radius_searched: 1 },
+      objects: [
+        {
+          name: 'PGC 1',
+          type: 'G',
+          ra: 10,
+          dec: 20,
+          magnitude: 16,
+          source: 'local',
+          position: { x: 0.25, y: 0.75 },
+          visibility: { snr: 0.4, confirmed: false },
+        },
+      ],
+      measurement: { status: 'measured', durationMs: 120, measured: 1, confirmed: 0 },
+    };
+
+    beforeEach(() => {
+      dataStub.stellarMapData.update((d) => ({
+        ...d,
+        backgroundImage: 'data:img',
+        rawFile: new File(['x'], 'shot.jpg', { type: 'image/jpeg' }),
+      }));
+    });
+
+    it('should keep the measurement summary of the solve with the map', async () => {
+      solveStub.solveImage.and.resolveTo(response);
+      const fixture = TestBed.createComponent(StellarUploadPanelComponent);
+      fixture.detectChanges();
+
+      await fixture.componentInstance.triggerPlateSolve('test-key');
+
+      expect(dataStub.stellarMapData().measurement).toEqual(response.measurement);
+    });
+
+    it('should place a solved object where the server says it is and record its verdict', async () => {
+      solveStub.solveImage.and.resolveTo(response);
+      const fixture = TestBed.createComponent(StellarUploadPanelComponent);
+      fixture.detectChanges();
+
+      await fixture.componentInstance.triggerPlateSolve('test-key');
+
+      const [annotation] = dataStub.stellarMapData().annotations;
+      expect(annotation.xPercent).toBe(25);
+      expect(annotation.yPercent).toBe(75);
+      expect(annotation.isDetected).toBeFalse();
+    });
+
+    it('should leave the measurement summary undefined when the server sends none', async () => {
+      solveStub.solveImage.and.resolveTo({ ...response, measurement: undefined });
+      const fixture = TestBed.createComponent(StellarUploadPanelComponent);
+      fixture.detectChanges();
+
+      await fixture.componentInstance.triggerPlateSolve('test-key');
+
+      expect(dataStub.stellarMapData().measurement).toBeUndefined();
+    });
+
+    it('should replace the measurement summary of an earlier solve', async () => {
+      dataStub.stellarMapData.update((d) => ({
+        ...d,
+        measurement: { status: 'measured', durationMs: 5, measured: 9, confirmed: 9 },
+      }));
+      solveStub.solveImage.and.resolveTo({
+        ...response,
+        measurement: { status: 'timeout', durationMs: 4000, measured: 0, confirmed: 0 },
+      });
+      const fixture = TestBed.createComponent(StellarUploadPanelComponent);
+      fixture.detectChanges();
+
+      await fixture.componentInstance.triggerPlateSolve('test-key');
+
+      expect(dataStub.stellarMapData().measurement?.status).toBe('timeout');
+    });
+
+    it('should drop the measurement summary when the map is cleared', () => {
+      dataStub.stellarMapData.update((d) => ({ ...d, measurement: response.measurement }));
+      const fixture = TestBed.createComponent(StellarUploadPanelComponent);
+      fixture.detectChanges();
+
+      fixture.componentInstance.resetMap();
+
+      expect(dataStub.stellarMapData().measurement).toBeUndefined();
+    });
+  });
+
   describe('type colours across a session', () => {
     /** The user's own choices, which a new image or a new solve must not undo. */
     const chosenKindStyles = buildKindStyles((kind) => ({

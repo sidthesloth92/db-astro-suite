@@ -1,5 +1,17 @@
 import { AnnotationStyle } from './annotation-settings.models';
 
+/**
+ * How the distance to an object is known. An object whose distance has no
+ * method recorded is treated as a plain measured distance.
+ */
+export type DistanceMethod =
+  | 'parallax'
+  | 'redshift'
+  | 'standard-candle'
+  | 'photometric-redshift'
+  | 'literature'
+  | 'estimated';
+
 export interface ImageAnnotation {
   id: string; // Target name or UUID
   xPercent: number; // Relative to *original* uncropped image width (0-100)
@@ -13,8 +25,24 @@ export interface ImageAnnotation {
   name?: string;
   commonName?: string;
   magnitude?: number;
+  /** Photometric band of `magnitude` (for example "B", "V", "G"), when known. */
+  magnitudeBand?: string;
   /** Distance to the object in light-years, when known. */
   distanceLy?: number;
+  /** How `distanceLy` is known, when the catalogue says. */
+  distanceMethod?: DistanceMethod;
+  /** Redshift z, when known. */
+  redshift?: number;
+  /** Galaxy morphology (for example "SABc"), when known. */
+  morphType?: string;
+  /** Angular size in arcminutes, when known. */
+  sizeArcmin?: number;
+  /**
+   * Whether the object shows in the uploaded picture: true or false when the
+   * server measured it, undefined when it did not (stars, nebulae, clusters
+   * and large objects are never measured).
+   */
+  isDetected?: boolean;
   /** All coincident designations for this position, best-name-first. */
   aliases?: AnnotationAlias[];
   /** Distinct human-readable category labels (e.g. "Galaxy", "Star"). */

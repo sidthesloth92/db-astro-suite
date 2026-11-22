@@ -87,6 +87,49 @@ describe('mapSolveObjectsToAnnotations', () => {
     expect(annotations[0].yPercent).toBe(100);
   });
 
+  describe('position sent by the server', () => {
+    it('should place an object at the position the server sent, as a percentage', () => {
+      const skyToPix = jasmine.createSpy('skyToPix').and.returnValue({ x: 500, y: 400 });
+
+      const [annotation] = mapSolveObjectsToAnnotations(
+        [makeObject({ position: { x: 0.25, y: 0.8 } })],
+        makeProjection(null, { skyToPix }),
+      );
+
+      expect(annotation.xPercent).toBe(25);
+      expect(annotation.yPercent).toBe(80);
+      expect(skyToPix).not.toHaveBeenCalled();
+    });
+
+    it('should place an object even when its sky coordinates cannot be projected', () => {
+      const annotations = mapSolveObjectsToAnnotations(
+        [makeObject({ position: { x: 0.5, y: 0.5 } })],
+        makeProjection(null),
+      );
+      expect(annotations.length).toBe(1);
+    });
+
+    it('should fall back to projecting the sky coordinates when no position was sent', () => {
+      const missing: Partial<CatalogObject>[] = [{}, { position: null }];
+      for (const overrides of missing) {
+        const [annotation] = mapSolveObjectsToAnnotations(
+          [makeObject(overrides)],
+          makeProjection({ x: 250, y: 600 }),
+        );
+        expect(annotation.xPercent).withContext(JSON.stringify(overrides)).toBe(25);
+        expect(annotation.yPercent).withContext(JSON.stringify(overrides)).toBe(75);
+      }
+    });
+
+    it('should leave out an object whose sent position is outside the image', () => {
+      const annotations = mapSolveObjectsToAnnotations(
+        [makeObject({ position: { x: 1.2, y: 0.5 } }), makeObject({ position: { x: 0.5, y: -0.1 } })],
+        makeProjection(),
+      );
+      expect(annotations).toEqual([]);
+    });
+  });
+
   describe('identity', () => {
     it('should use the catalogue entry id as the annotation id', () => {
       const [annotation] = mapSolveObjectsToAnnotations(
@@ -161,6 +204,117 @@ describe('mapSolveObjectsToAnnotations', () => {
         makeProjection(),
       );
       expect(annotation.distanceLy).toBeUndefined();
+    });
+  });
+
+  describe('catalogue facts', () => {
+    it('should carry the band, distance method, redshift, morphology and size', () => {
+      const [annotation] = mapSolveObjectsToAnnotations(
+        [
+          makeObject({
+            magnitude: 14.2,
+            magnitudeBand: 'B',
+            distanceLy: 23_100_000,
+            distanceMethod: 'redshift',
+            redshift: 0.0123,
+            morphType: 'SABc',
+            sizeArcmin: 2.5,
+          }),
+        ],
+        makeProjection(),
+      );
+
+      expect(annotation.magnitudeBand).toBe('B');
+      expect(annotation.distanceMethod).toBe('redshift');
+      expect(annotation.redshift).toBe(0.0123);
+      expect(annotation.morphType).toBe('SABc');
+      expect(annotation.sizeArcmin).toBe(2.5);
+    });
+
+    it('should leave every fact undefined for an older server that sends none', () => {
+      const [annotation] = mapSolveObjectsToAnnotations([makeObject()], makeProjection());
+
+      expect(annotation.magnitudeBand).toBeUndefined();
+      expect(annotation.distanceMethod).toBeUndefined();
+      expect(annotation.redshift).toBeUndefined();
+      expect(annotation.morphType).toBeUndefined();
+      expect(annotation.sizeArcmin).toBeUndefined();
+      expect(annotation.isDetected).toBeUndefined();
+    });
+
+    it('should leave a fact the server sends as null undefined', () => {
+      const [annotation] = mapSolveObjectsToAnnotations(
+        [
+          makeObject({
+            magnitude: null,
+            magnitudeBand: null,
+            distanceMethod: null,
+            redshift: null,
+            morphType: null,
+            sizeArcmin: null,
+          }),
+        ],
+        makeProjection(),
+      );
+
+      expect(annotation.magnitude).toBeUndefined();
+      expect(annotation.magnitudeBand).toBeUndefined();
+      expect(annotation.distanceMethod).toBeUndefined();
+      expect(annotation.redshift).toBeUndefined();
+      expect(annotation.morphType).toBeUndefined();
+      expect(annotation.sizeArcmin).toBeUndefined();
+    });
+
+    it('should treat a distance method it does not know as a plain measured distance', () => {
+      const [annotation] = mapSolveObjectsToAnnotations(
+        [makeObject({ distanceLy: 1_000_000, distanceMethod: 'tully-fisher' })],
+        makeProjection(),
+      );
+
+      expect(annotation.distanceLy).toBe(1_000_000);
+      expect(annotation.distanceMethod).toBeUndefined();
+    });
+
+    it('should keep a redshift of zero', () => {
+      const [annotation] = mapSolveObjectsToAnnotations(
+        [makeObject({ redshift: 0 })],
+        makeProjection(),
+      );
+      expect(annotation.redshift).toBe(0);
+    });
+  });
+
+  describe('detection in the picture', () => {
+    it('should mark an object the server confirmed as detected', () => {
+      const [annotation] = mapSolveObjectsToAnnotations(
+        [makeObject({ visibility: { snr: 8.4, confirmed: true } })],
+        makeProjection(),
+      );
+      expect(annotation.isDetected).toBeTrue();
+    });
+
+    it('should mark an object the server measured and did not find as not detected', () => {
+      const [annotation] = mapSolveObjectsToAnnotations(
+        [makeObject({ visibility: { snr: 0.3, confirmed: false } })],
+        makeProjection(),
+      );
+      expect(annotation.isDetected).toBeFalse();
+    });
+
+    it('should mark a measured object without a signal-to-noise ratio by its verdict', () => {
+      const [annotation] = mapSolveObjectsToAnnotations(
+        [makeObject({ visibility: { snr: null, confirmed: false } })],
+        makeProjection(),
+      );
+      expect(annotation.isDetected).toBeFalse();
+    });
+
+    it('should leave an object the server did not measure undefined', () => {
+      const [annotation] = mapSolveObjectsToAnnotations(
+        [makeObject({ visibility: null })],
+        makeProjection(),
+      );
+      expect(annotation.isDetected).toBeUndefined();
     });
   });
 

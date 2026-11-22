@@ -3,7 +3,14 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { STORAGE_SERVICE_TOKEN, type StorageService } from '@db-astro-suite/ui';
 import { environment } from '../../environments/environment';
+import type { MeasurementSummary } from '../models/measurement-summary.model';
 import { AstrosolveService } from './astrosolve.service';
+import type {
+  AstroSolveApiResponse,
+  AstroSolveResponse,
+  CatalogObject,
+  SolveMetadata,
+} from './models/astrosolve.response';
 import { FovPreset } from './models/fov-preset.enum';
 
 /**
@@ -66,5 +73,74 @@ describe('AstrosolveService.solveImage', () => {
     const body = flushSolve();
     await promise;
     expect(body.get('fov_preset')).toBeNull();
+  });
+
+  describe('solve response', () => {
+    const metadata: SolveMetadata = { ra: 10, dec: 20, scale: 2, wcs: 'WCS', radius_searched: 1 };
+
+    /** Answers the pending solve request with the given `details` payload. */
+    function flushDetails(details: AstroSolveResponse): void {
+      const body: AstroSolveApiResponse = { code: 'OK', message: 'Solved', details };
+      httpMock.expectOne(SOLVE_URL).flush(body);
+    }
+
+    it('should return the band, distance method, redshift, morphology, position and visibility of each object', async () => {
+      const galaxy: CatalogObject = {
+        name: '2MASX J14030580+5414503',
+        type: 'G',
+        ra: 210.77,
+        dec: 54.24,
+        magnitude: 14.2,
+        source: 'local',
+        catalog: 'GLADE',
+        distanceLy: 23_100_000,
+        magnitudeBand: 'B',
+        distanceMethod: 'photometric-redshift',
+        redshift: 0.0123,
+        morphType: 'SABc',
+        position: { x: 0.25, y: 0.75 },
+        visibility: { snr: 6.1, confirmed: true },
+      };
+      const promise = service.solveImage(file, {});
+      flushDetails({ metadata, objects: [galaxy] });
+
+      const result = await promise;
+
+      expect(result.objects).toEqual([galaxy]);
+    });
+
+    it('should return the measurement summary of the faint-object check', async () => {
+      const measurement: MeasurementSummary = {
+        status: 'measured',
+        durationMs: 412,
+        measured: 38,
+        confirmed: 21,
+      };
+      const promise = service.solveImage(file, {});
+      flushDetails({ metadata, objects: [], measurement });
+
+      const result = await promise;
+
+      expect(result.measurement).toEqual(measurement);
+    });
+
+    it('should return a response from an older server, which sends none of the new fields', async () => {
+      const galaxy: CatalogObject = {
+        name: 'IC 342',
+        type: 'G',
+        ra: 56.7,
+        dec: 68.1,
+        magnitude: 9.68,
+        source: 'local',
+      };
+      const promise = service.solveImage(file, {});
+      flushDetails({ metadata, objects: [galaxy] });
+
+      const result = await promise;
+
+      expect(result.measurement).toBeUndefined();
+      expect(result.objects[0].visibility).toBeUndefined();
+      expect(result.objects[0].position).toBeUndefined();
+    });
   });
 });
