@@ -139,12 +139,21 @@ describe("loadHyperLeda on an existing catalogue", () => {
     assert.equal(db.prepare("SELECT COUNT(*) n FROM objects WHERE name = 'PGC 99999999'").get().n, 0);
   });
 
-  it("records hyperleda_v2 and drops the old hyperleda key", async () => {
+  it("records hyperleda_v3 and drops the old hyperleda key", async () => {
     const db = makeOldCatalogue();
     await loadHyperLeda(db, options());
-    assert.equal(hasProgress(db, "hyperleda_v2"), true);
+    assert.equal(hasProgress(db, "hyperleda_v3"), true);
     assert.equal(hasProgress(db, "hyperleda"), false);
-    assert.equal(db.prepare("SELECT rows FROM load_progress WHERE source = 'hyperleda_v2'").get().rows, 3);
+    assert.equal(db.prepare("SELECT rows FROM load_progress WHERE source = 'hyperleda_v3'").get().rows, 3);
+  });
+
+  it("runs again on a catalogue loaded by version 2 and drops that key too", async () => {
+    const db = makeOldCatalogue();
+    db.prepare("UPDATE load_progress SET source = 'hyperleda_v2' WHERE source = 'hyperleda'").run();
+    assert.equal(await loadHyperLeda(db, options()), true);
+    assert.equal(hasProgress(db, "hyperleda_v2"), false);
+    assert.equal(hasProgress(db, "hyperleda_v3"), true);
+    assert.equal(pgcRows(db).length, 3);
   });
 
   it("leaves every other catalogue's rows and ids alone", async () => {
@@ -172,8 +181,8 @@ describe("loadHyperLeda on an existing catalogue", () => {
     assert.equal(await loadHyperLeda(db, options({ minRows: 3_300_000 })), false);
     assert.deepEqual(pgcRows(db).map((r) => r.name), ["PGC 50063", "PGC 99999999"]);
     assert.equal(hasProgress(db, "hyperleda"), true);
-    assert.equal(hasProgress(db, "hyperleda_v2"), false);
-    assert.match(console.error.mock.calls[0].arguments[0], /HyperLEDA galaxies FAILED: hyperleda_v2 delivered 3 rows/);
+    assert.equal(hasProgress(db, "hyperleda_v3"), false);
+    assert.match(console.error.mock.calls[0].arguments[0], /HyperLEDA galaxies FAILED: hyperleda_v3 delivered 3 rows/);
   });
 
   it("downloads a band that is missing from the cache", async () => {
@@ -207,11 +216,11 @@ describe("loadHyperLeda on an existing catalogue", () => {
     const db = makeOldCatalogue();
     await fs.promises.rm(path.join(cacheDir, "hyperleda", "dec_56.csv"));
     const download = async () => {
-      throw new CatalogBuildError("hyperleda_v2", "HyperLEDA band 56 could not be downloaded after 4 attempts");
+      throw new CatalogBuildError("hyperleda_v3", "HyperLEDA band 56 could not be downloaded after 4 attempts");
     };
     assert.equal(await loadHyperLeda(db, options({ download })), false);
     assert.deepEqual(pgcRows(db).map((r) => r.name), ["PGC 50063", "PGC 99999999"]);
-    assert.equal(hasProgress(db, "hyperleda_v2"), false);
+    assert.equal(hasProgress(db, "hyperleda_v3"), false);
   });
 });
 

@@ -175,7 +175,7 @@ API is unaffected apart from the brief R-tree commit (if any).
 ### Upgrading an existing catalog in place
 
 A source whose loader changed carries a versioned progress key (for example
-`hyperleda_v2`), so the same resumable run upgrades an existing catalog: the
+`hyperleda_v3`), so the same resumable run upgrades an existing catalog: the
 changed sources are replaced, the columns they need are added with
 `ALTER TABLE`, the spatial index is rebuilt, and every unchanged source
 (above all the Gaia sweep) is skipped. Each changed source is replaced in one

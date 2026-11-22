@@ -1,6 +1,8 @@
 import { CATALOG_FLAG, DISTANCE_METHOD } from "../constants/catalog.constants.js";
+import { CROSS_FILL_POSITION } from "../constants/catalog-build.constants.js";
 import { classifyType } from "./object-classifier.util.js";
 import { isBareNgcIcId, normalizeName } from "./designation-key.util.js";
+import { ARCSEC_PER_DEG, angularSeparationDeg } from "./sky-geometry.util.js";
 
 /**
  * Pure helpers of the step that fills the gaps of the OpenNGC and Messier
@@ -103,6 +105,64 @@ export function planGalaxyCrossFill(target, source, curatedDistanceLy = null) {
   }
   for (const column of PLAIN_FILL_COLUMNS) {
     if (target[column] == null && source[column] != null) changes[column] = source[column];
+  }
+  return Object.keys(changes).length > 0 ? changes : null;
+}
+
+/**
+ * Radius within which a galaxy row without a designation match looks for its
+ * HyperLEDA galaxy: 10 arcsec, or a tenth of the row's size when that is more.
+ *
+ * @param {number | null | undefined} sizeArcmin - Major axis of the row, arcminutes
+ * @returns {number} Radius in degrees
+ */
+export function crossFillSearchRadiusDeg(sizeArcmin) {
+  const bySize = ((sizeArcmin ?? 0) * 60 * CROSS_FILL_POSITION.sizeFraction) / ARCSEC_PER_DEG;
+  return Math.max(CROSS_FILL_POSITION.minRadiusArcsec / ARCSEC_PER_DEG, bySize);
+}
+
+/**
+ * Picks the HyperLEDA galaxy a row stands for by position: the only candidate
+ * within the search radius. With none, or with two or more, there is no match:
+ * a pair of galaxies inside the radius cannot be told apart by position alone.
+ *
+ * @template {{ ra: number, dec: number }} T
+ * @param {{ ra: number, dec: number, sizeArcmin?: number | null }} target - The OpenNGC or Messier row
+ * @param {readonly T[]} candidates - HyperLEDA rows around it
+ * @returns {T | null}
+ */
+export function pickGalaxyByPosition(target, candidates) {
+  const radiusDeg = crossFillSearchRadiusDeg(target.sizeArcmin);
+  const inside = candidates.filter(
+    (candidate) =>
+      angularSeparationDeg(target.ra, target.dec, candidate.ra, candidate.dec) <= radiusDeg,
+  );
+  return inside.length === 1 ? inside[0] : null;
+}
+
+/**
+ * Plans the withdrawal of values an earlier cross-fill copied from a HyperLEDA
+ * row whose redshift has since been rejected: the copied redshift, and a
+ * redshift distance that carries the "distance from another row" flag. A
+ * value the row had on its own is never touched.
+ *
+ * @param {GalaxyValues} target - The OpenNGC or Messier row
+ * @param {GalaxyValues} source - The HyperLEDA row of the same galaxy, as it is now
+ * @returns {Partial<GalaxyValues> | null} The columns to clear, or null when nothing is stale
+ */
+export function planCrossFillWithdrawal(target, source) {
+  if (!((source.flags ?? 0) & CATALOG_FLAG.REDSHIFT_REJECTED)) return null;
+  const changes = {};
+  if (target.redshift != null) changes.redshift = null;
+  const copiedDistance =
+    target.distanceLy != null &&
+    target.distanceMethod === DISTANCE_METHOD.REDSHIFT &&
+    ((target.flags ?? 0) & CATALOG_FLAG.DISTANCE_FROM_OTHER_ROW) !== 0;
+  if (copiedDistance) {
+    const remaining = (target.flags ?? 0) & ~CATALOG_FLAG.DISTANCE_FROM_OTHER_ROW;
+    changes.distanceLy = null;
+    changes.distanceMethod = null;
+    changes.flags = remaining === 0 ? null : remaining;
   }
   return Object.keys(changes).length > 0 ? changes : null;
 }

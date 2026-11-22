@@ -226,9 +226,9 @@ describe("in-place upgrade of an old-shape catalogue", () => {
     }
     assert.equal("hyperleda" in progress, false);
     assert.equal("milliquas" in progress, false);
-    assert.equal(progress.hyperleda_v2.rows, 3);
+    assert.equal(progress.hyperleda_v3.rows, 3);
     assert.equal(progress.milliquas_v2.rows, 2);
-    assert.equal(progress.ngc_from_hyperleda_v1.rows, 3);
+    assert.equal(progress.ngc_from_hyperleda_v2.rows, 3);
     assert.equal(progress.spatial_indexes_v1.rows, 16);
   });
 

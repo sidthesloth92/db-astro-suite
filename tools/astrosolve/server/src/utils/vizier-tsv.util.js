@@ -19,3 +19,19 @@ export function vizierDataLines(body) {
       (line) => line && !line.startsWith("#") && !line.startsWith("-") && line.trim(),
     );
 }
+
+/**
+ * Finds the error VizieR reports inside a response body. The service answers
+ * HTTP 200 even when its database is unreachable or the table does not exist,
+ * and says so in `#INFO Error=...` lines with `QUERY_STATUS=ERROR`; such a body
+ * must be treated as a failed request, not as an empty table.
+ *
+ * @param {string} body - Response body, or its beginning
+ * @returns {string | null} The first error message, or null when the body reports none
+ */
+export function vizierQueryError(body) {
+  const text = String(body ?? "");
+  const error = /^#INFO\tError=([^\t\n]*\S[^\t\n]*)/m.exec(text);
+  if (error) return error[1].trim();
+  return /^#INFO\tQUERY_STATUS=ERROR/m.test(text) ? "VizieR reported QUERY_STATUS=ERROR" : null;
+}

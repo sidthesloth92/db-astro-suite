@@ -101,6 +101,18 @@ describe("runAtomicStep", () => {
     assert.equal(hasProgress(db, CATALOG_SOURCE_KEYS.spatialIndexes), false);
   });
 
+  it("marks the star index stale too, unless the step says it leaves the stars alone", async () => {
+    const db = makeDb();
+    markLoaded(db, CATALOG_SOURCE_KEYS.starIndex, 2);
+    await runAtomicStep(db, {
+      source: "galaxies_v1", label: "Galaxies", keepsStarIndex: true,
+      apply: () => insertNames(db, "PGC", ["a"]),
+    });
+    assert.equal(hasProgress(db, CATALOG_SOURCE_KEYS.starIndex), true);
+    await runAtomicStep(db, { source: "stars_v1", label: "Stars", apply: () => insertNames(db, "Gaia", ["s"]) });
+    assert.equal(hasProgress(db, CATALOG_SOURCE_KEYS.starIndex), false);
+  });
+
   it("keeps the old rows and the old key when the source is short", async () => {
     const db = makeDb();
     insertNames(db, "PGC", ["old 1", "old 2"]);

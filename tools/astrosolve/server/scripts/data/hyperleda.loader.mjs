@@ -7,7 +7,7 @@ import {
   HYPERLEDA_QUERY,
   SUPERSEDED_SOURCE_KEYS,
 } from "../../src/constants/catalog-build.constants.js";
-import { HYPERLEDA_CATALOG } from "../../src/constants/catalog.constants.js";
+import { CATALOG_FLAG, HYPERLEDA_CATALOG } from "../../src/constants/catalog.constants.js";
 import {
   assertCompleteHyperLedaTable,
   hyperLedaBandFileName,
@@ -25,7 +25,7 @@ import { runAtomicStep } from "./load-progress.util.mjs";
 /** @typedef {import("../../src/utils/hyperleda.util.js").HyperLedaBand} HyperLedaBand */
 
 /**
- * Loader of the HyperLEDA galaxies (source key `hyperleda_v2`). It replaces
+ * Loader of the HyperLEDA galaxies (source key `hyperleda_v3`). It replaces
  * the 2003 `VII/237/pgc` snapshot, which carried neither magnitudes nor
  * velocities, with the live `meandata` table: 3.4 million galaxies with a
  * name, a magnitude, a morphology, a shape and a distance.
@@ -154,7 +154,7 @@ async function ensureBandFiles(cacheDir, bands, download) {
 /**
  * Loads the HyperLEDA galaxies into the catalogue as one atomic step: the old
  * `PGC` rows are removed and the new ones inserted in a single transaction
- * that also records `hyperleda_v2` and drops the old `hyperleda` key. If the
+ * that also records `hyperleda_v3` and drops the old `hyperleda` key. If the
  * source delivers fewer galaxies than its minimum, the transaction is rolled
  * back and the catalogue keeps the rows it had.
  *
@@ -173,6 +173,7 @@ export function loadHyperLeda(
     minRows,
     rebuild,
     supersedes: SUPERSEDED_SOURCE_KEYS[source],
+    keepsStarIndex: true,
     prepare: () => ensureBandFiles(cacheDir, bands, download),
     apply: async (files) => {
       const removed = db
@@ -181,7 +182,9 @@ export function loadHyperLeda(
       console.log(`  removed ${removed} old ${HYPERLEDA_CATALOG} rows.`);
 
       const insert = prepareCatalogRowInsert(db);
-      const stats = { inserted: 0, skipped: 0, magnitude: 0, distance: 0, size: 0 };
+      const stats = {
+        inserted: 0, skipped: 0, magnitude: 0, distance: 0, size: 0, redshiftRejected: 0, beyondOne: 0,
+      };
       for (const [index, file] of files.entries()) {
         const table = parseHyperLedaCsv(await fs.promises.readFile(file, "utf8"));
         assertCompleteHyperLedaTable(table, file);
@@ -197,6 +200,8 @@ export function loadHyperLeda(
           if (row.magnitude !== null) stats.magnitude++;
           if (row.distanceLy !== null) stats.distance++;
           if (row.sizeArcmin !== null) stats.size++;
+          if ((row.flags ?? 0) & CATALOG_FLAG.REDSHIFT_REJECTED) stats.redshiftRejected++;
+          if (row.redshift !== null && row.redshift > 1) stats.beyondOne++;
         }
         if ((index + 1) % 15 === 0 || index + 1 === files.length) {
           console.log(`  ...${index + 1}/${files.length} bands, ${stats.inserted} galaxies`);
@@ -206,6 +211,10 @@ export function loadHyperLeda(
       console.log(
         `  HyperLEDA: ${stats.inserted} galaxies inserted, ${stats.skipped} non-galaxy rows skipped; ` +
           `with magnitude ${share(stats.magnitude)}, distance ${share(stats.distance)}, size ${share(stats.size)}.`,
+      );
+      console.log(
+        `  HyperLEDA: ${stats.redshiftRejected} implausible redshifts rejected (no redshift, no distance, flag ${CATALOG_FLAG.REDSHIFT_REJECTED}); ` +
+          `${stats.beyondOne} galaxies beyond redshift 1 remain.`,
       );
       return stats.inserted;
     },

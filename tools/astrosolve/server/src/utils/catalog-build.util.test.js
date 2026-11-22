@@ -54,7 +54,7 @@ describe("resolveCatalogBuildConfig", () => {
 describe("minimumRowsFor", () => {
   it("returns the constant of a listed source", () => {
     assert.equal(minimumRowsFor("openngc"), 13_000);
-    assert.equal(minimumRowsFor("hyperleda_v2"), 3_300_000);
+    assert.equal(minimumRowsFor("hyperleda_v3"), 3_300_000);
     assert.equal(minimumRowsFor("milliquas_v2"), 900_000);
   });
 
@@ -83,8 +83,8 @@ describe("assertMinimumRows", () => {
   });
 
   it("uses the minimum it is given over the constant", () => {
-    assert.doesNotThrow(() => assertMinimumRows("hyperleda_v2", 40_000, 40_000));
-    assert.throws(() => assertMinimumRows("hyperleda_v2", 39_999, 40_000), CatalogBuildError);
+    assert.doesNotThrow(() => assertMinimumRows("hyperleda_v3", 40_000, 40_000));
+    assert.throws(() => assertMinimumRows("hyperleda_v3", 39_999, 40_000), CatalogBuildError);
   });
 });
 

@@ -73,6 +73,7 @@ export function loadMilliquas(db, { fetcher, minRows, rebuild }) {
     minRows: minimum,
     rebuild,
     supersedes: SUPERSEDED_SOURCE_KEYS[source],
+    keepsStarIndex: true,
     prepare: () => readMilliquasRows(fetcher, minimum),
     apply: (rows) => {
       const removed = db

@@ -47,7 +47,7 @@ export function resolveCatalogBuildConfig({ env, argv, serverRoot }) {
 /**
  * Fewest rows a source may deliver and still be recorded as loaded.
  *
- * @param {string} source - Progress key (for example "hyperleda_v2")
+ * @param {string} source - Progress key (for example "hyperleda_v3")
  * @returns {number}
  */
 export function minimumRowsFor(source) {

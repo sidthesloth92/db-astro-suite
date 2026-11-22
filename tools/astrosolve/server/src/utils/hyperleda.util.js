@@ -3,12 +3,15 @@ import {
   CATALOG_SOURCE_KEYS,
   HYPERLEDA_GALAXY_TYPE,
   HYPERLEDA_QUERY,
+  HYPERLEDA_SKIPPED_OBJNAMES,
 } from "../constants/catalog-build.constants.js";
 import {
+  CATALOG_FLAG,
   DISTANCE_METHOD,
   HYPERLEDA_CATALOG,
   MAGNITUDE_BAND,
 } from "../constants/catalog.constants.js";
+import { redshiftRejection } from "./galaxy-sanity.util.js";
 import {
   SPEED_OF_LIGHT_KM_S,
   distanceModulusToLightTravelLy,
@@ -271,6 +274,11 @@ const MAGNITUDE_FIELDS = Object.freeze([
  *   there is one, else the redshift modulus `modz`, as a light-travel distance;
  * - redshift: `v / c` from the heliocentric velocity.
  *
+ * A redshift distance that the galaxy's own magnitude contradicts (see
+ * `redshiftRejection`) is not stored: the row then has neither a redshift nor
+ * a distance and carries the "redshift rejected" flag. A standard-candle
+ * distance is always kept. The Milky Way's own entry (`GALAXY`) is skipped.
+ *
  * @param {string[]} header - Column names of the table
  * @returns {(record: string[]) => (CatalogRow | null)}
  */
@@ -282,8 +290,10 @@ export function hyperLedaRowMapper(header) {
     const raHours = optionalNumber(read(record, "al2000"));
     const dec = optionalNumber(read(record, "de2000"));
     if (!Number.isFinite(pgc) || raHours === null || dec === null) return null;
+    const objname = read(record, "objname");
+    if (HYPERLEDA_SKIPPED_OBJNAMES.includes(objname.toUpperCase())) return null;
 
-    const { name, altName } = formatHyperLedaName(read(record, "objname"), pgc);
+    const { name, altName } = formatHyperLedaName(objname, pgc);
 
     let magnitude = null;
     let magBand = null;
@@ -297,15 +307,26 @@ export function hyperLedaRowMapper(header) {
 
     const mod0 = optionalNumber(read(record, "mod0"));
     const modz = optionalNumber(read(record, "modz"));
-    const distanceLy = distanceModulusToLightTravelLy(mod0 ?? modz);
+    const velocity = optionalNumber(read(record, "v"));
+    let redshift = velocity === null ? null : velocity / SPEED_OF_LIGHT_KM_S;
+    let distanceLy = distanceModulusToLightTravelLy(mod0 ?? modz);
     let distanceMethod = null;
+    let flags = null;
     if (distanceLy !== null) {
       distanceMethod = mod0 !== null ? DISTANCE_METHOD.STANDARD_CANDLE : DISTANCE_METHOD.REDSHIFT;
+    }
+    if (
+      distanceMethod === DISTANCE_METHOD.REDSHIFT &&
+      redshiftRejection({ magnitude, magBand, distanceModulus: modz, redshift }) !== null
+    ) {
+      redshift = null;
+      distanceLy = null;
+      distanceMethod = null;
+      flags = CATALOG_FLAG.REDSHIFT_REJECTED;
     }
 
     const logD25 = optionalNumber(read(record, "logd25"));
     const logR25 = optionalNumber(read(record, "logr25"));
-    const velocity = optionalNumber(read(record, "v"));
 
     return {
       catalog: HYPERLEDA_CATALOG,
@@ -321,11 +342,11 @@ export function hyperLedaRowMapper(header) {
       altName,
       magBand,
       distanceMethod,
-      redshift: velocity === null ? null : velocity / SPEED_OF_LIGHT_KM_S,
+      redshift,
       morphType: read(record, "type") || null,
       axisRatio: logR25 === null ? null : Math.min(1, Math.pow(10, -logR25)),
       positionAngle: optionalNumber(read(record, "pa")),
-      flags: null,
+      flags,
     };
   };
 }

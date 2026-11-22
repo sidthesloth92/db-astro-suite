@@ -21,13 +21,21 @@ export const DEFAULT_CATALOG_CACHE_DIR = "data/local-catalog/cache";
  */
 export const CATALOG_SOURCE_KEYS = Object.freeze({
   /** HyperLEDA galaxies read from the live `meandata` table. */
-  hyperLeda: "hyperleda_v2",
+  hyperLeda: "hyperleda_v3",
   /** OpenNGC and Messier galaxy rows filled from their HyperLEDA row. */
-  ngcFromHyperLeda: "ngc_from_hyperleda_v1",
+  ngcFromHyperLeda: "ngc_from_hyperleda_v2",
   /** Milliquas quasars with their redshift. */
   milliquas: "milliquas_v2",
+  /** Every Gaia tile checked against the archive's own row count, short ones refetched. */
+  gaiaVerify: "gaia_verify_v1",
   /** The spatial indexes, rebuilt after any source changed the objects. */
   spatialIndexes: "spatial_indexes_v1",
+  /**
+   * The star tier of the spatial indexes on its own. It is built before the
+   * steps that search the stars by position and stays current through every
+   * step that neither adds, removes nor moves a star.
+   */
+  starIndex: "star_index_v1",
 });
 
 /**
@@ -35,7 +43,8 @@ export const CATALOG_SOURCE_KEYS = Object.freeze({
  * them. They are removed in the same transaction that records the new key.
  */
 export const SUPERSEDED_SOURCE_KEYS = Object.freeze({
-  [CATALOG_SOURCE_KEYS.hyperLeda]: Object.freeze(["hyperleda"]),
+  [CATALOG_SOURCE_KEYS.hyperLeda]: Object.freeze(["hyperleda", "hyperleda_v2"]),
+  [CATALOG_SOURCE_KEYS.ngcFromHyperLeda]: Object.freeze(["ngc_from_hyperleda_v1"]),
   [CATALOG_SOURCE_KEYS.milliquas]: Object.freeze(["milliquas"]),
 });
 
@@ -64,6 +73,8 @@ export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   [CATALOG_SOURCE_KEYS.hyperLeda]: 3_300_000,
   [CATALOG_SOURCE_KEYS.ngcFromHyperLeda]: 8_000,
   [CATALOG_SOURCE_KEYS.milliquas]: 900_000,
+  // Counted in tiles: all 648 must match the archive.
+  [CATALOG_SOURCE_KEYS.gaiaVerify]: 648,
 });
 
 /** Row minimum of a source that has no entry in {@link CATALOG_SOURCE_MIN_ROWS}. */
@@ -155,6 +166,23 @@ export const HYPERLEDA_QUERY = Object.freeze({
 export const HYPERLEDA_GALAXY_TYPE = "G";
 
 /**
+ * HyperLEDA objnames that are not loaded. `GALAXY` is the Milky Way itself,
+ * listed as a galaxy at the position of the galactic centre.
+ */
+export const HYPERLEDA_SKIPPED_OBJNAMES = Object.freeze(["GALAXY"]);
+
+/**
+ * Positional fallback of the galaxy cross-fill: an OpenNGC or Messier galaxy
+ * row that no HyperLEDA row shares a designation with takes the single
+ * HyperLEDA galaxy within the larger of this floor (arcseconds) and this
+ * fraction of the row's own size. Two candidates mean no match.
+ */
+export const CROSS_FILL_POSITION = Object.freeze({
+  minRadiusArcsec: 10,
+  sizeFraction: 0.1,
+});
+
+/**
  * Columns the galaxy cross-fill reads on the HyperLEDA row and may set on the
  * OpenNGC or Messier row of the same galaxy.
  */
@@ -184,4 +212,34 @@ export const MILLIQUAS_SOURCE = Object.freeze({
   maxRows: 4_000_000,
   /** Cache file of the downloaded table, relative to the cache directory. */
   cacheFile: "milliquas/VII_294_catalog.tsv",
+});
+
+/**
+ * The ESA Gaia archive and how the builder reads Gaia DR3 from it. The sky is
+ * swept in square tiles; a tile is fetched in right ascension strips and the
+ * rows received must add up to the archive's own count of the tile, because
+ * the service cuts an answer short without saying so (at 50,000 rows when
+ * `MAXREC` is not sent).
+ */
+export const GAIA_ARCHIVE = Object.freeze({
+  /** TAP synchronous query endpoint. */
+  url: "https://gea.esac.esa.int/tap-server/tap/sync",
+  /** Table the stars are read from. */
+  table: "gaiadr3.gaia_source",
+  /** Faintest G magnitude ingested (about 37 million stars). */
+  magnitudeLimit: 15,
+  /** Edge of one sky tile in degrees. */
+  tileDeg: 10,
+  /** Row cap sent with every data query. The service accepts it; a full tile needs under one million. */
+  maxRec: 3_000_000,
+  /** Most rows asked for in one request; a denser tile is fetched in several strips. */
+  rowsPerRequest: 250_000,
+  /** Tiles fetched at the same time. */
+  concurrency: 6,
+  /** Attempts per request before the tile fails. */
+  maxAttempts: 3,
+  /** Pause before the next attempt, multiplied by the attempt number. */
+  backoffMs: 5_000,
+  /** Socket idle timeout of one request. */
+  timeoutMs: 300_000,
 });

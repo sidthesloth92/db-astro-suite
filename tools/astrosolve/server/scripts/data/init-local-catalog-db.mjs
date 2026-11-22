@@ -23,6 +23,7 @@ import { catalogBuildConfig } from "./catalog-build.config.mjs";
 import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
 import { ensureCatalogSchema } from "./catalog-schema.util.mjs";
 import { crossFillGalaxiesFromHyperLeda } from "./galaxy-crossfill.loader.mjs";
+import { loadGaia, verifyGaia } from "./gaia.loader.mjs";
 import { loadHyperLeda } from "./hyperleda.loader.mjs";
 import { loadMilliquas } from "./milliquas.loader.mjs";
 import { buildSpatialIndexes } from "./spatial-index.util.mjs";
@@ -52,13 +53,6 @@ const OPEN_NGC_URL =
 // VizieR TAP (ADQL) endpoint shared by the deep-sky-object loaders.
 const VIZIER_TAP_URL = "https://tapvizier.u-strasbg.fr/TAPVizieR/tap/sync";
 
-// ESA Gaia archive TAP endpoint for the Gaia DR3 G≤15 stellar fetch.
-const GAIA_TAP_URL = "https://gea.esac.esa.int/tap-server/tap/sync";
-
-// Faintest Gaia G magnitude to ingest. G≤15 is ~90M stars — bright enough to
-// be useful labels without dragging in the full ~1.8B-row catalog.
-const GAIA_MAG_LIMIT = 15;
-
 // SIMBAD TAP is used ONLY at ingest time to backfill named DSO distances from
 // the mesDistance measurement table (through the fetcher's mirror list). It is
 // never queried at runtime (the solve pipeline is local-only; see
@@ -71,20 +65,6 @@ const SIMBAD_BATCH_PAUSE_MS = 800;
 const SIMBAD_DISTANCE_CATALOGS = [
   "NGC/IC", "M", "Sh2", "LBN", "LDN", "Barnard", "Neb", "ACO", "OCL", "GCL",
 ];
-
-// RA/Dec tile size (degrees) for the Gaia sweep. A single TAP sync request
-// caps at a few million rows, so the sky is split into tiles.
-const GAIA_TILE_DEG = 10;
-
-// How many Gaia tiles to fetch concurrently. The sky is ~648 tiles at 10°;
-// fetching them one at a time means ~648 sequential ESA round-trips (hours).
-// A bounded pool turns that into ~20–40 min without hammering ESA. Tune down
-// if ESA starts returning 429/503.
-const GAIA_FETCH_CONCURRENCY = 6;
-
-// Per-tile retry budget. A tile that fails (transient ESA 5xx, network blip)
-// is retried with linear backoff before being given up on and skipped.
-const GAIA_TILE_MAX_ATTEMPTS = 3;
 
 // Retry budget for the bespoke fetches below (TAPVizieR, IAU-CSN), which have
 // no mirror. A couple of retries with backoff turns a transient "socket hang
@@ -144,6 +124,7 @@ async function seed() {
       ${spatialTables.map((table) => `DROP TABLE IF EXISTS ${table};`).join("\n      ")}
       DROP TABLE IF EXISTS load_progress;
       DROP TABLE IF EXISTS gaia_tiles;
+      DROP TABLE IF EXISTS gaia_tile_checks;
     `);
   }
   // Creates the tables on a new file; on an existing catalogue it only adds
@@ -454,7 +435,7 @@ async function seed() {
     // --- Deep-sky-object bundle (galaxies, quasars, faint nebulae, clusters) ---
     // Each is skip-guarded: a re-run skips ones already loaded and retries any
     // that previously yielded 0 rows (e.g. a bad table id now fixed).
-    // HyperLEDA galaxies from the live table (hyperleda_v2), read from the
+    // HyperLEDA galaxies from the live table (hyperleda_v3), read from the
     // download cache. Replaces the old PGC rows in one transaction.
     changed =
       (await loadHyperLeda(db, { cacheDir: catalogBuildConfig.cacheDir })) || changed;
@@ -494,10 +475,14 @@ async function seed() {
     // distances: only values that are still missing are filled.
     changed = (await crossFillGalaxiesFromHyperLeda(db)) || changed;
 
-    // --- Gaia DR3 G≤15 stars (~37M) ---
+    // --- Gaia DR3 G<=15 stars (~37M) ---
     // Gaia tracks completed tiles itself, so it resumes a partial sweep rather
-    // than restarting; no runStep wrapper needed.
-    changed = (await seedGaia(db, insert)) || changed;
+    // than restarting. Every tile is checked against the archive's own count.
+    changed = (await loadGaia(db)) || changed;
+
+    // Compare every tile with the archive and refetch the ones the first
+    // sweep cut short (gaia_verify_v1). Needs the network; resumable per tile.
+    changed = (await verifyGaia(db)) || changed;
 
     // Spatial indexes over point positions, so the runtime DAO can prefilter a
     // cone with an R-tree instead of scanning the full table (essential at
@@ -802,207 +787,6 @@ async function seedSimbadDistances(db) {
   console.log(
     `SIMBAD distances applied to ${n} objects (${measurements.size} designations matched).`,
   );
-  return n;
-}
-
-/**
- * Gaia DR3 stars down to G≤15 (~90M rows). A single TAP sync request cannot
- * return the whole set, so the sky is split into RA/Dec tiles. Tiles are
- * *fetched* concurrently (a bounded pool — the long pole is ESA's per-query
- * latency, not bandwidth, so parallelism turns hours into tens of minutes),
- * while *inserts* run on the main thread as each fetch resolves (better-sqlite3
- * is synchronous and SQLite serialises writes anyway). A tile that keeps
- * failing is logged and skipped so one bad tile cannot abort the build.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {import('better-sqlite3').Statement} insert
- */
-async function seedGaia(db, insert) {
-  const allTiles = buildGaiaTiles();
-
-  // Resume: skip tiles already recorded complete in gaia_tiles (unless
-  // --rebuild, which drops that table up front). A tile's rows and its
-  // completion record are written in the same transaction, so a recorded
-  // tile is guaranteed fully inserted.
-  const doneKeys = new Set(
-    db.prepare("SELECT tile_key FROM gaia_tiles").all().map((r) => r.tile_key),
-  );
-  const tiles = allTiles.filter((t) => !doneKeys.has(gaiaTileKey(t)));
-
-  if (tiles.length === 0) {
-    console.log(`✓ Gaia already loaded (${allTiles.length} tiles) — skipping.`);
-    return false;
-  }
-  console.log(
-    `Downloading Gaia DR3 G≤${GAIA_MAG_LIMIT}: ${tiles.length} of ${allTiles.length} tiles ` +
-      `remaining (${GAIA_TILE_DEG}°, ${GAIA_FETCH_CONCURRENCY} concurrent` +
-      `${doneKeys.size > 0 ? `, ${doneKeys.size} already done` : ""})...`,
-  );
-
-  let total = 0;
-  let tilesOk = 0;
-  let tilesFailed = 0;
-  let tilesDone = 0;
-  let next = 0;
-
-  // Worker pulls the next tile index, fetches it (with retry), then inserts.
-  // Inserts are synchronous so they never interleave mid-transaction.
-  async function worker() {
-    while (next < tiles.length) {
-      const tile = tiles[next++];
-      try {
-        const lines = await fetchGaiaTileWithRetry(tile);
-        total += insertGaiaLines(db, insert, lines, gaiaTileKey(tile));
-        tilesOk++;
-      } catch (err) {
-        tilesFailed++;
-        console.warn(
-          `Gaia tile RA[${tile.raLo},${tile.raHi}) Dec[${tile.decLo},${tile.decHi}) ` +
-            `failed after ${GAIA_TILE_MAX_ATTEMPTS} attempts (skipping): ${err.message}`,
-        );
-      }
-      tilesDone++;
-      if (tilesDone % 25 === 0 || tilesDone === tiles.length) {
-        console.log(
-          `Gaia progress: ${tilesDone}/${tiles.length} tiles — ${total} stars ` +
-            `(${tilesFailed} skipped).`,
-        );
-      }
-    }
-  }
-
-  const pool = Array.from(
-    { length: Math.min(GAIA_FETCH_CONCURRENCY, tiles.length) },
-    () => worker(),
-  );
-  await Promise.all(pool);
-
-  console.log(
-    `Gaia DR3 seeded this run: ${total} stars across ${tilesOk} tiles (${tilesFailed} skipped/failed).`,
-  );
-  return total > 0;
-}
-
-/**
- * Stable progress key for a Gaia tile.
- *
- * @param {{raLo:number,raHi:number,decLo:number,decHi:number}} tile
- * @returns {string}
- */
-function gaiaTileKey({ raLo, raHi, decLo, decHi }) {
-  return `${raLo}_${raHi}_${decLo}_${decHi}`;
-}
-
-/**
- * Enumerates the RA/Dec tiles covering the whole sky. RA is half-open
- * [raLo, raHi) so adjacent tiles do not double-count border stars.
- *
- * @returns {Array<{raLo:number,raHi:number,decLo:number,decHi:number}>}
- */
-function buildGaiaTiles() {
-  const tiles = [];
-  for (let decLo = -90; decLo < 90; decLo += GAIA_TILE_DEG) {
-    const decHi = Math.min(90, decLo + GAIA_TILE_DEG);
-    for (let raLo = 0; raLo < 360; raLo += GAIA_TILE_DEG) {
-      const raHi = Math.min(360, raLo + GAIA_TILE_DEG);
-      tiles.push({ raLo, raHi, decLo, decHi });
-    }
-  }
-  return tiles;
-}
-
-/**
- * Fetches one Gaia tile from the ESA TAP service, retrying transient failures
- * with linear backoff before giving up.
- *
- * @param {{raLo:number,raHi:number,decLo:number,decHi:number}} tile
- * @returns {Promise<string[]>} Non-comment TSV data lines
- */
-async function fetchGaiaTileWithRetry(tile) {
-  const { raLo, raHi, decLo, decHi } = tile;
-  const adql = [
-    "SELECT source_id, ra, dec, phot_g_mean_mag, parallax",
-    "FROM gaiadr3.gaia_source",
-    `WHERE phot_g_mean_mag <= ${GAIA_MAG_LIMIT}`,
-    `AND ra >= ${raLo} AND ra < ${raHi}`,
-    `AND dec >= ${decLo} AND dec < ${decHi}`,
-  ].join(" ");
-
-  let lastErr;
-  for (let attempt = 1; attempt <= GAIA_TILE_MAX_ATTEMPTS; attempt++) {
-    try {
-      const res = await axios.get(GAIA_TAP_URL, {
-        params: {
-          REQUEST: "doQuery",
-          LANG: "ADQL",
-          FORMAT: "tsv",
-          QUERY: adql,
-        },
-        responseType: "text",
-        timeout: 300000,
-      });
-      return res.data
-        .split("\n")
-        .filter((l) => l && !l.startsWith("#") && l.trim());
-    } catch (err) {
-      lastErr = err;
-      if (attempt < GAIA_TILE_MAX_ATTEMPTS) {
-        await new Promise((r) => setTimeout(r, attempt * 5000));
-      }
-    }
-  }
-  throw lastErr;
-}
-
-/**
- * Inserts parsed Gaia TSV lines into the objects table AND records the tile as
- * complete in gaia_tiles — both in a single transaction, so a tile is never
- * marked done unless its rows committed (and vice versa). Synchronous
- * (better-sqlite3) — callers must not run two of these concurrently.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {import('better-sqlite3').Statement} insert
- * @param {string[]} lines - Non-comment TSV data lines
- * @param {string} tileKey - Stable key recorded so the tile is skipped on re-run
- * @returns {number} Number of stars inserted
- */
-function insertGaiaLines(db, insert, lines, tileKey) {
-  const markTile = db.prepare(
-    `INSERT INTO gaia_tiles (tile_key, rows, completed_at)
-       VALUES (?, ?, datetime('now'))
-     ON CONFLICT(tile_key) DO UPDATE SET rows = excluded.rows, completed_at = excluded.completed_at`,
-  );
-  let n = 0;
-  const run = db.transaction(() => {
-    for (const line of lines) {
-      const c = line.split("\t").map((x) => x.trim());
-      if (c.length < 4) continue;
-      const sourceId = c[0];
-      const ra = parseFloat(c[1]);
-      const dec = parseFloat(c[2]);
-      const mag = parseFloat(c[3]);
-      // Skip the header row (non-numeric ra) and malformed rows.
-      if (!sourceId || isNaN(ra) || isNaN(dec)) continue;
-      const name = `Gaia DR3 ${sourceId}`;
-      // Gaia parallax is in milliarcsec; only positive values yield a distance.
-      const distanceLy = parallaxToLy(parseFloat(c[4]));
-      insert.run(
-        "Gaia",
-        name,
-        name,
-        null,
-        "Star",
-        ra,
-        dec,
-        isNaN(mag) ? null : mag,
-        null,
-        distanceLy,
-      );
-      n++;
-    }
-    markTile.run(tileKey, n);
-  });
-  run();
   return n;
 }
 

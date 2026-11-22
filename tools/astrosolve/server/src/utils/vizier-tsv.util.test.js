@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { vizierDataLines } from "./vizier-tsv.util.js";
+import { vizierDataLines, vizierQueryError } from "./vizier-tsv.util.js";
 
 describe("vizierDataLines", () => {
   it("drops comments, the dashed separator and blank lines", () => {
@@ -28,5 +28,33 @@ describe("vizierDataLines", () => {
   it("returns nothing for an empty or missing body", () => {
     assert.deepEqual(vizierDataLines(""), []);
     assert.deepEqual(vizierDataLines(null), []);
+  });
+});
+
+describe("vizierQueryError", () => {
+  it("finds the error of a body that reports an unreachable database", () => {
+    const body = [
+      "#",
+      "#   VizieR Astronomical Server vizier.cfa.harvard.edu",
+      "#INFO\tError=The database is not currently reachable.\t",
+      "#INFO\tError= \t",
+      "#INFO\tQUERY_STATUS=ERROR\t",
+    ].join("\n");
+    assert.equal(vizierQueryError(body), "The database is not currently reachable.");
+  });
+
+  it("finds a table that does not exist", () => {
+    const body = "#INFO\tpublisher=CDS\t  Data centre\n#INFO\tError=Table or Catalog not found: J/ApJS/125/35\t\n";
+    assert.equal(vizierQueryError(body), "Table or Catalog not found: J/ApJS/125/35");
+  });
+
+  it("reports a bare error status", () => {
+    assert.equal(vizierQueryError("#INFO\tQUERY_STATUS=ERROR\t\n"), "VizieR reported QUERY_STATUS=ERROR");
+  });
+
+  it("returns null for a normal table", () => {
+    const body = "#INFO\tpublisher=CDS\n#Column\tz\t(F6.3)\n_RAJ2000\tz\n000.1\t0.845\n";
+    assert.equal(vizierQueryError(body), null);
+    assert.equal(vizierQueryError(""), null);
   });
 });

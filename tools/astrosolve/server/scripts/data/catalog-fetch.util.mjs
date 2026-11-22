@@ -3,7 +3,8 @@ import fs from "fs";
 import path from "path";
 import { pipeline } from "stream/promises";
 import { createMirroredRequest } from "../../src/utils/mirror-fetch.util.js";
-import { vizierDataLines } from "../../src/utils/vizier-tsv.util.js";
+import { vizierDataLines, vizierQueryError } from "../../src/utils/vizier-tsv.util.js";
+import { CatalogBuildError } from "../../src/models/errors.model.js";
 import {
   CACHE_PART_SUFFIX,
   SIMBAD_REQUEST_TIMEOUT_MS,
@@ -97,6 +98,34 @@ async function mirrorGet(endpoint, { partPath, ...axiosOptions }) {
 }
 
 /**
+ * Performs one VizieR request against one mirror and fails it when the body
+ * carries a VizieR error, which the service sends with HTTP 200. A failure
+ * here makes the mirrored request move on to the next mirror.
+ *
+ * @param {string} endpoint
+ * @param {Object} options - axios options, plus the optional `partPath`
+ * @returns {Promise<string | null>} The body, or null when it was streamed to disk
+ * @throws {CatalogBuildError} When the body reports a VizieR error
+ */
+async function vizierGet(endpoint, options) {
+  const body = await mirrorGet(endpoint, options);
+  let head = body;
+  if (options.partPath) {
+    // An error body is short and the error lines come first.
+    const file = await fs.promises.open(options.partPath, "r");
+    try {
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(65536), 0, 65536, 0);
+      head = buffer.toString("utf8", 0, bytesRead);
+    } finally {
+      await file.close();
+    }
+  }
+  const error = vizierQueryError(head);
+  if (error !== null) throw new CatalogBuildError("VizieR", `${endpoint} answered with an error: ${error}`);
+  return body;
+}
+
+/**
  * Creates the builder's fetcher over a cache directory.
  *
  * @param {Object} params
@@ -107,7 +136,7 @@ export function createCatalogFetcher({ cacheDir }) {
   const vizierRequest = createMirroredRequest({
     name: "VizieR",
     endpoints: VIZIER_TSV_ENDPOINTS,
-    request: mirrorGet,
+    request: vizierGet,
     onFailure: logMirrorFailure,
   });
   // SIMBAD is queried in hundreds of small batches and a failed batch is

@@ -297,6 +297,47 @@ describe("hyperLedaRowMapper", () => {
     approx(row.distanceLy, 2.53e6, 0.02e6);
   });
 
+  it("skips the Milky Way's own entry", () => {
+    assert.equal(toRow("5064336,GALAXY,G ,17.7611225,-29.007811,,,,,,,,,,,14.571,14.571,".split(",")), null);
+  });
+
+  it("drops a redshift that would make a bright galaxy impossibly luminous, and says so", () => {
+    // B 8.3 at z = 0.135 is absolute magnitude -30.7: the redshift is wrong.
+    const row = toRow("779349,PGC779349,G ,5.1,-20.5,,,0.9,0.1,,8.3,,,,40478.6,38.959,,38.959".split(","));
+    assert.equal(row.name, "PGC 779349");
+    assert.equal(row.magnitude, 8.3);
+    assert.equal(row.redshift, null);
+    assert.equal(row.distanceLy, null);
+    assert.equal(row.distanceMethod, null);
+    assert.equal(row.flags, 4);
+    // The size is unaffected.
+    approx(row.sizeArcmin, 0.794, 0.001);
+  });
+
+  it("drops a redshift above 1 that no magnitude can back up", () => {
+    const row = toRow("4682647,6dFJ1011515-700444,G ,10.1976,-70.0789,,,,,,,,,,689523,45.9,,45.9".split(","));
+    assert.equal(row.altName, "6dF J1011515-700444");
+    assert.equal(row.redshift, null);
+    assert.equal(row.distanceLy, null);
+    assert.equal(row.flags, 4);
+  });
+
+  it("keeps a high redshift that the galaxy's faint magnitude supports", () => {
+    const row = toRow("9000001,SDSSJ222449.48-003817.4,G ,22.4137,-0.638,,,,,,22.195,,,,530633,45.52,,45.52".split(","));
+    approx(row.redshift, 1.77, 0.001);
+    assert.equal(row.distanceMethod, "redshift");
+    assert.ok(row.distanceLy > 9.5e9 && row.distanceLy < 10.2e9, `distance ${row.distanceLy}`);
+    assert.equal(row.flags, null);
+  });
+
+  it("always keeps a standard-candle distance, whatever the velocity says", () => {
+    const row = toRow("17223,ESO056-115,G ,5.3929,-69.7561,SBm,9.1,3.81,0.07,170,0.802,0.4,,,278,18.477,18.477,".split(","));
+    assert.equal(row.name, "ESO 56-115");
+    assert.equal(row.distanceMethod, "standard-candle");
+    approx(row.distanceLy, 161_000, 2_000);
+    assert.equal(row.flags, null);
+  });
+
   it("drops a galaxy without a position or a PGC number", () => {
     assert.equal(toRow("9,PGC000009,G ,,54.0,,,,,,,,,,,,,".split(",")), null);
     assert.equal(toRow(",NONAME,G ,1.0,54.0,,,,,,,,,,,,,".split(",")), null);

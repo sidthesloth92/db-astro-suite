@@ -22,11 +22,13 @@ import { catalogBuildConfig } from "./catalog-build.config.mjs";
 
 /**
  * @typedef {Object} AtomicStep
- * @property {string} source - Versioned progress key (for example "hyperleda_v2")
+ * @property {string} source - Versioned progress key (for example "hyperleda_v3")
  * @property {string} label - Human label for the log lines
  * @property {number} [minRows] - Fewest rows to accept (defaults to the source's constant)
  * @property {readonly string[]} [requires] - Progress keys that must be recorded before this step may run
  * @property {readonly string[]} [supersedes] - Progress keys of earlier loader versions this step replaces
+ * @property {boolean} [keepsStarIndex] - True when the step neither adds, removes nor moves a
+ *   star row, so the star tier of the spatial indexes stays current
  * @property {boolean} [rebuild] - Overrides the builder's rebuild setting (tests)
  * @property {() => Promise<*>} [prepare] - Network and cache work; must not write to the database
  * @property {(prepared: *) => (number | Promise<number>)} apply - Database writes; returns the row count
@@ -87,6 +89,25 @@ export function markLoaded(db, source, rows) {
 export function clearProgress(db, sources) {
   const remove = db.prepare("DELETE FROM load_progress WHERE source = ?");
   for (const source of sources) remove.run(source);
+}
+
+/**
+ * Records that the objects changed, so the spatial indexes no longer match
+ * them and must be rebuilt. The star tier is kept only when the caller knows
+ * that no star row was added, removed or moved.
+ *
+ * @param {Database} db
+ * @param {Object} [options]
+ * @param {boolean} [options.keepsStarIndex=false]
+ * @returns {void}
+ */
+export function markSpatialIndexesStale(db, { keepsStarIndex = false } = {}) {
+  clearProgress(
+    db,
+    keepsStarIndex
+      ? [CATALOG_SOURCE_KEYS.spatialIndexes]
+      : [CATALOG_SOURCE_KEYS.spatialIndexes, CATALOG_SOURCE_KEYS.starIndex],
+  );
 }
 
 /**
@@ -160,7 +181,7 @@ export async function runStep(db, source, tags, fn) {
   }
   clearCatalogs(db, tags);
   // The rows are about to change, so the spatial indexes are stale from here.
-  clearProgress(db, [CATALOG_SOURCE_KEYS.spatialIndexes]);
+  markSpatialIndexesStale(db);
   const n = await fn();
   if (failsMinimum(source, source, n)) return n > 0;
   if (n > 0) {
@@ -211,7 +232,7 @@ export async function loadCatalog(db, insert, { source, tags, label, fetchRows }
     clearCatalogs(db, tags);
     for (const row of rows) insert.run(...row);
     markLoaded(db, source, rows.length);
-    clearProgress(db, [CATALOG_SOURCE_KEYS.spatialIndexes]);
+    markSpatialIndexesStale(db);
   })();
   console.log(`${label}: ${rows.length} rows loaded.`);
   return true;
@@ -256,7 +277,8 @@ export async function runAtomicStep(db, step) {
       const rows = await apply(prepared);
       assertMinimumRows(source, rows, minRows);
       markLoaded(db, source, rows);
-      clearProgress(db, [...supersedes, CATALOG_SOURCE_KEYS.spatialIndexes]);
+      clearProgress(db, supersedes);
+      markSpatialIndexesStale(db, { keepsStarIndex: step.keepsStarIndex === true });
       db.exec("COMMIT");
       const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
       console.log(`${label}: ${rows} rows (${source}) in ${seconds}s.`);

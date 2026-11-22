@@ -4,12 +4,16 @@
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
-import { buildSpatialIndexes } from "../../scripts/data/spatial-index.util.mjs";
+import { buildSpatialIndexes, ensureStarIndex } from "../../scripts/data/spatial-index.util.mjs";
 import {
   ensureCatalogSchema,
   prepareCatalogRowInsert,
 } from "../../scripts/data/catalog-schema.util.mjs";
-import { clearProgress, hasProgress } from "../../scripts/data/load-progress.util.mjs";
+import {
+  clearProgress,
+  hasProgress,
+  markSpatialIndexesStale,
+} from "../../scripts/data/load-progress.util.mjs";
 
 /** Every column of a row, empty. */
 const BLANK = Object.freeze({
@@ -186,5 +190,67 @@ describe("buildSpatialIndexes", () => {
     db.exec("DROP TABLE objects_rtree");
     assert.equal(buildSpatialIndexes(db), true);
     assert.equal(namesIn(db, "stars").length, 2);
+  });
+});
+
+describe("ensureStarIndex", () => {
+  it("builds the star tier on its own on a catalogue in the old layout", () => {
+    const db = makeOldLayoutCatalogue();
+    assert.equal(ensureStarIndex(db), true);
+    assert.deepEqual(namesIn(db, "stars"), ["Alkaid", "Gaia DR3 1"]);
+    assert.equal(hasProgress(db, "star_index_v1"), true);
+    // The deep-sky tiers and the legacy index are not its business.
+    assert.equal(tableExists(db, "rtree_dso_bright"), false);
+    assert.equal(tableExists(db, "objects_rtree"), true);
+    assert.equal(hasProgress(db, "spatial_indexes_v1"), false);
+  });
+
+  it("is skipped while no step has changed the stars", () => {
+    const db = makeOldLayoutCatalogue();
+    ensureStarIndex(db);
+    assert.equal(ensureStarIndex(db), false);
+    // A step that only changes deep-sky rows leaves it current.
+    markSpatialIndexesStale(db, { keepsStarIndex: true });
+    assert.equal(ensureStarIndex(db), false);
+  });
+
+  it("is rebuilt after a step changed the stars", () => {
+    const db = makeOldLayoutCatalogue();
+    ensureStarIndex(db);
+    prepareCatalogRowInsert(db).run({
+      ...BLANK, name: "Gaia DR3 2", catalog: "Gaia", type: "Star", ra: 5, dec: 5, magnitude: 14,
+    });
+    markSpatialIndexesStale(db);
+    assert.equal(ensureStarIndex(db), true);
+    assert.ok(namesIn(db, "stars").includes("Gaia DR3 2"));
+  });
+
+  it("lets the final build reuse the star tier and only fill the deep-sky tiers", () => {
+    const db = makeOldLayoutCatalogue();
+    ensureStarIndex(db);
+    const starRowsBefore = db.prepare("SELECT rowid FROM rtree_stars_rowid ORDER BY rowid").all();
+    // A deep-sky step adds a galaxy after the star tier was built.
+    prepareCatalogRowInsert(db).run({
+      ...BLANK, name: "WISEA J2", catalog: "GLADE", type: "G", ra: 210.5, dec: 54.0, magnitude: 17, magBand: "B",
+    });
+    markSpatialIndexesStale(db, { keepsStarIndex: true });
+    assert.equal(buildSpatialIndexes(db, { changed: true }), true);
+    assert.ok(namesIn(db, "dso_faint").includes("WISEA J2"));
+    assert.deepEqual(db.prepare("SELECT rowid FROM rtree_stars_rowid ORDER BY rowid").all(), starRowsBefore);
+    assert.equal(tableExists(db, "objects_rtree"), false);
+    assert.match(
+      console.log.mock.calls.map((call) => call.arguments[0]).join("\n"),
+      /deep-sky tiers, star tier current/,
+    );
+  });
+
+  it("is rebuilt by the final build when a star step ran after it", () => {
+    const db = makeOldLayoutCatalogue();
+    ensureStarIndex(db);
+    db.prepare("DELETE FROM objects WHERE name = 'Alkaid'").run();
+    markSpatialIndexesStale(db);
+    buildSpatialIndexes(db, { changed: true });
+    assert.deepEqual(namesIn(db, "stars"), ["Gaia DR3 1"]);
+    assert.equal(hasProgress(db, "star_index_v1"), true);
   });
 });

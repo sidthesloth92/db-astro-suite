@@ -242,7 +242,27 @@ export const CATALOG_FLAG = Object.freeze({
   UNVERIFIED: 1,
   /** `distanceLy` was copied from another catalogue's row of the same object. */
   DISTANCE_FROM_OTHER_ROW: 2,
+  /**
+   * The source listed a redshift that was not believed, so the row has neither
+   * a redshift nor a redshift distance: it implied an impossible luminosity,
+   * or it was very high and the row has no magnitude to check it against.
+   */
+  REDSHIFT_REJECTED: 4,
 });
+
+/**
+ * Brightest absolute magnitude (B scale) a galaxy can plausibly have. The most
+ * luminous cluster galaxies reach about -24; a row whose own magnitude and
+ * redshift distance imply more than this carries a wrong redshift.
+ */
+export const MAX_GALAXY_LUMINOSITY_B_MAGNITUDE = -25.0;
+
+/**
+ * Highest redshift believed for a galaxy that has no magnitude at all. Beyond
+ * it the redshift cannot be checked against the galaxy's brightness, and the
+ * bad ones (bright survey galaxies with a misidentified line) sit exactly there.
+ */
+export const MAX_UNVERIFIED_GALAXY_REDSHIFT = 1.0;
 
 /**
  * Values of the `objects.distanceMethod` column: how a distance was obtained.

@@ -64,7 +64,7 @@ const NAMED_ROWS = [
  * Builds a catalogue holding the HyperLEDA rows and the named rows.
  *
  * @param {Object} [options]
- * @param {boolean} [options.hyperLedaLoaded=true] - Whether `hyperleda_v2` is recorded
+ * @param {boolean} [options.hyperLedaLoaded=true] - Whether `hyperleda_v3` is recorded
  * @returns {Database.Database}
  */
 function makeCatalogue({ hyperLedaLoaded = true } = {}) {
@@ -72,7 +72,7 @@ function makeCatalogue({ hyperLedaLoaded = true } = {}) {
   ensureCatalogSchema(db);
   const insert = prepareCatalogRowInsert(db);
   for (const row of [...NAMED_ROWS, ...HYPERLEDA_ROWS]) insert.run({ ...BLANK, ...row });
-  if (hyperLedaLoaded) markLoaded(db, "hyperleda_v2", HYPERLEDA_ROWS.length);
+  if (hyperLedaLoaded) markLoaded(db, "hyperleda_v3", HYPERLEDA_ROWS.length);
   return db;
 }
 
@@ -174,16 +174,66 @@ describe("crossFillGalaxiesFromHyperLeda", () => {
     const db = makeCatalogue();
     await run(db);
     // NGC5457, M 101, NGC0224, M 31 and IC0342 found their galaxy.
-    assert.equal(db.prepare("SELECT rows FROM load_progress WHERE source = 'ngc_from_hyperleda_v1'").get().rows, 5);
+    assert.equal(db.prepare("SELECT rows FROM load_progress WHERE source = 'ngc_from_hyperleda_v2'").get().rows, 5);
     assert.equal(await run(db), false);
+  });
+
+  it("falls back to the single HyperLEDA galaxy at the position when no designation matches", async () => {
+    const db = makeCatalogue();
+    const insert = prepareCatalogRowInsert(db);
+    // HyperLEDA knows NGC 396 only by its PGC number, 4 arcsec from the OpenNGC position.
+    insert.run({
+      ...BLANK, catalog: "PGC", entryId: "PGC 99944", name: "PGC 99944", type: "G",
+      ra: 17.0, dec: 4.5011, magnitude: 15.6, magBand: "B", distanceLy: 3.1e8, distanceMethod: "redshift",
+    });
+    await run(db);
+    const ngc396 = rowNamed(db, "NGC0396");
+    assert.equal(ngc396.magnitude, 15.6);
+    assert.equal(ngc396.magBand, "B");
+    assert.equal(ngc396.distanceLy, 3.1e8);
+    assert.equal(ngc396.flags, 2);
+    assert.equal(db.prepare("SELECT rows FROM load_progress WHERE source = 'ngc_from_hyperleda_v2'").get().rows, 6);
+  });
+
+  it("does not guess between two HyperLEDA galaxies at the position", async () => {
+    const db = makeCatalogue();
+    const insert = prepareCatalogRowInsert(db);
+    for (const [name, dec] of [["PGC 1", 4.5011], ["PGC 2", 4.4989]]) {
+      insert.run({ ...BLANK, catalog: "PGC", entryId: name, name, type: "G", ra: 17.0, dec, magnitude: 15, magBand: "B" });
+    }
+    await run(db);
+    assert.equal(rowNamed(db, "NGC0396").magnitude, null);
+  });
+
+  it("withdraws what version 1 copied from a redshift that is now rejected", async () => {
+    const db = makeCatalogue();
+    // State left by version 1: IC 342 carries a redshift distance copied from HyperLEDA.
+    db.prepare(
+      "UPDATE objects SET distanceLy = 1.8e9, distanceMethod = 'redshift', redshift = 0.135, flags = 2 WHERE name = 'IC0342'",
+    ).run();
+    // The new HyperLEDA load rejected that redshift.
+    db.prepare(
+      "UPDATE objects SET distanceLy = NULL, distanceMethod = NULL, redshift = NULL, flags = 4 WHERE name = 'IC 342'",
+    ).run();
+    markLoaded(db, "ngc_from_hyperleda_v1", 5);
+    await run(db);
+    const ic342 = rowNamed(db, "IC0342");
+    assert.equal(ic342.distanceLy, null);
+    assert.equal(ic342.distanceMethod, null);
+    assert.equal(ic342.redshift, null);
+    assert.equal(ic342.flags, null);
+    // What HyperLEDA still has is filled as usual.
+    assert.equal(ic342.magnitude, 9.1);
+    assert.equal(hasProgress(db, "ngc_from_hyperleda_v1"), false);
+    assert.equal(hasProgress(db, "ngc_from_hyperleda_v2"), true);
   });
 
   it("refuses to run before the HyperLEDA galaxies are loaded", async () => {
     const db = makeCatalogue({ hyperLedaLoaded: false });
     assert.equal(await run(db), false);
-    assert.equal(hasProgress(db, "ngc_from_hyperleda_v1"), false);
+    assert.equal(hasProgress(db, "ngc_from_hyperleda_v2"), false);
     assert.equal(rowNamed(db, "IC0342").magnitude, null);
-    assert.match(console.error.mock.calls[0].arguments[0], /needs hyperleda_v2 to be loaded first/);
+    assert.match(console.error.mock.calls[0].arguments[0], /needs hyperleda_v3 to be loaded first/);
   });
 
   it("rolls every fill back when too few galaxies match", async () => {
@@ -191,6 +241,6 @@ describe("crossFillGalaxiesFromHyperLeda", () => {
     assert.equal(await run(db, { minRows: 8_000 }), false);
     assert.equal(rowNamed(db, "IC0342").magnitude, null);
     assert.equal(rowNamed(db, "M 31").morphType, null);
-    assert.equal(hasProgress(db, "ngc_from_hyperleda_v1"), false);
+    assert.equal(hasProgress(db, "ngc_from_hyperleda_v2"), false);
   });
 });

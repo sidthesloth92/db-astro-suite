@@ -1,6 +1,7 @@
 import {
   CATALOG_SOURCE_KEYS,
   GALAXY_CROSS_FILL_COLUMNS,
+  SUPERSEDED_SOURCE_KEYS,
 } from "../../src/constants/catalog-build.constants.js";
 import {
   HYPERLEDA_CATALOG,
@@ -8,10 +9,14 @@ import {
   OPEN_NGC_CATALOG,
 } from "../../src/constants/catalog.constants.js";
 import { formatDesignation, normalizeName } from "../../src/utils/designation-key.util.js";
+import { decBounds, raRanges } from "../../src/utils/catalog-query.util.js";
 import {
+  crossFillSearchRadiusDeg,
   galaxyMatchKey,
   isGalaxyType,
   messierParentDesignations,
+  pickGalaxyByPosition,
+  planCrossFillWithdrawal,
   planGalaxyCrossFill,
 } from "../../src/utils/galaxy-crossfill.util.js";
 import { FAMOUS_DISTANCE_BY_KEY } from "./famous-object-distances.constants.mjs";
@@ -21,11 +26,16 @@ import { runAtomicStep } from "./load-progress.util.mjs";
 
 /**
  * Cross-fill of the OpenNGC and Messier galaxy rows (source key
- * `ngc_from_hyperleda_v1`). A third of the NGC/IC galaxies have no distance
+ * `ngc_from_hyperleda_v2`). A third of the NGC/IC galaxies have no distance
  * of their own; their HyperLEDA row, loaded just before, has one. This step
  * copies the missing magnitude, distance, redshift, morphology, axis ratio and
  * position angle onto the OpenNGC and Messier rows, so they are complete even
  * when the HyperLEDA row is not part of the answer for a field.
+ *
+ * A row finds its HyperLEDA galaxy by designation, or failing that by
+ * position (the single HyperLEDA galaxy within 10 arcsec or a tenth of the
+ * row's size). Version 2 added the positional match and withdraws what
+ * version 1 copied from a HyperLEDA redshift that has since been rejected.
  */
 
 /**
@@ -56,11 +66,33 @@ function readHyperLedaNgcRows(db) {
 }
 
 /**
+ * Prepares the lookup of the HyperLEDA galaxies around a position, through
+ * the coordinate index of the objects table.
+ *
+ * @param {Database} db
+ * @returns {(target: { ra: number, dec: number, sizeArcmin?: number | null }) => Object[]}
+ */
+function hyperLedaNeighbourLookup(db) {
+  const inBox = db.prepare(
+    `SELECT name, ra, dec, ${GALAXY_CROSS_FILL_COLUMNS.join(", ")} FROM objects
+      WHERE ra BETWEEN ? AND ? AND dec BETWEEN ? AND ? AND catalog = ?`,
+  );
+  return (target) => {
+    const radiusDeg = crossFillSearchRadiusDeg(target.sizeArcmin);
+    const { minDec, maxDec } = decBounds(target.dec, radiusDeg);
+    return raRanges(target.ra, target.dec, radiusDeg).flatMap(({ minRA, maxRA }) =>
+      inBox.all(minRA, maxRA, minDec, maxDec, HYPERLEDA_CATALOG),
+    );
+  };
+}
+
+/**
  * Fills the missing values of every OpenNGC and Messier galaxy row from the
  * HyperLEDA row of the same galaxy. An OpenNGC row is matched by its
- * designation; a Messier row through the NGC/IC object it stands for. Existing
- * values are never overwritten and a curated literature distance wins over the
- * HyperLEDA one. Runs as one atomic step, after `hyperleda_v2`.
+ * designation; a Messier row through the NGC/IC object it stands for; a row
+ * without a designation match by position. Existing values are never
+ * overwritten and a curated literature distance wins over the HyperLEDA one.
+ * Runs as one atomic step, after `hyperleda_v3`.
  *
  * @param {Database} db
  * @param {GalaxyCrossFillOptions} [options]
@@ -76,11 +108,14 @@ export function crossFillGalaxiesFromHyperLeda(
     minRows,
     rebuild,
     requires: [CATALOG_SOURCE_KEYS.hyperLeda],
+    supersedes: SUPERSEDED_SOURCE_KEYS[CATALOG_SOURCE_KEYS.ngcFromHyperLeda],
+    keepsStarIndex: true,
     apply: () => {
       const hyperLeda = readHyperLedaNgcRows(db);
+      const neighbours = hyperLedaNeighbourLookup(db);
       const targets = db
         .prepare(
-          `SELECT id, catalog, name, commonName, type, ra, dec, ${GALAXY_CROSS_FILL_COLUMNS.join(", ")}
+          `SELECT id, catalog, name, commonName, type, ra, dec, sizeArcmin, ${GALAXY_CROSS_FILL_COLUMNS.join(", ")}
              FROM objects WHERE catalog IN (?, ?)`,
         )
         .all(OPEN_NGC_CATALOG, MESSIER_CATALOG);
@@ -99,7 +134,9 @@ export function crossFillGalaxiesFromHyperLeda(
         `UPDATE objects SET ${GALAXY_CROSS_FILL_COLUMNS.map((column) => `${column} = @${column}`).join(", ")}
           WHERE id = @id`,
       );
-      const stats = { galaxies: 0, matched: 0, updated: 0, magnitude: 0, distance: 0 };
+      const stats = {
+        galaxies: 0, matched: 0, byPosition: 0, updated: 0, magnitude: 0, distance: 0, withdrawn: 0,
+      };
       for (const target of targets) {
         if (!isGalaxyType(target.type)) continue;
         stats.galaxies++;
@@ -107,27 +144,39 @@ export function crossFillGalaxiesFromHyperLeda(
           target.catalog === MESSIER_CATALOG
             ? messierParentDesignations(target, ngcNamesByPosition.get(positionKey(target)) ?? [])
             : [target.name];
-        const source = designations
+        let source = designations
           .map((designation) => hyperLeda.get(galaxyMatchKey(designation)))
           .find((row) => row !== undefined);
+        if (!source) {
+          source = pickGalaxyByPosition(target, neighbours(target)) ?? undefined;
+          if (source) stats.byPosition++;
+        }
         if (!source) continue;
         stats.matched++;
 
+        // First take back what an earlier version copied from a redshift that
+        // is no longer believed, then fill what is missing.
+        const withdrawal = planCrossFillWithdrawal(target, source);
+        if (withdrawal !== null) stats.withdrawn++;
+        const current = { ...target, ...withdrawal };
         const curated = curatedDistances.get(normalizeName(formatDesignation(target.name)));
-        const changes = planGalaxyCrossFill(target, source, curated ?? null);
-        if (changes === null) continue;
+        const fill = planGalaxyCrossFill(current, source, curated ?? null);
+        if (withdrawal === null && fill === null) continue;
+        const changes = { ...withdrawal, ...fill };
         update.run({
           id: target.id,
           ...Object.fromEntries(GALAXY_CROSS_FILL_COLUMNS.map((column) => [column, target[column]])),
           ...changes,
         });
         stats.updated++;
-        if ("magnitude" in changes) stats.magnitude++;
-        if ("distanceLy" in changes) stats.distance++;
+        if (changes.magnitude != null) stats.magnitude++;
+        if (changes.distanceLy != null) stats.distance++;
       }
       console.log(
-        `  cross-fill: ${stats.galaxies} NGC/IC and Messier galaxy rows, ${stats.matched} matched in HyperLEDA, ` +
-          `${stats.updated} updated (${stats.magnitude} gained a magnitude, ${stats.distance} a distance).`,
+        `  cross-fill: ${stats.galaxies} NGC/IC and Messier galaxy rows, ${stats.matched} matched in HyperLEDA ` +
+          `(${stats.byPosition} of them by position), ${stats.galaxies - stats.matched} unmatched; ` +
+          `${stats.updated} updated (${stats.magnitude} gained a magnitude, ${stats.distance} a distance, ` +
+          `${stats.withdrawn} had a value from a rejected redshift withdrawn).`,
       );
       return stats.matched;
     },
