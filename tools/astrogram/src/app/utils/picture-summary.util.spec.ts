@@ -221,7 +221,6 @@ describe('buildPictureSummary', () => {
         ['GCl', 'a globular cluster'],
         ['PN', 'a planetary nebula'],
         ['HII', 'a nebula'],
-        ['Star', 'a star'],
         ['GClus', 'a galaxy cluster'],
       ];
       for (const [type, phrase] of kinds) {
@@ -230,6 +229,60 @@ describe('buildPictureSummary', () => {
           .withContext(type)
           .toBe(`Farthest: Object 1, ${phrase} 5,200 light-years away.`);
       }
+    });
+
+    describe('stars', () => {
+      const fieldStar = galaxy('Gaia DR3 493270091937414784', {
+        type: 'Star',
+        catalog: 'Gaia',
+        magnitude: 13.4,
+        distanceLy: 9430,
+        distanceMethod: 'parallax',
+      });
+      const hdStar = galaxy('HD 23662', {
+        type: 'Star',
+        catalog: 'HIP',
+        magnitude: 6.3,
+        distanceLy: 822,
+        distanceMethod: 'parallax',
+      });
+      const namedStar = galaxy('Vega', {
+        type: 'Star',
+        name: '* alf Lyr',
+        commonName: 'Vega',
+        magnitude: 0,
+        distanceLy: 25,
+        distanceMethod: 'parallax',
+      });
+
+      it('should never name an anonymous field star, however far it is', () => {
+        expect(summarise([fieldStar]).farthest).toBeNull();
+        expect(summarise([fieldStar, hdStar]).farthest?.id).toBe('HD 23662');
+      });
+
+      it('should name an HD star', () => {
+        expect(summarise([hdStar]).farthest).toEqual({
+          id: 'HD 23662',
+          text: 'Farthest: HD 23662, a star 822 light-years away.',
+        });
+      });
+
+      it('should name a star with a proper name', () => {
+        expect(summarise([namedStar]).farthest).toEqual({
+          id: 'Vega',
+          text: 'Farthest: Vega, a star 25 light-years away.',
+        });
+      });
+
+      it('should prefer a farther deep-sky object over any star', () => {
+        const summary = summarise([
+          fieldStar,
+          hdStar,
+          galaxy('Sh2-155', { type: 'HII', catalog: 'Sh2', distanceLy: 2740 }),
+        ]);
+
+        expect(summary.farthest?.text).toBe('Farthest: Sh2-155, a nebula 2,740 light-years away.');
+      });
     });
 
     it('should skip an object the server looked for and did not find', () => {

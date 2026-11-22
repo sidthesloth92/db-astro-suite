@@ -3,6 +3,7 @@ import type { ImageAnnotation } from '../models/annotation.models';
 import type { StellarMapData } from '../models/card-data.model';
 import type { FarthestObject, PictureSummary } from '../models/picture-summary.model';
 import { classifyAnnotationKind } from './annotation-kind.util';
+import { isAnonymousStar } from './annotation-star.util';
 import { isAnnotationShown } from './annotation-visibility.util';
 import { describeDistance } from './distance-method.util';
 import {
@@ -32,7 +33,9 @@ function countText(count: number, one: string, many: string): string {
  * it cannot: it must be a catalogue object of a recognised kind with a known
  * distance, and it must not be one the server looked for in the picture and
  * did not find. A quasar counts only when the server did find it, since most
- * catalogued quasars are far too faint to show.
+ * catalogued quasars are far too faint to show. An anonymous field star never
+ * counts: it is a bare, unlabelled mark that is hidden by default, so it makes
+ * no headline. Named stars and HD stars do count.
  */
 function farthestCandidateKind(annotation: ImageAnnotation): ColoredAnnotationKind | null {
   const distance = annotation.distanceLy;
@@ -44,6 +47,9 @@ function farthestCandidateKind(annotation: ImageAnnotation): ColoredAnnotationKi
     return null;
   }
   if (kind === 'quasar' && annotation.isDetected !== true) {
+    return null;
+  }
+  if (isAnonymousStar(annotation, kind)) {
     return null;
   }
   return kind;
