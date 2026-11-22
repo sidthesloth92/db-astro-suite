@@ -73,12 +73,24 @@ test.describe("Stellar Map — Draggable Annotation Markers", () => {
     const box = await marker.boundingBox();
     expect(box).not.toBeNull();
 
-    // Perform a precise 0-delta click (mousedown + mouseup at the identical
-    // point) so the component's <3 px threshold treats it as a click, not a
-    // drag, and fires the selection toggle.
+    // `CardDataService.addAnnotation` auto-selects the new annotation, and a
+    // 0-delta click on a marker that is already selected toggles the
+    // selection off. Clear it that way first, so the click under test starts
+    // from an unselected marker.
     const cx = box!.x + box!.width / 2;
     const cy = box!.y + box!.height / 2;
+    await expect(marker).toHaveClass(/selected/);
     await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(marker).not.toHaveClass(/selected/);
+
+    // Perform a precise 0-delta click (mousedown + mouseup at the identical
+    // point) so the component's <3 px threshold treats it as a click, not a
+    // drag. An unselected marker is picked by its ring, not its filled
+    // centre, so the click lands on the ring's right edge.
+    const ringX = box!.x + box!.width - 1;
+    await page.mouse.move(ringX, cy);
     await page.mouse.down();
     await page.mouse.up();
 
