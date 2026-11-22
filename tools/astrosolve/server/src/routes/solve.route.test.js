@@ -579,7 +579,7 @@ describe("POST /api/v1/solve", () => {
     /**
      * Posts one picture to the solve endpoint.
      *
-     * @returns {Promise<import("light-my-request").Response>}
+     * @returns {Promise<object>} The injected response
      */
     const postSolve = () => {
       const { payload, headers } = buildSingleImageMultipart();
