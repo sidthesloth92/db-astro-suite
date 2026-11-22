@@ -50,6 +50,11 @@ const ROWS_54 = [
 const ROWS_56 = [
   "48711,UGC08714,G ,13.78,56.1,Sc,5,1.1,0.2,40,14.9,,,11.2,2100,32.4,,32.4",
 ];
+/** Rows of uncertain nature (object type "?"), from anywhere on the sky. */
+const ROWS_UNCERTAIN = [
+  "166077,PGC166077,? ,3.7535931,67.8646599,I,10,1.398,0.167,,16.467,,,,-66,27.556,27.556,",
+  "2801999,PGC2801999,? ,10.2,-33.1,,,0.61,0.05,,17.9,,,,,,,",
+];
 
 /**
  * Creates a catalogue in the old shape: old PGC rows without a magnitude, a
@@ -88,8 +93,8 @@ function pgcRows(db) {
 }
 
 /** A downloader for tests that must never be reached. */
-async function unexpectedDownload(band) {
-  assert.fail(`band ${band.lo} must be read from the cache, not downloaded`);
+async function unexpectedDownload(part) {
+  assert.fail(`${part.file} must be read from the cache, not downloaded`);
 }
 
 beforeEach(() => {
@@ -107,6 +112,7 @@ describe("loadHyperLeda on an existing catalogue", () => {
     await fs.promises.mkdir(path.join(cacheDir, "hyperleda"));
     await fs.promises.writeFile(path.join(cacheDir, "hyperleda", "dec_54.csv"), bandFile(ROWS_54));
     await fs.promises.writeFile(path.join(cacheDir, "hyperleda", "dec_56.csv"), bandFile(ROWS_56));
+    await fs.promises.writeFile(path.join(cacheDir, "hyperleda", "uncertain.csv"), bandFile(ROWS_UNCERTAIN));
   });
   afterEach(async () => {
     await fs.promises.rm(cacheDir, { recursive: true, force: true });
@@ -116,6 +122,7 @@ describe("loadHyperLeda on an existing catalogue", () => {
     cacheDir,
     bands: [BAND_54, BAND_56],
     minRows: 3,
+    uncertainMinRows: 2,
     download: unexpectedDownload,
     ...extra,
   });
@@ -124,7 +131,7 @@ describe("loadHyperLeda on an existing catalogue", () => {
     const db = makeOldCatalogue();
     assert.equal(await loadHyperLeda(db, options()), true);
 
-    const rows = pgcRows(db);
+    const rows = pgcRows(db).filter((r) => r.flags === null);
     assert.deepEqual(rows.map((r) => r.name), ["PGC 3484680", "UGC 8714", "NGC 5457"]);
     const m101 = rows[2];
     assert.equal(m101.entryId, "PGC 50063");
@@ -144,7 +151,7 @@ describe("loadHyperLeda on an existing catalogue", () => {
     await loadHyperLeda(db, options());
     assert.equal(hasProgress(db, "hyperleda_v3"), true);
     assert.equal(hasProgress(db, "hyperleda"), false);
-    assert.equal(db.prepare("SELECT rows FROM load_progress WHERE source = 'hyperleda_v3'").get().rows, 3);
+    assert.equal(db.prepare("SELECT rows FROM load_progress WHERE source = 'hyperleda_v3'").get().rows, 5);
   });
 
   it("runs again on a catalogue loaded by version 2 and drops that key too", async () => {
@@ -153,7 +160,64 @@ describe("loadHyperLeda on an existing catalogue", () => {
     assert.equal(await loadHyperLeda(db, options()), true);
     assert.equal(hasProgress(db, "hyperleda_v2"), false);
     assert.equal(hasProgress(db, "hyperleda_v3"), true);
+    assert.equal(pgcRows(db).length, 5);
+  });
+
+  it("loads the rows of uncertain nature as flagged galaxies", async () => {
+    const db = makeOldCatalogue();
+    await loadHyperLeda(db, options());
+    const dwarf = db.prepare("SELECT * FROM objects WHERE name = 'PGC 166077'").get();
+    assert.equal(dwarf.catalog, "PGC");
+    assert.equal(dwarf.type, "G");
+    assert.equal(dwarf.flags, 8);
+    assert.equal(dwarf.magBand, "B");
+    assert.ok(Math.abs(dwarf.magnitude - 16.47) < 0.005);
+    assert.ok(Math.abs(dwarf.sizeArcmin - 2.5) < 0.01);
+    assert.equal(dwarf.distanceMethod, "standard-candle");
+    assert.ok(Math.abs(dwarf.distanceLy - 10.6e6) < 0.1e6, `distance ${dwarf.distanceLy}`);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM objects WHERE catalog = 'PGC' AND flags = 8").get().n, 2);
+  });
+
+  it("can leave the rows of uncertain nature out", async () => {
+    const db = makeOldCatalogue();
+    await loadHyperLeda(db, options({ includeUncertain: false }));
     assert.equal(pgcRows(db).length, 3);
+  });
+
+  it("fails when a row of uncertain nature shares its PGC number with a galaxy", async () => {
+    const db = makeOldCatalogue();
+    const file = path.join(cacheDir, "hyperleda", "uncertain.csv");
+    const clash = "50063,PGC050063,? ,14.0534912,54.349023,,,2.38,,,8.4,,,,,,,";
+    await fs.promises.writeFile(file, bandFile([...ROWS_UNCERTAIN, clash]));
+    try {
+      assert.equal(await loadHyperLeda(db, options()), false);
+      assert.deepEqual(pgcRows(db).map((r) => r.name), ["PGC 50063", "PGC 99999999"]);
+      assert.equal(hasProgress(db, "hyperleda_v3"), false);
+      assert.match(console.error.mock.calls[0].arguments[0], /1 row\(s\) of uncertain nature share a PGC number with a galaxy row/);
+    } finally {
+      await fs.promises.writeFile(file, bandFile(ROWS_UNCERTAIN));
+    }
+  });
+
+  it("fails when too few rows of uncertain nature are found", async () => {
+    const db = makeOldCatalogue();
+    assert.equal(await loadHyperLeda(db, options({ uncertainMinRows: 3_000 })), false);
+    assert.equal(hasProgress(db, "hyperleda_v3"), false);
+    assert.match(console.error.mock.calls[0].arguments[0], /rows of uncertain nature\) delivered 2 rows, fewer than its minimum of 3000/);
+  });
+
+  it("downloads the file of uncertain rows when it is missing, like a band", async () => {
+    const db = makeOldCatalogue();
+    const file = path.join(cacheDir, "hyperleda", "uncertain.csv");
+    await fs.promises.rm(file);
+    const requested = [];
+    const download = async (part, target) => {
+      requested.push([part.file, part.filter]);
+      await fs.promises.writeFile(target, bandFile(ROWS_UNCERTAIN));
+    };
+    assert.equal(await loadHyperLeda(db, options({ download })), true);
+    assert.deepEqual(requested, [["uncertain.csv", "objtype='?' and (bt is not null or logd25 is not null)"]]);
+    assert.equal(pgcRows(db).length, 5);
   });
 
   it("leaves every other catalogue's rows and ids alone", async () => {
@@ -182,20 +246,20 @@ describe("loadHyperLeda on an existing catalogue", () => {
     assert.deepEqual(pgcRows(db).map((r) => r.name), ["PGC 50063", "PGC 99999999"]);
     assert.equal(hasProgress(db, "hyperleda"), true);
     assert.equal(hasProgress(db, "hyperleda_v3"), false);
-    assert.match(console.error.mock.calls[0].arguments[0], /HyperLEDA galaxies FAILED: hyperleda_v3 delivered 3 rows/);
+    assert.match(console.error.mock.calls[0].arguments[0], /HyperLEDA galaxies FAILED: hyperleda_v3 delivered 5 rows/);
   });
 
   it("downloads a band that is missing from the cache", async () => {
     const db = makeOldCatalogue();
     await fs.promises.rm(path.join(cacheDir, "hyperleda", "dec_56.csv"));
     const requested = [];
-    const download = async (band, file) => {
-      requested.push(band.lo);
+    const download = async (part, file) => {
+      requested.push(part.file);
       await fs.promises.writeFile(file, bandFile(ROWS_56));
     };
     assert.equal(await loadHyperLeda(db, options({ download })), true);
-    assert.deepEqual(requested, [56]);
-    assert.equal(pgcRows(db).length, 3);
+    assert.deepEqual(requested, ["dec_56.csv"]);
+    assert.equal(pgcRows(db).length, 5);
   });
 
   it("downloads a truncated cache file again instead of loading it", async () => {
@@ -203,13 +267,13 @@ describe("loadHyperLeda on an existing catalogue", () => {
     const file = path.join(cacheDir, "hyperleda", "dec_54.csv");
     await fs.promises.writeFile(file, bandFile(ROWS_54.slice(0, 1), 3));
     const requested = [];
-    const download = async (band, target) => {
-      requested.push(band.lo);
+    const download = async (part, target) => {
+      requested.push(part.file);
       await fs.promises.writeFile(target, bandFile(ROWS_54));
     };
     assert.equal(await loadHyperLeda(db, options({ download })), true);
-    assert.deepEqual(requested, [54]);
-    assert.equal(pgcRows(db).length, 3);
+    assert.deepEqual(requested, ["dec_54.csv"]);
+    assert.equal(pgcRows(db).length, 5);
   });
 
   it("fails the step and keeps the old rows when a band cannot be downloaded", async () => {
@@ -240,6 +304,7 @@ describe("loadHyperLeda on the real cache (band 54 only)", { skip: !fs.existsSyn
     const loaded = await loadHyperLeda(db, {
       cacheDir: REAL_CACHE_DIR,
       bands: [BAND_54],
+      includeUncertain: false,
       minRows: 40_000,
       download: unexpectedDownload,
     });

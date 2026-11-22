@@ -33,6 +33,18 @@ import {
  */
 
 /**
+ * One download of the HyperLEDA table: a declination band of galaxies, or the
+ * rows of uncertain nature. Each part is one query and one cache file.
+ *
+ * @typedef {Object} HyperLedaPart
+ * @property {string} file - Cache file name
+ * @property {string} filter - SQL restriction of the query
+ * @property {string} objectType - The `objtype` whose rows are loaded from this part
+ * @property {number} flags - Flag bits every row of this part carries
+ * @property {string} label - What the part is, for log lines
+ */
+
+/**
  * @typedef {Object} HyperLedaTable
  * @property {string[]} header - Column names, in file order
  * @property {string[][]} records - One array of raw field strings per data row
@@ -115,6 +127,40 @@ export function hyperLedaBandFilter({ lo, hi, last }) {
  */
 export function hyperLedaBandFileName({ lo }) {
   return `dec_${lo}.csv`;
+}
+
+/**
+ * The download of one declination band of galaxies.
+ *
+ * @param {HyperLedaBand} band
+ * @returns {HyperLedaPart}
+ */
+export function hyperLedaBandPart(band) {
+  return {
+    file: hyperLedaBandFileName(band),
+    filter: hyperLedaBandFilter(band),
+    objectType: HYPERLEDA_GALAXY_TYPE,
+    flags: 0,
+    label: `band ${band.lo}..${band.hi}`,
+  };
+}
+
+/**
+ * The download of the rows of uncertain nature (object type `?`) that have a
+ * magnitude or a size. HyperLEDA is not sure they are galaxies, but many are
+ * real dwarf galaxies that show on a photograph, so they are loaded as
+ * galaxies and flagged.
+ *
+ * @returns {HyperLedaPart}
+ */
+export function hyperLedaUncertainPart() {
+  return {
+    file: HYPERLEDA_QUERY.uncertain.file,
+    filter: HYPERLEDA_QUERY.uncertain.filter,
+    objectType: HYPERLEDA_QUERY.uncertain.objectType,
+    flags: CATALOG_FLAG.NATURE_UNCERTAIN,
+    label: "uncertain nature",
+  };
 }
 
 /**
@@ -262,9 +308,10 @@ const MAGNITUDE_FIELDS = Object.freeze([
 
 /**
  * Builds the mapper from one HyperLEDA record to a catalogue row for a table
- * with the given header. The mapper returns null for anything that is not a
- * single galaxy with a position (the multiple-system rows are abstract group
- * ids). For a galaxy:
+ * with the given header. The mapper returns null for anything that is not of
+ * the wanted object type (by default a single galaxy; the multiple-system rows
+ * are abstract group ids) or has no position. Every row it returns is stored
+ * as a galaxy:
  *
  * - position: `al2000` is in hours, so `ra = al2000 * 15`;
  * - size: `logd25` is log10 of the diameter in units of 0.1 arcmin;
@@ -280,12 +327,15 @@ const MAGNITUDE_FIELDS = Object.freeze([
  * distance is always kept. The Milky Way's own entry (`GALAXY`) is skipped.
  *
  * @param {string[]} header - Column names of the table
+ * @param {Object} [options]
+ * @param {string} [options.objectType] - The `objtype` to keep (defaults to a single galaxy)
+ * @param {number} [options.flags=0] - Flag bits every returned row carries
  * @returns {(record: string[]) => (CatalogRow | null)}
  */
-export function hyperLedaRowMapper(header) {
+export function hyperLedaRowMapper(header, { objectType = HYPERLEDA_GALAXY_TYPE, flags: partFlags = 0 } = {}) {
   const read = fieldReader(header);
   return function toCatalogRow(record) {
-    if (read(record, "objtype") !== HYPERLEDA_GALAXY_TYPE) return null;
+    if (read(record, "objtype") !== objectType) return null;
     const pgc = Number.parseInt(read(record, "pgc"), 10);
     const raHours = optionalNumber(read(record, "al2000"));
     const dec = optionalNumber(read(record, "de2000"));
@@ -311,7 +361,7 @@ export function hyperLedaRowMapper(header) {
     let redshift = velocity === null ? null : velocity / SPEED_OF_LIGHT_KM_S;
     let distanceLy = distanceModulusToLightTravelLy(mod0 ?? modz);
     let distanceMethod = null;
-    let flags = null;
+    let flags = partFlags;
     if (distanceLy !== null) {
       distanceMethod = mod0 !== null ? DISTANCE_METHOD.STANDARD_CANDLE : DISTANCE_METHOD.REDSHIFT;
     }
@@ -322,7 +372,7 @@ export function hyperLedaRowMapper(header) {
       redshift = null;
       distanceLy = null;
       distanceMethod = null;
-      flags = CATALOG_FLAG.REDSHIFT_REJECTED;
+      flags |= CATALOG_FLAG.REDSHIFT_REJECTED;
     }
 
     const logD25 = optionalNumber(read(record, "logd25"));
@@ -346,7 +396,7 @@ export function hyperLedaRowMapper(header) {
       morphType: read(record, "type") || null,
       axisRatio: logR25 === null ? null : Math.min(1, Math.pow(10, -logR25)),
       positionAngle: optionalNumber(read(record, "pa")),
-      flags,
+      flags: flags === 0 ? null : flags,
     };
   };
 }

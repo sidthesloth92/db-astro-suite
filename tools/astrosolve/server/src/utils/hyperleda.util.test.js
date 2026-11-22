@@ -4,6 +4,8 @@ import {
   hyperLedaBands,
   hyperLedaBandFilter,
   hyperLedaBandFileName,
+  hyperLedaBandPart,
+  hyperLedaUncertainPart,
   parseHyperLedaCsv,
   parseHyperLedaCount,
   assertCompleteHyperLedaTable,
@@ -75,6 +77,28 @@ describe("hyperLedaBandFilter and hyperLedaBandFileName", () => {
   it("names the cache file after the lower bound", () => {
     assert.equal(hyperLedaBandFileName({ lo: 54, hi: 56, last: false }), "dec_54.csv");
     assert.equal(hyperLedaBandFileName({ lo: -90, hi: -88, last: false }), "dec_-90.csv");
+  });
+});
+
+describe("hyperLedaBandPart and hyperLedaUncertainPart", () => {
+  it("describes the download of a band of galaxies", () => {
+    assert.deepEqual(hyperLedaBandPart({ lo: 54, hi: 56, last: false }), {
+      file: "dec_54.csv",
+      filter: "objtype in ('G','M2','M3','MG','MC') and de2000>=54 and de2000<56",
+      objectType: "G",
+      flags: 0,
+      label: "band 54..56",
+    });
+  });
+
+  it("describes the download of the rows of uncertain nature", () => {
+    assert.deepEqual(hyperLedaUncertainPart(), {
+      file: "uncertain.csv",
+      filter: "objtype='?' and (bt is not null or logd25 is not null)",
+      objectType: "?",
+      flags: 8,
+      label: "uncertain nature",
+    });
   });
 });
 
@@ -350,5 +374,45 @@ describe("hyperLedaRowMapper", () => {
     assert.equal(row.ra, 30);
     assert.equal(row.dec, 10);
     assert.equal(row.magnitude, 9.1);
+  });
+});
+
+describe("hyperLedaRowMapper for rows of uncertain nature", () => {
+  const HEADER_FIELDS = HEADER.split(",");
+  const { objectType, flags } = hyperLedaUncertainPart();
+  const toUncertainRow = hyperLedaRowMapper(HEADER_FIELDS, { objectType, flags });
+  /** PGC 166077, a dwarf of the IC 342 group, as the uncertain file lists it. */
+  const PGC_166077 = "166077,PGC166077,? ,3.7535931,67.8646599,I,10,1.398,0.167,,16.467,,,,-66,27.556,27.556,".split(",");
+
+  it("loads PGC 166077 as a galaxy with its magnitude, size and standard-candle distance", () => {
+    const row = toUncertainRow(PGC_166077);
+    assert.equal(row.catalog, "PGC");
+    assert.equal(row.type, "G");
+    assert.equal(row.name, "PGC 166077");
+    assert.equal(row.entryId, "PGC 166077");
+    assert.equal(row.magnitude, 16.467);
+    assert.equal(row.magBand, "B");
+    approx(row.sizeArcmin, 2.5, 0.01);
+    assert.equal(row.distanceMethod, "standard-candle");
+    approx(row.distanceLy, 10.6e6, 0.1e6);
+    assert.equal(row.morphType, "I");
+    approx(row.ra, 56.3039, 0.0001);
+  });
+
+  it("flags the row as being of uncertain nature", () => {
+    assert.equal(toUncertainRow(PGC_166077).flags, 8);
+  });
+
+  it("applies the redshift sanity rule and keeps both flags", () => {
+    const row = toUncertainRow("9100001,PGC9100001,? ,5.1,-20.5,,,0.9,0.1,,8.3,,,,40478.6,38.959,,38.959".split(","));
+    assert.equal(row.distanceLy, null);
+    assert.equal(row.redshift, null);
+    assert.equal(row.flags, 12);
+  });
+
+  it("ignores galaxy rows, and the galaxy mapper ignores uncertain rows", () => {
+    const galaxy = "50063,NGC5457,G ,14.0534912,54.349023,SABc,5.9,2.38,0.017,,8.361,7.902,,5.63,236.9,29.26,29.26,29.52".split(",");
+    assert.equal(toUncertainRow(galaxy), null);
+    assert.equal(hyperLedaRowMapper(HEADER_FIELDS)(PGC_166077), null);
   });
 });

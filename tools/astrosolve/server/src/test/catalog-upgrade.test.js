@@ -42,6 +42,10 @@ const HYPERLEDA_BANDS = {
   "dec_68.csv": [
     "13826,IC0342,G ,3.78015,68.096111,SABc,6,2.3,0.02,,9.1,,,4.6,31,27.58,27.58,",
   ],
+  // An object of uncertain nature: a dwarf of the IC 342 group.
+  "uncertain.csv": [
+    "166077,PGC166077,? ,3.7535931,67.8646599,I,10,1.398,0.167,,16.467,,,,-66,27.556,27.556,",
+  ],
 };
 
 /** The Milliquas table as VizieR sends it. */
@@ -116,7 +120,7 @@ async function writeCache(cacheDir) {
 
 /** A network that must never be reached: the cache and the stub hold everything. */
 const offline = {
-  download: async (band) => assert.fail(`unexpected HyperLEDA download of band ${band.lo}`),
+  download: async (part) => assert.fail(`unexpected HyperLEDA download of ${part.file}`),
   fetcher: {
     readVizierTsvCached: async () => MILLIQUAS_LINES,
     discardCached: async () => assert.fail("the Milliquas cache must not be discarded"),
@@ -136,6 +140,7 @@ async function runUpgrade(db, cacheDir) {
     cacheDir,
     bands: [{ lo: 54, hi: 56, last: false }, { lo: 68, hi: 70, last: false }],
     minRows: 3,
+    uncertainMinRows: 1,
     download: offline.download,
   });
   const milliquas = await loadMilliquas(db, { fetcher: offline.fetcher, minRows: 2 });
@@ -226,10 +231,10 @@ describe("in-place upgrade of an old-shape catalogue", () => {
     }
     assert.equal("hyperleda" in progress, false);
     assert.equal("milliquas" in progress, false);
-    assert.equal(progress.hyperleda_v3.rows, 3);
+    assert.equal(progress.hyperleda_v3.rows, 4);
     assert.equal(progress.milliquas_v2.rows, 2);
     assert.equal(progress.ngc_from_hyperleda_v2.rows, 3);
-    assert.equal(progress.spatial_indexes_v1.rows, 16);
+    assert.equal(progress.spatial_indexes_v1.rows, 17);
   });
 
   it("replaces the old galaxy and quasar rows with the new ones", async () => {
@@ -239,6 +244,7 @@ describe("in-place upgrade of an old-shape catalogue", () => {
     assert.deepEqual(galaxies, [
       { name: "IC 342", altName: "PGC 13826", magnitude: 9.1, magBand: "B", distanceMethod: "standard-candle" },
       { name: "NGC 5457", altName: "PGC 50063", magnitude: 8.361, magBand: "B", distanceMethod: "standard-candle" },
+      { name: "PGC 166077", altName: null, magnitude: 16.467, magBand: "B", distanceMethod: "standard-candle" },
       { name: "PGC 3484680", altName: "SDSS J140305.80+541450.3", magnitude: 19.358, magBand: "B", distanceMethod: "redshift" },
     ]);
     const quasars = db.prepare("SELECT name, redshift, distanceMethod, distanceLy IS NOT NULL AS hasDistance FROM objects WHERE catalog = 'MILLIQUAS' ORDER BY name").all();
@@ -273,12 +279,13 @@ describe("in-place upgrade of an old-shape catalogue", () => {
     ]);
     assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'idx_coords'").get());
     const count = (table) => db.prepare(`SELECT COUNT(*) n FROM ${table}`).get().n;
-    // Six stars; M 101 three times, IC 342 twice, the Sharpless region, the
-    // cluster and the bright quasar; the faint survey galaxy and the faint quasar.
+    // Six stars; M 101 three times, IC 342 twice, its dwarf companion, the
+    // Sharpless region, the cluster and the bright quasar; the faint survey
+    // galaxy and the faint quasar.
     assert.equal(count("rtree_stars"), 6);
-    assert.equal(count("rtree_dso_bright"), 8);
+    assert.equal(count("rtree_dso_bright"), 9);
     assert.equal(count("rtree_dso_faint"), 2);
-    assert.equal(count("objects"), 16);
+    assert.equal(count("objects"), 17);
   });
 
   it("serves the upgraded catalogue through the DAO in the tiered layout", async () => {
@@ -323,6 +330,7 @@ describe("in-place upgrade of an old-shape catalogue", () => {
     const loaded = await loadHyperLeda(db, {
       cacheDir,
       bands: [{ lo: 54, hi: 56, last: false }],
+      uncertainMinRows: 1,
       download: offline.download,
     });
     assert.equal(loaded, false);
