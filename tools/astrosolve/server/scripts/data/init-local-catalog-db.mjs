@@ -7,7 +7,6 @@ import {
   parallaxToLy,
   parsecsToLy,
   kiloparsecsToLy,
-  redshiftVelocityToLy,
   measurementToLy,
 } from "../../src/utils/distance.util.js";
 import {
@@ -19,6 +18,7 @@ import { FAMOUS_DISTANCE_BY_KEY } from "./famous-object-distances.constants.mjs"
 import { catalogBuildConfig } from "./catalog-build.config.mjs";
 import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
 import { ensureCatalogSchema } from "./catalog-schema.util.mjs";
+import { loadHyperLeda } from "./hyperleda.loader.mjs";
 import {
   loadCatalog,
   reportUnloadedSources,
@@ -51,11 +51,6 @@ const GAIA_TAP_URL = "https://gea.esac.esa.int/tap-server/tap/sync";
 // Faintest Gaia G magnitude to ingest. G≤15 is ~90M stars — bright enough to
 // be useful labels without dragging in the full ~1.8B-row catalog.
 const GAIA_MAG_LIMIT = 15;
-
-// Minimum RC3 recession velocity (km/s) for a redshift→Hubble distance to be
-// trustworthy. Below this, peculiar motion dominates (and several nearby
-// galaxies are blueshifted), so those are left to the SIMBAD enrichment.
-const RC3_MIN_CZ_KM_S = 3000;
 
 // SIMBAD TAP is used ONLY at ingest time to backfill named DSO distances from
 // the mesDistance measurement table (through the fetcher's mirror list). It is
@@ -451,9 +446,10 @@ async function seed() {
     // --- Deep-sky-object bundle (galaxies, quasars, faint nebulae, clusters) ---
     // Each is skip-guarded: a re-run skips ones already loaded and retries any
     // that previously yielded 0 rows (e.g. a bad table id now fixed).
+    // HyperLEDA galaxies from the live table (hyperleda_v2), read from the
+    // download cache. Replaces the old PGC rows in one transaction.
     changed =
-      (await runStep(db, "hyperleda", ["PGC"], () => seedHyperLeda(db, insert))) ||
-      changed;
+      (await loadHyperLeda(db, { cacheDir: catalogBuildConfig.cacheDir })) || changed;
     changed =
       (await runStep(db, "milliquas", ["MILLIQUAS"], () => seedMilliquas(db, insert))) ||
       changed;
@@ -569,80 +565,6 @@ function buildRtreeIndex(db, { changed = false } = {}) {
     );
   }
   console.log(`R-tree spatial index built (${built} rows).`);
-}
-
-/**
- * HyperLEDA / PGC galaxies. Brings deep galaxies far beyond the OpenNGC set.
- * Normalised to catalog='PGC', type='G'. VizieR source: VII/237 (HYPERLEDA).
- *
- * @param {import('better-sqlite3').Database} db
- * @param {import('better-sqlite3').Statement} insert
- * @returns {Promise<number>} Rows inserted (0 on failure, so the step retries)
- */
-/**
- * Builds a PGC → light-years map from RC3 recession velocities. Only galaxies
- * well inside the Hubble flow (cz ≥ RC3_MIN_CZ_KM_S) are included — nearby and
- * blueshifted galaxies are excluded and instead pinned by the curated table.
- * Best-effort: returns an empty map on failure so the galaxy load still runs.
- * VizieR source: VII/155 (RC3, de Vaucouleurs+).
- *
- * @returns {Promise<Map<number, number>>} PGC number → distance (light-years)
- */
-async function fetchRc3DistanceMap() {
-  const map = new Map();
-  try {
-    const lines = await fetchVizierTsv("VII/155/rc3", "PGC,cz", 99999);
-    for (const line of lines) {
-      const c = line.split("\t").map((x) => x.trim());
-      if (c.length < 2) continue;
-      const pgc = parseInt((c[0] || "").replace(/\D/g, ""), 10);
-      const cz = parseFloat(c[1]);
-      if (Number.isNaN(pgc) || Number.isNaN(cz) || cz < RC3_MIN_CZ_KM_S) continue;
-      const ly = redshiftVelocityToLy(cz);
-      if (ly != null) map.set(pgc, ly);
-    }
-    console.log(`RC3 redshift distances: ${map.size} galaxies (cz ≥ ${RC3_MIN_CZ_KM_S} km/s).`);
-  } catch (err) {
-    console.warn("RC3 distances download failed (skipping):", err.message);
-  }
-  return map;
-}
-
-async function seedHyperLeda(db, insert) {
-  console.log("Downloading HyperLEDA galaxies (PGC) from VizieR...");
-  try {
-    // Distant galaxies get a redshift (Hubble) distance from RC3; the curated
-    // table already pinned the nearby famous ones on their NGC/Messier rows.
-    const rc3 = await fetchRc3DistanceMap();
-    const lines = await fetchVizierTsv(
-      "VII/237/pgc",
-      "_RAJ2000,_DEJ2000,PGC,logD25",
-      4000000,
-    );
-    let n = 0;
-    const run = db.transaction(() => {
-      for (const line of lines) {
-        const c = line.split("\t").map((x) => x.trim());
-        if (c.length < 3) continue;
-        const ra = parseFloat(c[0]);
-        const dec = parseFloat(c[1]);
-        const pgc = c[2];
-        if (isNaN(ra) || isNaN(dec) || !pgc) continue;
-        // logD25 is log10 of the apparent diameter in 0.1-arcmin units.
-        const logD25 = parseFloat(c[3]);
-        const sizeArcmin = isNaN(logD25) ? null : Math.pow(10, logD25) / 10;
-        const distanceLy = rc3.get(Number(pgc)) ?? null;
-        insert.run("PGC", `PGC ${pgc}`, `PGC ${pgc}`, null, "G", ra, dec, null, sizeArcmin, distanceLy);
-        n++;
-      }
-    });
-    run();
-    console.log(`HyperLEDA galaxies seeded: ${n}.`);
-    return n;
-  } catch (err) {
-    console.warn("HyperLEDA download failed (skipping):", err.message);
-    return 0;
-  }
 }
 
 /**

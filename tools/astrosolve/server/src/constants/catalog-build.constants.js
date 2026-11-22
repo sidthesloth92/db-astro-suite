@@ -20,6 +20,8 @@ export const DEFAULT_CATALOG_CACHE_DIR = "data/local-catalog/cache";
  * the Gaia sweep) is skipped.
  */
 export const CATALOG_SOURCE_KEYS = Object.freeze({
+  /** HyperLEDA galaxies read from the live `meandata` table. */
+  hyperLeda: "hyperleda_v2",
   /** The spatial indexes, rebuilt after any source changed the objects. */
   spatialIndexes: "spatial_indexes_v1",
 });
@@ -28,7 +30,9 @@ export const CATALOG_SOURCE_KEYS = Object.freeze({
  * Progress keys of earlier loader versions, by the versioned key that replaces
  * them. They are removed in the same transaction that records the new key.
  */
-export const SUPERSEDED_SOURCE_KEYS = Object.freeze({});
+export const SUPERSEDED_SOURCE_KEYS = Object.freeze({
+  [CATALOG_SOURCE_KEYS.hyperLeda]: Object.freeze(["hyperleda"]),
+});
 
 /**
  * Fewest rows a source may deliver and still be recorded as loaded. A source
@@ -50,7 +54,7 @@ export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   nebula_barnard: 340,
   clusters: 2_900,
   globulars: 40,
-  hyperleda: 900_000,
+  [CATALOG_SOURCE_KEYS.hyperLeda]: 3_300_000,
   milliquas: 900_000,
 });
 
@@ -99,3 +103,45 @@ export const BUILD_PAGE_CACHE_KIB = 1_048_576;
 
 /** Suffix of a cache file that is still being written. */
 export const CACHE_PART_SUFFIX = ".part";
+
+/**
+ * The HyperLEDA `meandata` query the galaxy loader runs once per declination
+ * band. The response of each band is kept in the cache as
+ * `hyperleda/dec_<lo>.csv`.
+ */
+export const HYPERLEDA_QUERY = Object.freeze({
+  /** CGI endpoint of the HyperLEDA SQL interface. */
+  url: "http://atlas.obs-hp.fr/hyperleda/fG.cgi",
+  /** Fixed request parameters (table, output style, CSV with a comma separator). */
+  params: Object.freeze({
+    n: "meandata",
+    c: "o",
+    of: "1,leda,simbad",
+    nra: "l",
+    nakd: "1",
+    ob: "",
+    a: "csv[,]",
+  }),
+  /** Fields requested for every galaxy, in this order. */
+  fields: Object.freeze([
+    "pgc", "objname", "objtype", "al2000", "de2000", "type", "t", "logd25",
+    "logr25", "pa", "bt", "vt", "it", "kt", "v", "modbest", "mod0", "modz",
+  ]),
+  /** Field list of the row count query that verifies a fresh download. */
+  countField: "count(*)",
+  /** Object types asked for: galaxies plus the multiple-system group ids. */
+  objectTypeFilter: "objtype in ('G','M2','M3','MG','MC')",
+  /** Height of one declination band in degrees. */
+  bandDeg: 2,
+  /** Cache sub-directory of the band files. */
+  cacheDir: "hyperleda",
+  /** Attempts at downloading and verifying one band before the step fails. */
+  maxAttempts: 4,
+  /** Pause before the next attempt, multiplied by the attempt number. */
+  backoffMs: 5_000,
+  /** Socket idle timeout of one request. */
+  timeoutMs: 300_000,
+});
+
+/** The only HyperLEDA `objtype` that is stored: a single galaxy. */
+export const HYPERLEDA_GALAXY_TYPE = "G";

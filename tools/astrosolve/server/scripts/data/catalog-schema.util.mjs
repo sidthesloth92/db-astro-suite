@@ -7,32 +7,11 @@ import {
 
 /** @typedef {import("better-sqlite3").Database} Database */
 /** @typedef {import("better-sqlite3").Statement} Statement */
+/** @typedef {import("../../src/models/catalog-row.model.js").CatalogRow} CatalogRow */
 
 /**
  * Schema of the catalogue database: creation on a new file and in-place
  * upgrade of an existing one.
- */
-
-/**
- * @typedef {Object} CatalogRow
- * @property {string} catalog - Catalogue tag (for example "PGC")
- * @property {string} entryId - Catalogue-specific entry id
- * @property {string} name - Primary designation
- * @property {string | null} commonName
- * @property {string} type - Object type code
- * @property {number} ra - Right ascension, degrees
- * @property {number} dec - Declination, degrees
- * @property {number | null} magnitude
- * @property {number | null} sizeArcmin
- * @property {number | null} distanceLy
- * @property {string | null} altName
- * @property {string | null} magBand
- * @property {string | null} distanceMethod
- * @property {number | null} redshift
- * @property {string | null} morphType
- * @property {number | null} axisRatio
- * @property {number | null} positionAngle
- * @property {number | null} flags
  */
 
 /**
