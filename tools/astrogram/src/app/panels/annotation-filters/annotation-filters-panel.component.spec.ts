@@ -84,6 +84,78 @@ describe('AnnotationFiltersPanelComponent', () => {
     expect(svc.stellarMapData().globalAnnotationSettings.showDistance).toBe(!distance);
   });
 
+  describe('toggle tiles', () => {
+    let fixture: ComponentFixture<AnnotationFiltersPanelComponent>;
+    let root: HTMLElement;
+
+    function tiles(): HTMLButtonElement[] {
+      return Array.from(root.querySelectorAll<HTMLButtonElement>('button.check'));
+    }
+
+    function tile(label: string): HTMLButtonElement {
+      const found = tiles().find((button) => button.textContent?.trim() === label);
+      if (!found) {
+        throw new Error(`No tile labelled "${label}"`);
+      }
+      return found;
+    }
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
+      fixture.detectChanges();
+      root = fixture.nativeElement;
+    });
+
+    it('should expose the state of every tile through aria-pressed', () => {
+      expect(tiles().length).toBe(20);
+      for (const button of tiles()) {
+        const label = button.textContent?.trim() ?? '';
+        const pressed = button.getAttribute('aria-pressed');
+        expect(['true', 'false']).withContext(label).toContain(pressed ?? '');
+        expect(pressed).withContext(label).toBe(String(button.classList.contains('is-on')));
+      }
+    });
+
+    it('should read pressed for the tiles that start on, and not pressed for the ones that start off', () => {
+      const pressed = (label: string): string | null => tile(label).getAttribute('aria-pressed');
+
+      expect(pressed('Show labels')).toBe('true');
+      expect(pressed('In my image only')).toBe('true');
+      expect(pressed('Galaxies')).toBe('true');
+      expect(pressed('Messier')).toBe('true');
+      expect(pressed('Named Stars')).toBe('true');
+      expect(pressed('Show magnitudes')).toBe('false');
+      expect(pressed('Show distance')).toBe('false');
+      expect(pressed('Named objects only')).toBe('false');
+      expect(pressed('Field Stars')).toBe('false');
+      expect(pressed('Quasars')).toBe('false');
+    });
+
+    it('should follow a filter tile and a display tile as they are clicked', () => {
+      for (const label of ['Quasars', 'Show distance', 'Galaxies', 'Abell']) {
+        const before = tile(label).getAttribute('aria-pressed');
+
+        tile(label).click();
+        fixture.detectChanges();
+
+        expect(tile(label).getAttribute('aria-pressed'))
+          .withContext(label)
+          .toBe(before === 'true' ? 'false' : 'true');
+        expect(tile(label).classList.contains('is-on'))
+          .withContext(label)
+          .toBe(before !== 'true');
+      }
+    });
+
+    it('should keep every tile a plain button named by its label', () => {
+      for (const button of tiles()) {
+        expect(button.type).toBe('button');
+        expect(button.getAttribute('aria-label')).toBeNull();
+        expect(button.querySelector('.lbl')?.textContent?.trim().length).toBeGreaterThan(0);
+      }
+    });
+  });
+
   describe('"Show distance" tooltip', () => {
     afterEach(() => {
       document.querySelectorAll('[role="tooltip"]').forEach((tip) => tip.remove());

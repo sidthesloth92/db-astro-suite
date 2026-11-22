@@ -9,6 +9,7 @@
         type="button"
         class="check"
         [class.is-on]="settings().showLabels"
+        [attr.aria-pressed]="settings().showLabels"
         [dbaTooltip]="'Show or hide the name label beneath every annotation.'"
         (click)="toggleGlobal('showLabels')"
       >
@@ -23,6 +24,7 @@
         type="button"
         class="check"
         [class.is-on]="settings().showMagnitude"
+        [attr.aria-pressed]="settings().showMagnitude"
         [dbaTooltip]="
           'Show the brightness (magnitude) of each object beneath its label. Lower numbers are brighter.'
         "
@@ -39,6 +41,7 @@
         type="button"
         class="check"
         [class.is-on]="settings().showDistance"
+        [attr.aria-pressed]="settings().showDistance"
         [dbaTooltip]="
           'Show the distance in light-years beneath each label, when known. A ~ marks an estimated distance.'
         "
@@ -55,6 +58,7 @@
         type="button"
         class="check"
         [class.is-on]="filters().onlyNamed"
+        [attr.aria-pressed]="filters().onlyNamed"
         [dbaTooltip]="
           'Hide deep-sky objects that only have a survey number, such as PGC galaxies. Stars are controlled in the Stars section.'
         "
@@ -104,6 +108,7 @@
         type="button"
         class="check"
         [class.is-on]="filters().showNamedStars"
+        [attr.aria-pressed]="filters().showNamedStars"
         [dbaTooltip]="'Show stars that have a proper name (e.g. Vega, Polaris).'"
         (click)="toggle('showNamedStars')"
       >
@@ -118,6 +123,7 @@
         type="button"
         class="check"
         [class.is-on]="filters().showHDStars"
+        [attr.aria-pressed]="filters().showHDStars"
         [dbaTooltip]="'Show Henry Draper (HD) catalogue stars, limited by the magnitude slider.'"
         (click)="toggle('showHDStars')"
       >
@@ -132,6 +138,7 @@
         type="button"
         class="check"
         [class.is-on]="filters().showFieldStars"
+        [attr.aria-pressed]="filters().showFieldStars"
         [dbaTooltip]="
           'Show anonymous survey stars (for example Gaia), limited by the magnitude slider. They appear as small marks. Use Show labels beside this option to add their catalogue numbers.'
         "
@@ -194,6 +201,7 @@
         type="button"
         class="check"
         [class.is-on]="filters().showMessier"
+        [attr.aria-pressed]="filters().showMessier"
         [dbaTooltip]="'Show Messier catalogue objects (M 1 to M 110).'"
         (click)="toggle('showMessier')"
       >
@@ -208,6 +216,7 @@
         type="button"
         class="check"
         [class.is-on]="filters().showNGC"
+        [attr.aria-pressed]="filters().showNGC"
         [dbaTooltip]="'Show New General Catalogue (NGC) deep-sky objects.'"
         (click)="toggle('showNGC')"
       >
@@ -222,6 +231,7 @@
         type="button"
         class="check"
         [class.is-on]="filters().showIC"
+        [attr.aria-pressed]="filters().showIC"
         [dbaTooltip]="'Show Index Catalogue (IC) deep-sky objects.'"
         (click)="toggle('showIC')"
       >
@@ -236,6 +246,7 @@
         type="button"
         class="check"
         [class.is-on]="filters().showCaldwell"
+        [attr.aria-pressed]="filters().showCaldwell"
         [dbaTooltip]="'Show Caldwell catalogue showpiece objects.'"
         (click)="toggle('showCaldwell')"
       >
@@ -250,6 +261,7 @@
         type="button"
         class="check"
         [class.is-on]="filters().showSharpless"
+        [attr.aria-pressed]="filters().showSharpless"
         [dbaTooltip]="'Show Sharpless (Sh2) emission-nebula regions.'"
         (click)="toggle('showSharpless')"
       >
@@ -268,6 +280,7 @@
           type="button"
           class="check"
           [class.is-on]="filters().showAbellClusters"
+          [attr.aria-pressed]="filters().showAbellClusters"
           [dbaTooltip]="'Show Abell galaxy clusters.'"
           (click)="toggle('showAbellClusters')"
         >
@@ -313,6 +326,7 @@
           type="button"
           class="check"
           [class.is-on]="filters().showGalaxies"
+          [attr.aria-pressed]="filters().showGalaxies"
           [dbaTooltip]="'Show galaxies.'"
           (click)="toggle('showGalaxies')"
         >
@@ -336,6 +350,7 @@
           type="button"
           class="check"
           [class.is-on]="filters().showOpenClusters"
+          [attr.aria-pressed]="filters().showOpenClusters"
           [dbaTooltip]="'Show open star clusters.'"
           (click)="toggle('showOpenClusters')"
         >
@@ -359,6 +374,7 @@
           type="button"
           class="check"
           [class.is-on]="filters().showGlobularClusters"
+          [attr.aria-pressed]="filters().showGlobularClusters"
           [dbaTooltip]="'Show globular star clusters.'"
           (click)="toggle('showGlobularClusters')"
         >
@@ -382,6 +398,7 @@
           type="button"
           class="check"
           [class.is-on]="filters().showPlanetaryNebulae"
+          [attr.aria-pressed]="filters().showPlanetaryNebulae"
           [dbaTooltip]="'Show planetary nebulae.'"
           (click)="toggle('showPlanetaryNebulae')"
         >
@@ -405,6 +422,7 @@
           type="button"
           class="check"
           [class.is-on]="filters().showNebulae"
+          [attr.aria-pressed]="filters().showNebulae"
           [dbaTooltip]="'Show emission, reflection and dark nebulae.'"
           (click)="toggle('showNebulae')"
         >
@@ -428,6 +446,7 @@
           type="button"
           class="check"
           [class.is-on]="filters().showQuasars"
+          [attr.aria-pressed]="filters().showQuasars"
           [dbaTooltip]="'Show quasars and active galactic nuclei.'"
           (click)="toggle('showQuasars')"
         >
