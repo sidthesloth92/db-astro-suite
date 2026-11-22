@@ -9,6 +9,7 @@ import {
   FOV_SCALE_RANGES,
   DOWNSAMPLE,
   SOLVE_DEPTH,
+  FIELD_SIZE_UNIT_TO_ARCMIN,
 } from "../constants/solve-field.constants.js";
 
 /**
@@ -327,10 +328,14 @@ export function parseSolveFieldStdout(stdout) {
   }
   // "simplexy: found 973 sources." — present on both success and failure.
   const sourcesMatch = stdout.match(/simplexy:\s*found\s+([0-9]+)\s+sources/);
-  // "Field size: 46.0677 x 57.5913 arcminutes"
+  // "Field size: 46.0677 x 57.5913 arcminutes". solve-field switches the unit
+  // with the field: "1.10351 x 1.38084 degrees" once the shorter side passes
+  // one degree, and arcseconds for the smallest fields. All three are
+  // normalised to arcminutes.
   const sizeMatch = stdout.match(
-    /Field size:\s*([0-9.eE+-]+)\s*x\s*([0-9.eE+-]+)\s*arcminutes/,
+    /Field size:\s*([0-9.eE+-]+)\s*x\s*([0-9.eE+-]+)\s*(arcseconds|arcminutes|degrees)/,
   );
+  const sizeToArcmin = sizeMatch ? FIELD_SIZE_UNIT_TO_ARCMIN[sizeMatch[3]] : null;
   // "Field rotation angle: up is 20.8236 degrees E of N"
   const rotMatch = stdout.match(
     /Field rotation angle:\s*up is\s*([0-9.eE+-]+)\s*degrees/,
@@ -355,8 +360,12 @@ export function parseSolveFieldStdout(stdout) {
 
   return {
     sources_found: sourcesMatch ? parseInt(sourcesMatch[1], 10) : null,
-    field_width_arcmin: sizeMatch ? parseFloat(sizeMatch[1]) : null,
-    field_height_arcmin: sizeMatch ? parseFloat(sizeMatch[2]) : null,
+    field_width_arcmin: sizeMatch
+      ? parseFloat(sizeMatch[1]) * sizeToArcmin
+      : null,
+    field_height_arcmin: sizeMatch
+      ? parseFloat(sizeMatch[2]) * sizeToArcmin
+      : null,
     field_rotation_deg: rotMatch ? parseFloat(rotMatch[1]) : null,
     field_center_ra: centerMatch ? parseFloat(centerMatch[1]) : null,
     field_center_dec: centerMatch ? parseFloat(centerMatch[2]) : null,

@@ -69,3 +69,17 @@ export const DOWNSAMPLE = Object.freeze({
  * extracting and matching every source up front.
  */
 export const SOLVE_DEPTH = "20,40,60";
+
+/**
+ * Conversion factors from the unit solve-field prints on its "Field size"
+ * line to arcminutes. solve-field picks the unit from the field itself:
+ * arcseconds for the smallest fields, arcminutes up to one degree, and
+ * degrees once the shorter side exceeds one degree. Reading only one of them
+ * leaves the field size unknown for the others, which silently drops the
+ * catalog search back to its fixed fallback radius.
+ */
+export const FIELD_SIZE_UNIT_TO_ARCMIN = Object.freeze({
+  arcseconds: 1 / 60,
+  arcminutes: 1,
+  degrees: 60,
+});

@@ -114,6 +114,21 @@ describe("parseSolveFieldStdout", () => {
     assert.equal(r.pixel_scale_arcsec, 3.08398);
   });
 
+  it("reads the field size in arcminutes whichever unit solve-field prints", () => {
+    // solve-field prints degrees once the shorter side passes one degree
+    // (real IC 342 solve output) and arcseconds for the smallest fields.
+    const cases = [
+      { line: "Field size: 1.10351 x 1.38084 degrees", width: 66.2106, height: 82.8504 },
+      { line: "Field size: 22.3403 x 27.9471 arcminutes", width: 22.3403, height: 27.9471 },
+      { line: "Field size: 45 x 54 arcseconds", width: 0.75, height: 0.9 },
+    ];
+    for (const { line, width, height } of cases) {
+      const r = parseSolveFieldStdout(line);
+      assert.ok(Math.abs(r.field_width_arcmin - width) < 1e-6, line);
+      assert.ok(Math.abs(r.field_height_arcmin - height) < 1e-6, line);
+    }
+  });
+
   it("returns all-null for empty stdout", () => {
     const r = parseSolveFieldStdout("");
     assert.equal(r.field_width_arcmin, null);
