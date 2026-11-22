@@ -71,7 +71,7 @@
       @if (facts().length > 0) {
         <dl class="facts" data-testid="annotation-facts">
           @for (fact of facts(); track fact.id) {
-            <div class="fact" [attr.data-fact]="fact.id">
+            <div class="fact" [attr.data-testid]="'annotation-fact-' + fact.id">
               <dt class="fact-label">{{ fact.label }}</dt>
               <dd class="fact-body">
                 <span class="fact-value" [class.is-missing]="fact.reason !== undefined">{{

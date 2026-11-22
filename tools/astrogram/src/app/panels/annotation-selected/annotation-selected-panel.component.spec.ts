@@ -620,6 +620,22 @@ describe('AnnotationSelectedPanelComponent', () => {
       expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
+    it('should give every row a test id named after its fact', () => {
+      mount(galaxy);
+
+      const ids = Array.from(factsList()?.querySelectorAll('.fact') ?? []).map((fact) =>
+        fact.getAttribute('data-testid'),
+      );
+      expect(ids).toEqual([
+        'annotation-fact-magnitude',
+        'annotation-fact-distance',
+        'annotation-fact-size',
+        'annotation-fact-morphology',
+        'annotation-fact-redshift',
+        'annotation-fact-detection',
+      ]);
+    });
+
     it('should pair every heading with its value as a term and a description', () => {
       mount(galaxy);
 
@@ -679,9 +695,10 @@ describe('AnnotationSelectedPanelComponent', () => {
       expect(row('Magnitude')).toBe(
         'Not available Nebulae are spread out, so catalogues give no single brightness.',
       );
-      expect(factsList()?.querySelector('[data-fact="magnitude"] .fact-value')?.classList).toContain(
-        'is-missing',
-      );
+      expect(
+        factsList()?.querySelector('[data-testid="annotation-fact-magnitude"] .fact-value')
+          ?.classList,
+      ).toContain('is-missing');
     });
 
     it('should say "Not measured" and why when a star has no distance', () => {
