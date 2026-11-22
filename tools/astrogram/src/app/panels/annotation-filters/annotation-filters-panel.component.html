@@ -1,4 +1,7 @@
 <div class="panel-root">
+  <!-- Renders nothing until a solve has put catalogue objects on the map. -->
+  <dba-ag-picture-summary />
+
   <dba-ui-inspector-section title="Display" sub="Labels, magnitude, distance & clutter">
     <dba-ui-icon slot="icon" [def]="eyeIcon" [size]="14" />
     <div class="check-grid">
@@ -169,8 +172,8 @@
       <dba-ui-micro-slider
         [value]="filters().maxStarMagnitude"
         [min]="0"
-        [max]="15"
-        [step]="0.5"
+        [max]="maxMagnitudeLimit"
+        [step]="magnitudeLimitStep"
         (valueChange)="setMaxMagnitude($event)"
       />
       <div class="mag-legend">

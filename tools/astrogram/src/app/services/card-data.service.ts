@@ -9,6 +9,7 @@ import type { AnnotationColorField, ColoredAnnotationKind } from '../models/anno
 import { AnnotationStyle, GlobalAnnotationSettings } from '../models/annotation-settings.models';
 import { ImageAnnotation } from '../models/annotation.models';
 import {
+  AnnotationFilters,
   CardData,
   DEFAULT_FILTERS,
   DEFAULT_GLOBAL_ANNOTATION_SETTINGS,
@@ -16,6 +17,7 @@ import {
 } from '../models/card-data.model';
 import type { CardThemeAccents, CardThemeId } from '../models/card-theme.model';
 import { buildKindStyles } from '../utils/annotation-kind.util';
+import { revealAnnotationFilters } from '../utils/annotation-visibility.util';
 import { AnnotationPaletteService } from './annotation-palette.service';
 
 @Injectable({
@@ -123,6 +125,29 @@ export class CardDataService {
   readonly selectedAnnotationId = signal<string | null>(null);
 
   selectAnnotation(id: string | null) {
+    this.selectedAnnotationId.set(id);
+  }
+
+  /** Applies a partial change to the annotation filters, leaving the other filters as they are. */
+  updateAnnotationFilters(patch: Partial<AnnotationFilters>): void {
+    this.stellarMapData.update((d) => ({ ...d, filters: { ...d.filters, ...patch } }));
+  }
+
+  /**
+   * Points the user at one annotation: selects it and, when the filters hide
+   * it, changes them just enough for it to be drawn (see
+   * `revealAnnotationFilters`). Does nothing for an id that is not on the map.
+   */
+  revealAnnotation(id: string): void {
+    const data = this.stellarMapData();
+    const annotation = data.annotations.find((candidate) => candidate.id === id);
+    if (!annotation) {
+      return;
+    }
+    const filters = revealAnnotationFilters(annotation, data.filters);
+    if (filters !== data.filters) {
+      this.stellarMapData.update((d) => ({ ...d, filters }));
+    }
     this.selectedAnnotationId.set(id);
   }
 

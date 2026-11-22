@@ -1,0 +1,53 @@
+:host {
+  display: block;
+}
+
+/* Sits above the Display section and closes with the same hairline the panel
+   draws between its sections. */
+.summary {
+  margin: 0 18px;
+  padding: 14px 0 12px;
+  border-bottom: 1px solid var(--db-color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.line {
+  margin: 0;
+  font-family: var(--db-font-ui);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--db-color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* The check did not run: a quieter aside, not a headline. */
+.notice {
+  color: var(--db-color-text-dim);
+}
+
+/* Text button that reads on at the end of its sentence. */
+.action {
+  margin-left: 4px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--db-color-cyan);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.action:hover {
+  color: var(--db-color-neon-pink);
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--db-color-cyan);
+  outline-offset: 2px;
+  border-radius: 2px;
+}

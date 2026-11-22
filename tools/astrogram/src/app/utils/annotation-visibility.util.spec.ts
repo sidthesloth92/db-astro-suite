@@ -1,6 +1,10 @@
 import type { ImageAnnotation } from '../models/annotation.models';
 import type { AnnotationFilters, BooleanAnnotationFilterKey } from '../models/card-data.model';
-import { filterShownAnnotations, isAnnotationShown } from './annotation-visibility.util';
+import {
+  filterShownAnnotations,
+  isAnnotationShown,
+  revealAnnotationFilters,
+} from './annotation-visibility.util';
 
 /** Every toggle on, "Named objects only" off, and a generous magnitude limit. */
 const ALL_ON: AnnotationFilters = {
@@ -301,5 +305,174 @@ describe('filterShownAnnotations', () => {
     expect(
       filterShownAnnotations(annotations, withFilters({ onlyDetected: false })).map((a) => a.id),
     ).toEqual(['seen', 'faint', 'unmeasured']);
+  });
+});
+
+describe('revealAnnotationFilters', () => {
+  /** The filters as the app starts with them: quasars and field stars off, magnitude limit 7. */
+  const DEFAULTS: AnnotationFilters = {
+    ...ALL_ON,
+    showQuasars: false,
+    showFieldStars: false,
+    maxStarMagnitude: 7,
+  };
+
+  /** The keys whose value differs between two filter states. */
+  function changedKeys(before: AnnotationFilters, after: AnnotationFilters): string[] {
+    return Object.keys(before)
+      .filter(
+        (key) =>
+          before[key as keyof AnnotationFilters] !== after[key as keyof AnnotationFilters], // keys of the same object
+      )
+      .sort();
+  }
+
+  it('should return the very same filters for an object that is already drawn', () => {
+    expect(revealAnnotationFilters(makeAnnotation(), DEFAULTS)).toBe(DEFAULTS);
+  });
+
+  it('should switch Quasars on for a quasar the toggle hides, and nothing else', () => {
+    const quasar = makeAnnotation({ type: 'QSO', label: 'Quasar 1', name: 'Quasar 1', isDetected: true });
+
+    const next = revealAnnotationFilters(quasar, DEFAULTS);
+
+    expect(changedKeys(DEFAULTS, next)).toEqual(['showQuasars']);
+    expect(next.showQuasars).toBeTrue();
+    expect(isAnnotationShown(quasar, next)).toBeTrue();
+  });
+
+  const typeToggles: readonly [string, BooleanAnnotationFilterKey][] = [
+    ['G', 'showGalaxies'],
+    ['OCl', 'showOpenClusters'],
+    ['GCl', 'showGlobularClusters'],
+    ['PN', 'showPlanetaryNebulae'],
+    ['HII', 'showNebulae'],
+    ['QSO', 'showQuasars'],
+    ['GClus', 'showAbellClusters'],
+  ];
+
+  for (const [type, toggle] of typeToggles) {
+    it(`should switch ${toggle} on for a hidden object of type "${type}"`, () => {
+      const object = makeAnnotation({ type, label: 'Survey 1', name: 'Survey 1' });
+      const hidden = withFilters({ [toggle]: false });
+
+      const next = revealAnnotationFilters(object, hidden);
+
+      expect(changedKeys(hidden, next)).toEqual([toggle]);
+      expect(isAnnotationShown(object, next)).toBeTrue();
+    });
+  }
+
+  it('should not touch the filters given to it', () => {
+    const quasar = makeAnnotation({ type: 'QSO', label: 'Quasar 1', name: 'Quasar 1' });
+    const before = { ...DEFAULTS };
+
+    revealAnnotationFilters(quasar, DEFAULTS);
+
+    expect(DEFAULTS).toEqual(before);
+  });
+
+  it('should switch "Named objects only" off for a survey-number galaxy it hides', () => {
+    const hidden = withFilters({ onlyNamed: true });
+
+    const next = revealAnnotationFilters(makeAnnotation(), hidden);
+
+    expect(changedKeys(hidden, next)).toEqual(['onlyNamed']);
+    expect(next.onlyNamed).toBeFalse();
+  });
+
+  it('should leave "Named objects only" on for a named galaxy hidden by its type toggle', () => {
+    const ugc = makeAnnotation({ label: 'UGC 2826', name: 'UGC 2826' });
+    const hidden = withFilters({ onlyNamed: true, showGalaxies: false });
+
+    const next = revealAnnotationFilters(ugc, hidden);
+
+    expect(changedKeys(hidden, next)).toEqual(['showGalaxies']);
+  });
+
+  it('should change both when both hide a survey-number galaxy', () => {
+    const hidden = withFilters({ onlyNamed: true, showGalaxies: false });
+
+    const next = revealAnnotationFilters(makeAnnotation(), hidden);
+
+    expect(changedKeys(hidden, next)).toEqual(['onlyNamed', 'showGalaxies']);
+    expect(isAnnotationShown(makeAnnotation(), next)).toBeTrue();
+  });
+
+  it('should switch "In my image only" off for an object not found in the picture, and nothing else', () => {
+    const faint = makeAnnotation({ isDetected: false });
+
+    const next = revealAnnotationFilters(faint, ALL_ON);
+
+    expect(changedKeys(ALL_ON, next)).toEqual(['onlyDetected']);
+    expect(next.onlyDetected).toBeFalse();
+  });
+
+  it('should leave the type toggle of a Messier galaxy off when the Messier toggle already shows it', () => {
+    const m81 = makeAnnotation({ label: 'M 81', name: 'M 81', catalog: 'M', isDetected: false });
+    const hidden = withFilters({ showGalaxies: false });
+
+    const next = revealAnnotationFilters(m81, hidden);
+
+    expect(changedKeys(hidden, next)).toEqual(['onlyDetected']);
+  });
+
+  describe('stars', () => {
+    const fieldStar = makeAnnotation({ type: 'Star', label: 'Gaia DR3 1', name: 'Gaia DR3 1', magnitude: 12.4 });
+    const hdStar = makeAnnotation({ type: 'Star', label: 'HD 1', name: 'HD 1', catalog: 'HD', magnitude: 8.5 });
+
+    it('should switch on the toggle of the class of a hidden star', () => {
+      const bright = { ...fieldStar, magnitude: 5 };
+
+      const next = revealAnnotationFilters(bright, DEFAULTS);
+
+      expect(changedKeys(DEFAULTS, next)).toEqual(['showFieldStars']);
+    });
+
+    it('should raise the magnitude limit to a star fainter than it, to the next slider step', () => {
+      const next = revealAnnotationFilters(fieldStar, DEFAULTS);
+
+      expect(changedKeys(DEFAULTS, next)).toEqual(['maxStarMagnitude', 'showFieldStars']);
+      expect(next.maxStarMagnitude).toBe(12.5);
+      expect(isAnnotationShown(fieldStar, next)).toBeTrue();
+    });
+
+    it('should only raise the limit for a star whose toggle is already on', () => {
+      const next = revealAnnotationFilters(hdStar, DEFAULTS);
+
+      expect(changedKeys(DEFAULTS, next)).toEqual(['maxStarMagnitude']);
+      expect(next.maxStarMagnitude).toBe(8.5);
+    });
+
+    it('should never lower the magnitude limit', () => {
+      const generous = withFilters({ showHDStars: false, maxStarMagnitude: 14 });
+
+      const next = revealAnnotationFilters(hdStar, generous);
+
+      expect(next.maxStarMagnitude).toBe(14);
+      expect(next.showHDStars).toBeTrue();
+    });
+
+    it('should change nothing for a star fainter than the slider reaches', () => {
+      const tooFaint = { ...fieldStar, magnitude: 17.3 };
+      expect(revealAnnotationFilters(tooFaint, DEFAULTS)).toBe(DEFAULTS);
+    });
+
+    it('should change nothing for a star of unknown magnitude', () => {
+      const unknown = { ...fieldStar, magnitude: undefined };
+      expect(revealAnnotationFilters(unknown, DEFAULTS)).toBe(DEFAULTS);
+    });
+  });
+
+  it('should change nothing for an object of an unrecognised type, which no toggle can show', () => {
+    const odd = makeAnnotation({ type: 'X', label: 'Survey 1', name: 'Survey 1' });
+    const hidden = withFilters({ onlyNamed: true });
+
+    expect(revealAnnotationFilters(odd, hidden)).toBe(hidden);
+  });
+
+  it('should change nothing for a custom circle', () => {
+    const circle = makeAnnotation({ source: 'custom', type: undefined, visible: false });
+    expect(revealAnnotationFilters(circle, DEFAULTS)).toBe(DEFAULTS);
   });
 });

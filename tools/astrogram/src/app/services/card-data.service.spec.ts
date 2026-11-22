@@ -272,6 +272,88 @@ describe('CardDataService', () => {
   });
 });
 
+describe('CardDataService annotation filters', () => {
+  let service: CardDataService;
+
+  /** A catalogue object of the given type. */
+  const makeObject = (id: string, type: string, extra: Partial<ImageAnnotation> = {}): ImageAnnotation => ({
+    id,
+    xPercent: 50,
+    yPercent: 50,
+    radiusDb: 10,
+    label: id,
+    name: id,
+    visible: true,
+    source: 'local',
+    type,
+    ...extra,
+  });
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    service = TestBed.inject(CardDataService);
+    service.stellarMapData.update((d) => ({
+      ...d,
+      annotations: [makeObject('PGC 1', 'G'), makeObject('Quasar 1', 'QSO', { isDetected: true })],
+    }));
+  });
+
+  describe('updateAnnotationFilters', () => {
+    it('should change the given filters and leave the others as they are', () => {
+      const before = service.stellarMapData().filters;
+
+      service.updateAnnotationFilters({ onlyDetected: false });
+
+      expect(service.stellarMapData().filters).toEqual({ ...before, onlyDetected: false });
+    });
+
+    it('should replace the filters object rather than change it in place', () => {
+      const before = service.stellarMapData().filters;
+
+      service.updateAnnotationFilters({ showQuasars: true });
+
+      expect(service.stellarMapData().filters).not.toBe(before);
+      expect(before.showQuasars).toBeFalse();
+    });
+  });
+
+  describe('revealAnnotation', () => {
+    it('should select the annotation', () => {
+      service.revealAnnotation('PGC 1');
+
+      expect(service.selectedAnnotationId()).toBe('PGC 1');
+    });
+
+    it('should leave the map document untouched for an annotation that is already drawn', () => {
+      const before = service.stellarMapData();
+
+      service.revealAnnotation('PGC 1');
+
+      expect(service.stellarMapData()).toBe(before);
+    });
+
+    it('should switch on the type toggle that hides the annotation, and nothing else', () => {
+      const before = service.stellarMapData().filters;
+      expect(before.showQuasars).toBeFalse();
+
+      service.revealAnnotation('Quasar 1');
+
+      expect(service.stellarMapData().filters).toEqual({ ...before, showQuasars: true });
+      expect(service.selectedAnnotationId()).toBe('Quasar 1');
+    });
+
+    it('should do nothing for an id that is not on the map', () => {
+      const before = service.stellarMapData();
+      service.selectAnnotation('PGC 1');
+
+      service.revealAnnotation('missing');
+
+      expect(service.stellarMapData()).toBe(before);
+      expect(service.selectedAnnotationId()).toBe('PGC 1');
+    });
+  });
+});
+
 describe('CardDataService kind colours', () => {
   const KINDS: readonly ColoredAnnotationKind[] = [
     'galaxy',

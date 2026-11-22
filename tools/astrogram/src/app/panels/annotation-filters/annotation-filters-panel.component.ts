@@ -15,12 +15,18 @@ import {
 import type { ColoredAnnotationKind } from '../../models/annotation-kind.model';
 import type { BooleanAnnotationFilterKey } from '../../models/card-data.model';
 import { CardDataService } from '../../services/card-data.service';
+import {
+  MAX_STAR_MAGNITUDE_LIMIT,
+  STAR_MAGNITUDE_LIMIT_STEP,
+} from '../../utils/annotation-visibility.constants';
+import { PictureSummaryComponent } from '../picture-summary/picture-summary.component';
 
 /**
  * Inspector panel that drives annotation filters: which catalogs +
  * object types render, plus the max-magnitude slider for stars.
  * It doubles as the colour legend: each object type carries a swatch
- * showing, and editing, the colour of that type on the map.
+ * showing, and editing, the colour of that type on the map. After a
+ * solve it opens with a short summary of the picture.
  * Replaces the filter accordion inside the legacy
  * `AnnotationControlsComponent`.
  */
@@ -33,6 +39,7 @@ import { CardDataService } from '../../services/card-data.service';
     ColorSwatchInputComponent,
     IconComponent,
     TooltipDirective,
+    PictureSummaryComponent,
   ],
   templateUrl: './annotation-filters-panel.component.html',
   styleUrls: ['./annotation-filters-panel.component.css'],
@@ -52,6 +59,11 @@ export class AnnotationFiltersPanelComponent {
   protected readonly starsIcon = starsIcon;
   /** Counter-clockwise rotate glyph rendered on the reset-colours button. */
   protected readonly rotateCcwIcon = rotateCcwIcon;
+
+  /** Faintest magnitude the "Max magnitude" slider reaches. */
+  protected readonly maxMagnitudeLimit = MAX_STAR_MAGNITUDE_LIMIT;
+  /** Step of the "Max magnitude" slider. */
+  protected readonly magnitudeLimitStep = STAR_MAGNITUDE_LIMIT_STEP;
 
   /** Current filter state used by the template. */
   readonly filters = computed(() => this.mapData().filters);

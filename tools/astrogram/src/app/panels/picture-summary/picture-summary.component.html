@@ -1,0 +1,42 @@
+@if (summary(); as picture) {
+  <section class="summary" aria-label="Picture summary" data-testid="picture-summary">
+    <!-- Each button is described by the sentence it acts on, so "Show them"
+         and "Find" make sense when read on their own. -->
+    <p class="line">
+      <span id="picture-summary-count">
+        {{ picture.shownText }}
+        @if (picture.hiddenText) {
+          {{ picture.hiddenText }}
+        }
+      </span>
+      @if (picture.hiddenText) {
+        &ngsp;
+        <button
+          type="button"
+          class="action"
+          aria-describedby="picture-summary-count"
+          (click)="showFaintObjects()"
+        >
+          Show them
+        </button>
+      }
+    </p>
+    @if (picture.farthest; as farthest) {
+      <p class="line">
+        <span id="picture-summary-farthest">{{ farthest.text }}</span>
+        &ngsp;
+        <button
+          type="button"
+          class="action"
+          aria-describedby="picture-summary-farthest"
+          (click)="findFarthest()"
+        >
+          Find
+        </button>
+      </p>
+    }
+    @if (picture.checkNotice) {
+      <p class="line notice">{{ picture.checkNotice }}</p>
+    }
+  </section>
+}

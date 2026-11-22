@@ -1,5 +1,5 @@
 import type { ImageAnnotation } from '../models/annotation.models';
-import type { AnnotationFilters } from '../models/card-data.model';
+import type { AnnotationFilters, BooleanAnnotationFilterKey } from '../models/card-data.model';
 import {
   GALAXY_CLUSTER_TYPES,
   GALAXY_TYPES,
@@ -10,8 +10,15 @@ import {
   QUASAR_TYPES,
   STAR_TYPES,
 } from './annotation-kind.constants';
+import { classifyAnnotationKind } from './annotation-kind.util';
 import { isNamedAnnotation } from './annotation-named.util';
 import { classifyStar } from './annotation-star.util';
+import {
+  KIND_FILTER_KEYS,
+  MAX_STAR_MAGNITUDE_LIMIT,
+  STAR_CLASS_FILTER_KEYS,
+  STAR_MAGNITUDE_LIMIT_STEP,
+} from './annotation-visibility.constants';
 
 /**
  * Whether an annotation passes the filter panel and is drawn on the map.
@@ -117,4 +124,66 @@ export function filterShownAnnotations(
   filters: AnnotationFilters,
 ): ImageAnnotation[] {
   return annotations.filter((annotation) => isAnnotationShown(annotation, filters));
+}
+
+/** The filters with one toggle switched on. The same object when it already is. */
+function withToggleOn(
+  filters: AnnotationFilters,
+  key: BooleanAnnotationFilterKey,
+): AnnotationFilters {
+  return filters[key] ? filters : { ...filters, [key]: true };
+}
+
+/**
+ * The filter panel state changed just enough for one annotation to be drawn,
+ * used when the app points the user at an object ("Find"). Only what hides
+ * the object is changed:
+ *
+ * 1. "In my image only" is switched off for an object not found in the picture,
+ * 2. "Named objects only" is switched off for a deep-sky object without a
+ *    recognised designation,
+ * 3. if the object is still hidden, its own type toggle is switched on (for a
+ *    star, the toggle of its class),
+ * 4. for a star fainter than the magnitude limit, the limit is raised to it.
+ *
+ * Returns the same object when the annotation is already drawn, and when no
+ * change of the panel can draw it (a custom circle the user hid, a star
+ * fainter than the slider reaches, an object of an unrecognised type).
+ *
+ * @param annotation The annotation to bring onto the map.
+ * @param filters The current filter panel state.
+ */
+export function revealAnnotationFilters(
+  annotation: ImageAnnotation,
+  filters: AnnotationFilters,
+): AnnotationFilters {
+  if (annotation.source === 'custom' || isAnnotationShown(annotation, filters)) {
+    return filters;
+  }
+  const kind = classifyAnnotationKind(annotation);
+  const isStar = kind === 'star';
+  let next = filters;
+
+  if (annotation.isDetected === false && next.onlyDetected !== false) {
+    next = { ...next, onlyDetected: false };
+  }
+  if (!isStar && next.onlyNamed && !isNamedAnnotation(annotation)) {
+    next = { ...next, onlyNamed: false };
+  }
+  if (!isAnnotationShown(annotation, next)) {
+    const typeToggle = isStar
+      ? STAR_CLASS_FILTER_KEYS[classifyStar(annotation)]
+      : KIND_FILTER_KEYS[kind];
+    if (typeToggle) {
+      next = withToggleOn(next, typeToggle);
+    }
+  }
+  if (isStar && annotation.magnitude !== undefined && annotation.magnitude > next.maxStarMagnitude) {
+    const steps = Math.ceil(annotation.magnitude / STAR_MAGNITUDE_LIMIT_STEP);
+    next = {
+      ...next,
+      maxStarMagnitude: Math.min(MAX_STAR_MAGNITUDE_LIMIT, steps * STAR_MAGNITUDE_LIMIT_STEP),
+    };
+  }
+  return isAnnotationShown(annotation, next) ? next : filters;
 }
