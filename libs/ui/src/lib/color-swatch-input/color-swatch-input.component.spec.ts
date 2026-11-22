@@ -72,7 +72,8 @@ describe('ColorSwatchInputComponent', () => {
     TestBed.configureTestingModule({ imports: [HostComponent] });
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
-    const host = (fixture.nativeElement as HTMLElement).querySelector('dba-ui-color-swatch-input');
+    const root: HTMLElement = fixture.nativeElement;
+    const host = root.querySelector('dba-ui-color-swatch-input');
     expect(host?.classList.contains('is-swatch-only')).toBeFalse();
     expect(host?.querySelector('.hex')).not.toBeNull();
   });
@@ -82,8 +83,17 @@ describe('ColorSwatchInputComponent', () => {
       TestBed.configureTestingModule({ imports: [SwatchOnlyHostComponent] });
       const fixture = TestBed.createComponent(SwatchOnlyHostComponent);
       fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
+      const root: HTMLElement = fixture.nativeElement;
       return { fixture, root };
+    }
+
+    /** Finds an element a case cannot run without, failing the case when it is missing. */
+    function find<T extends HTMLElement>(root: HTMLElement, selector: string): T {
+      const element = root.querySelector<T>(selector);
+      if (!element) {
+        throw new Error(`No element matching "${selector}"`);
+      }
+      return element;
     }
 
     it('should show the swatch without the hex readout', () => {
@@ -107,14 +117,14 @@ describe('ColorSwatchInputComponent', () => {
 
     it('should keep the colour input reachable by keyboard', () => {
       const { root } = mount();
-      const native = root.querySelector('input[type="color"]') as HTMLInputElement;
+      const native = find<HTMLInputElement>(root, 'input[type="color"]');
       expect(native.tabIndex).toBe(0);
       expect(native.disabled).toBeFalse();
     });
 
     it('should emit valueChange when a colour is picked', () => {
       const { fixture, root } = mount();
-      const native = root.querySelector('input[type="color"]') as HTMLInputElement;
+      const native = find<HTMLInputElement>(root, 'input[type="color"]');
       native.value = '#00e5ff';
       native.dispatchEvent(new Event('input'));
       expect(fixture.componentInstance.emitted).toBe('#00e5ff');
@@ -122,7 +132,7 @@ describe('ColorSwatchInputComponent', () => {
 
     it('should paint the swatch with the current value', () => {
       const { fixture, root } = mount();
-      const swatch = root.querySelector('.swatch') as HTMLElement;
+      const swatch = find<HTMLElement>(root, '.swatch');
       const before = swatch.style.background;
       fixture.componentInstance.value.set('#00e5ff');
       fixture.detectChanges();

@@ -19,6 +19,7 @@ import { CardDataService } from '../../services/card-data.service';
 import { resolveAnnotationColor } from '../../utils/annotation-color.util';
 import { ANNOTATION_KIND_LABELS } from '../../utils/annotation-kind.constants';
 import { classifyAnnotationKind } from '../../utils/annotation-kind.util';
+import { resolveAnnotationShowLabel } from '../../utils/annotation-label.util';
 import { resolveAnnotationRadius } from '../../utils/annotation-star.util';
 
 /**
@@ -182,10 +183,19 @@ export class AnnotationSelectedPanelComponent {
     () => this.annotation()?.style?.showMagnitude ?? this.globalSettings().showMagnitude,
   );
 
-  /** Effective show-label toggle (override → global). */
-  readonly effectiveShowLabel = computed(
-    () => this.annotation()?.style?.showLabel ?? this.globalSettings().showLabels,
-  );
+  /**
+   * Effective show-label toggle: whether the label stays on while the object
+   * is not selected (override → anonymous-star rule → global). An anonymous
+   * field star reads off until it is pinned, even though its label shows
+   * while it is selected.
+   */
+  readonly effectiveShowLabel = computed(() => {
+    const a = this.annotation();
+    if (!a) {
+      return this.globalSettings().showLabels;
+    }
+    return resolveAnnotationShowLabel(a, this.kind(), this.globalSettings());
+  });
 
   /** Effective show-distance toggle (override → global). */
   readonly effectiveShowDistance = computed(

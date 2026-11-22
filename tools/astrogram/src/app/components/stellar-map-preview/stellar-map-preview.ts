@@ -42,6 +42,7 @@ import {
   STAR_TYPES,
 } from '../../utils/annotation-kind.constants';
 import { classifyAnnotationKind } from '../../utils/annotation-kind.util';
+import { resolveAnnotationShowLabel } from '../../utils/annotation-label.util';
 import { isNamedAnnotation } from '../../utils/annotation-named.util';
 import {
   classifyStar,
@@ -642,6 +643,7 @@ export class StellarMapPreviewComponent implements OnInit {
    * Whether an annotation's text label is drawn. Its own show-label override
    * always wins; otherwise the global toggle decides, except that an anonymous
    * field star is a bare mark and only shows its label while it is selected.
+   * The rule itself lives in `resolveAnnotationShowLabel`.
    *
    * @param ann The annotation to test.
    * @param kind Its kind, when the caller has already classified it.
@@ -650,15 +652,14 @@ export class StellarMapPreviewComponent implements OnInit {
     ann: ImageAnnotation,
     kind: AnnotationKind = classifyAnnotationKind(ann),
   ): boolean {
-    const override = ann.style?.showLabel;
-    if (override !== undefined) {
-      return override;
-    }
-    const isGlobalOn = this.mapData().globalAnnotationSettings.showLabels ?? true;
-    if (isAnonymousStar(ann, kind)) {
-      return isGlobalOn && this.selectedAnnotationId() === ann.id;
-    }
-    return isGlobalOn;
+    // The selection is read lazily, so `markerViews` only tracks it while a
+    // bare anonymous star is on the map and a click does not restyle every marker.
+    return resolveAnnotationShowLabel(
+      ann,
+      kind,
+      this.mapData().globalAnnotationSettings,
+      () => this.selectedAnnotationId() === ann.id,
+    );
   }
 
   effectiveShowMagnitude(ann: ImageAnnotation): boolean {

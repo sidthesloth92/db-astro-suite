@@ -2,13 +2,13 @@ import { normalizeHexColor } from './hex-color.util';
 
 describe('normalizeHexColor', () => {
   it('should pass a six-digit hex colour through in lower case', () => {
-    expect(normalizeHexColor('#00f3ff')).toBe('#00f3ff');
-    expect(normalizeHexColor('#00F3FF')).toBe('#00f3ff');
+    expect(normalizeHexColor('#abcdef')).toBe('#abcdef');
+    expect(normalizeHexColor('#ABCDEF')).toBe('#abcdef');
   });
 
   it('should strip the whitespace a browser leaves around a custom property', () => {
-    expect(normalizeHexColor(' #00f3ff')).toBe('#00f3ff');
-    expect(normalizeHexColor('\n  #00f3ff \t')).toBe('#00f3ff');
+    expect(normalizeHexColor(' #123456')).toBe('#123456');
+    expect(normalizeHexColor('\n  #123456 \t')).toBe('#123456');
   });
 
   it('should expand three-digit shorthand', () => {
@@ -16,20 +16,20 @@ describe('normalizeHexColor', () => {
   });
 
   it('should drop the alpha of an eight-digit hex colour', () => {
-    expect(normalizeHexColor('#00f3ff80')).toBe('#00f3ff');
+    expect(normalizeHexColor('#12345680')).toBe('#123456');
   });
 
   it('should convert rgb() with comma separators', () => {
-    expect(normalizeHexColor('rgb(0, 243, 255)')).toBe('#00f3ff');
+    expect(normalizeHexColor('rgb(18, 52, 86)')).toBe('#123456');
   });
 
   it('should convert rgb() with space separators', () => {
-    expect(normalizeHexColor('rgb(0 243 255)')).toBe('#00f3ff');
+    expect(normalizeHexColor('rgb(18 52 86)')).toBe('#123456');
   });
 
   it('should convert rgba() and drop its alpha', () => {
-    expect(normalizeHexColor('rgba(255, 95, 106, 0.5)')).toBe('#ff5f6a');
-    expect(normalizeHexColor('rgb(255 95 106 / 50%)')).toBe('#ff5f6a');
+    expect(normalizeHexColor('rgba(171, 205, 239, 0.5)')).toBe('#abcdef');
+    expect(normalizeHexColor('rgb(171 205 239 / 50%)')).toBe('#abcdef');
   });
 
   it('should convert percentage channels', () => {

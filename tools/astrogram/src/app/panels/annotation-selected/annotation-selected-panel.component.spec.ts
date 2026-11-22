@@ -383,4 +383,162 @@ describe('AnnotationSelectedPanelComponent', () => {
       expect(fixture.componentInstance.effectiveRadius()).toBe(8 * ANONYMOUS_STAR_RADIUS_SCALE);
     });
   });
+
+  describe('show-label switch', () => {
+    /** An anonymous survey star: neither named nor HD catalogued. */
+    const fieldStar: ImageAnnotation = {
+      id: 'gaia',
+      xPercent: 50,
+      yPercent: 50,
+      radiusDb: 8,
+      label: 'Gaia DR3 1',
+      name: 'Gaia DR3 1',
+      visible: true,
+      source: 'local',
+      type: 'Star',
+    };
+    const namedStar: ImageAnnotation = {
+      ...fieldStar,
+      id: 'vega',
+      label: 'Vega',
+      name: '* alf Lyr',
+      commonName: 'Vega',
+    };
+    const galaxy: ImageAnnotation = {
+      ...fieldStar,
+      id: 'm81',
+      label: 'M 81',
+      name: 'M 81',
+      catalog: 'M',
+      type: 'G',
+    };
+
+    let fixture: ComponentFixture<AnnotationSelectedPanelComponent>;
+    let root: HTMLElement;
+
+    /** Sets the global show-labels toggle, adds the annotation (which selects it) and renders the panel. */
+    function mount(annotation: ImageAnnotation, isGlobalOn = true): void {
+      svc.updateGlobalAnnotationSettings({ showLabels: isGlobalOn });
+      svc.addAnnotation(annotation);
+      fixture = TestBed.createComponent(AnnotationSelectedPanelComponent);
+      fixture.detectChanges();
+      root = fixture.nativeElement;
+    }
+
+    /** The "Show label" switch, found by its role and accessible name. */
+    function showLabelSwitch(): HTMLButtonElement {
+      const button = root.querySelector<HTMLButtonElement>(
+        'button[role="switch"][aria-label="Show label"]',
+      );
+      if (!button) {
+        throw new Error('No "Show label" switch');
+      }
+      return button;
+    }
+
+    /** The state the switch announces. */
+    function isSwitchOn(): boolean {
+      return showLabelSwitch().getAttribute('aria-checked') === 'true';
+    }
+
+    /** Toggles the switch, as a click would. */
+    function toggle(): void {
+      showLabelSwitch().click();
+      fixture.detectChanges();
+    }
+
+    /** The revert chip of the Show label field, shown only while the field is overridden. */
+    function revertChip(): HTMLButtonElement | null {
+      return root.querySelector<HTMLButtonElement>(
+        'button.use-global-chip[title="Use global show-labels"]',
+      );
+    }
+
+    function storedShowLabel(id: string): boolean | undefined {
+      return svc.stellarMapData().annotations.find((a) => a.id === id)?.style?.showLabel;
+    }
+
+    it('should read off for a selected anonymous star that has no override', () => {
+      mount(fieldStar);
+
+      expect(svc.selectedAnnotationId()).toBe('gaia');
+      expect(isSwitchOn()).toBeFalse();
+      expect(revertChip()).toBeNull();
+    });
+
+    it('should pin the label of an anonymous star with a single toggle', () => {
+      mount(fieldStar);
+
+      toggle();
+
+      expect(storedShowLabel('gaia')).toBeTrue();
+      expect(isSwitchOn()).toBeTrue();
+      expect(revertChip()).not.toBeNull();
+    });
+
+    it('should keep an anonymous star off while labels are globally off, and still pin it with one toggle', () => {
+      mount(fieldStar, false);
+      expect(isSwitchOn()).toBeFalse();
+
+      toggle();
+
+      expect(storedShowLabel('gaia')).toBeTrue();
+      expect(isSwitchOn()).toBeTrue();
+    });
+
+    for (const annotation of [namedStar, galaxy]) {
+      it(`should follow the global setting for ${annotation.label}`, () => {
+        mount(annotation);
+        expect(isSwitchOn()).toBeTrue();
+        expect(revertChip()).toBeNull();
+
+        svc.updateGlobalAnnotationSettings({ showLabels: false });
+        fixture.detectChanges();
+
+        expect(isSwitchOn()).toBeFalse();
+        expect(storedShowLabel(annotation.id)).toBeUndefined();
+      });
+
+      it(`should hide the label of ${annotation.label} with a single toggle`, () => {
+        mount(annotation);
+
+        toggle();
+
+        expect(storedShowLabel(annotation.id)).toBeFalse();
+        expect(isSwitchOn()).toBeFalse();
+      });
+    }
+
+    it('should let an explicit override win over the anonymous-star rule', () => {
+      mount({ ...fieldStar, style: { showLabel: true } }, false);
+
+      expect(isSwitchOn()).toBeTrue();
+    });
+
+    it('should let an explicit override win over the global setting', () => {
+      mount({ ...galaxy, style: { showLabel: false } });
+      expect(isSwitchOn()).toBeFalse();
+
+      svc.updateAnnotationStyle('m81', { showLabel: true });
+      svc.updateGlobalAnnotationSettings({ showLabels: false });
+      fixture.detectChanges();
+
+      expect(isSwitchOn()).toBeTrue();
+    });
+
+    it('should return an anonymous star to its unpinned state when the override is cleared with the chip', () => {
+      mount({ ...fieldStar, style: { showLabel: true } });
+      const chip = revertChip();
+      if (!chip) {
+        throw new Error('No revert chip on the Show label field');
+      }
+
+      chip.click();
+      fixture.detectChanges();
+
+      expect(storedShowLabel('gaia')).toBeUndefined();
+      expect(isSwitchOn()).toBeFalse();
+      expect(revertChip()).toBeNull();
+    });
+  });
 });
