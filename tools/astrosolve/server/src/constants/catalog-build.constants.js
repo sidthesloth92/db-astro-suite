@@ -30,6 +30,8 @@ export const CATALOG_SOURCE_KEYS = Object.freeze({
   gaiaVerify: "gaia_verify_v1",
   /** Star rows without a distance filled from the Hipparcos or Gaia row of the same star. */
   starDistanceFill: "star_distance_fill_v1",
+  /** GLADE+ galaxies that HyperLEDA does not list. */
+  glade: "glade_v1",
   /** The spatial indexes, rebuilt after any source changed the objects. */
   spatialIndexes: "spatial_indexes_v1",
   /**
@@ -79,6 +81,8 @@ export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   [CATALOG_SOURCE_KEYS.gaiaVerify]: 648,
   // Counted in rows filled (about 108,000 on the full catalogue).
   [CATALOG_SOURCE_KEYS.starDistanceFill]: 95_000,
+  // Counted in galaxies inserted.
+  [CATALOG_SOURCE_KEYS.glade]: 10_000_000,
 });
 
 /** Row minimum of a source that has no entry in {@link CATALOG_SOURCE_MIN_ROWS}. */
@@ -263,4 +267,72 @@ export const STAR_FILL = Object.freeze({
   magnitudeCatalogs: Object.freeze(["HIP", "TYC", "Gaia"]),
   /** OpenNGC types that are a star (or a double star) and are filled the same way. */
   ngcStarTypes: Object.freeze(["*", "**"]),
+});
+
+/**
+ * GLADE+ (Dalya et al. 2022, VizieR VII/291): 23 million galaxies and quasars
+ * merged from GWGC, HyperLEDA, 2MASS XSC, WISExSuperCOSMOS and SDSS-DR16Q. The
+ * loader reads the fixed-width file from the cache and adds the galaxies
+ * HyperLEDA does not list.
+ */
+export const GLADE_SOURCE = Object.freeze({
+  /** Cache file, relative to the cache directory (gzip of `gladep.dat`). */
+  cacheFile: "glade/gladep.dat.gz",
+  /** Where the file comes from, for the error shown when it is missing. */
+  downloadUrl: "http://vizier.nao.ac.jp/ftp/VII/291/gladep.dat.gz",
+  /**
+   * Fields read from a line: first and last byte, 1-based and inclusive, as in
+   * the "Byte-by-byte Description of file: gladep.dat" of the ReadMe.
+   */
+  fields: Object.freeze({
+    pgc: Object.freeze([10, 16]),
+    hyperLeda: Object.freeze([47, 75]),
+    twoMass: Object.freeze([77, 92]),
+    wise: Object.freeze([94, 112]),
+    type: Object.freeze([133, 133]),
+    ra: Object.freeze([135, 155]),
+    dec: Object.freeze([157, 179]),
+    bMag: Object.freeze([181, 198]),
+    kMag: Object.freeze([310, 327]),
+    w1Mag: Object.freeze([348, 365]),
+    bjMag: Object.freeze([400, 417]),
+    redshift: Object.freeze([425, 447]),
+    dLMpc: Object.freeze([521, 543]),
+    dLFlag: Object.freeze([566, 566]),
+  }),
+  /** Object type flag of a quasar; quasars come from Milliquas instead. */
+  quasarType: "Q",
+  /** A row this close (arcseconds) to a HyperLEDA galaxy is that galaxy. */
+  hyperLedaMatchArcsec: 3,
+  /** A row this close (arcseconds) to a catalogue star is taken for the star. */
+  starVetoArcsec: 2,
+  /** Below this galactic latitude (degrees) a row without a 2MASS name is not trusted at all. */
+  latitudeVetoDeg: 20,
+  /** Below this galactic latitude (degrees) a row without a 2MASS name is kept but flagged unverified. */
+  unverifiedLatitudeDeg: 30,
+  /** Host guard: a HyperLEDA galaxy at least this large (arcminutes)... */
+  hostMinSizeArcmin: 1.5,
+  /** ...swallows the rows within this fraction of its diameter... */
+  hostRadiusFraction: 0.4,
+  /** ...unless a spectroscopic redshift sets the row apart by more than this velocity (km/s). */
+  hostVelocityGapKmS: 600,
+  /** Value of the distance flag for a spectroscopic redshift. */
+  spectroscopicFlag: 3,
+  /** Cell (degrees) of the in-memory index of HyperLEDA positions; searches use a few arcseconds. */
+  positionCellDeg: 0.05,
+  /**
+   * Cell (degrees) of the in-memory index of host galaxies, which is also the
+   * largest guard radius it serves; the few larger hosts are checked one by one.
+   */
+  hostCellDeg: 0.25,
+});
+
+/**
+ * What a HyperLEDA row still lacks while GLADE+ is read, as bits of one byte
+ * per row.
+ */
+export const GLADE_TARGET_STATE = Object.freeze({
+  NEEDS_MAGNITUDE: 1,
+  NEEDS_DISTANCE: 2,
+  REDSHIFT_REJECTED: 4,
 });

@@ -24,6 +24,7 @@ import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
 import { ensureCatalogSchema } from "./catalog-schema.util.mjs";
 import { crossFillGalaxiesFromHyperLeda } from "./galaxy-crossfill.loader.mjs";
 import { loadGaia, verifyGaia } from "./gaia.loader.mjs";
+import { loadGlade } from "./glade.loader.mjs";
 import { loadHyperLeda } from "./hyperleda.loader.mjs";
 import { loadMilliquas } from "./milliquas.loader.mjs";
 import { buildSpatialIndexes, ensureStarIndex } from "./spatial-index.util.mjs";
@@ -492,6 +493,11 @@ async function seed() {
     // Star rows without a distance take it from the Hipparcos or Gaia row of
     // the same star (star_distance_fill_v1); so do the stars the NGC lists.
     changed = (await fillStarDistances(db)) || changed;
+
+    // GLADE+ deep galaxies that HyperLEDA does not list (glade_v1), streamed
+    // from the cache. Runs after the Gaia repair because it vetoes rows that
+    // sit on a catalogue star.
+    changed = (await loadGlade(db, { cacheDir: catalogBuildConfig.cacheDir })) || changed;
 
     // Spatial indexes over point positions, so the runtime DAO can prefilter a
     // cone with an R-tree instead of scanning the full table (essential at
