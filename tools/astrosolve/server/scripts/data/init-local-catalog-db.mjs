@@ -26,7 +26,8 @@ import { crossFillGalaxiesFromHyperLeda } from "./galaxy-crossfill.loader.mjs";
 import { loadGaia, verifyGaia } from "./gaia.loader.mjs";
 import { loadHyperLeda } from "./hyperleda.loader.mjs";
 import { loadMilliquas } from "./milliquas.loader.mjs";
-import { buildSpatialIndexes } from "./spatial-index.util.mjs";
+import { buildSpatialIndexes, ensureStarIndex } from "./spatial-index.util.mjs";
+import { fillStarDistances } from "./star-fill.loader.mjs";
 import {
   loadCatalog,
   reportUnloadedSources,
@@ -483,6 +484,14 @@ async function seed() {
     // Compare every tile with the archive and refetch the ones the first
     // sweep cut short (gaia_verify_v1). Needs the network; resumable per tile.
     changed = (await verifyGaia(db)) || changed;
+
+    // The steps below look stars up by position: bring the star tier of the
+    // spatial indexes up to date now (the final index build reuses it).
+    ensureStarIndex(db);
+
+    // Star rows without a distance take it from the Hipparcos or Gaia row of
+    // the same star (star_distance_fill_v1); so do the stars the NGC lists.
+    changed = (await fillStarDistances(db)) || changed;
 
     // Spatial indexes over point positions, so the runtime DAO can prefilter a
     // cone with an R-tree instead of scanning the full table (essential at

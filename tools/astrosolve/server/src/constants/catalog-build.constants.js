@@ -28,6 +28,8 @@ export const CATALOG_SOURCE_KEYS = Object.freeze({
   milliquas: "milliquas_v2",
   /** Every Gaia tile checked against the archive's own row count, short ones refetched. */
   gaiaVerify: "gaia_verify_v1",
+  /** Star rows without a distance filled from the Hipparcos or Gaia row of the same star. */
+  starDistanceFill: "star_distance_fill_v1",
   /** The spatial indexes, rebuilt after any source changed the objects. */
   spatialIndexes: "spatial_indexes_v1",
   /**
@@ -75,6 +77,8 @@ export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   [CATALOG_SOURCE_KEYS.milliquas]: 900_000,
   // Counted in tiles: all 648 must match the archive.
   [CATALOG_SOURCE_KEYS.gaiaVerify]: 648,
+  // Counted in rows filled (about 108,000 on the full catalogue).
+  [CATALOG_SOURCE_KEYS.starDistanceFill]: 95_000,
 });
 
 /** Row minimum of a source that has no entry in {@link CATALOG_SOURCE_MIN_ROWS}. */
@@ -242,4 +246,21 @@ export const GAIA_ARCHIVE = Object.freeze({
   backoffMs: 5_000,
   /** Socket idle timeout of one request. */
   timeoutMs: 300_000,
+});
+
+/**
+ * The star fill: which rows take a distance (or magnitude) from the row of
+ * the same star in another catalogue, and from which catalogues.
+ */
+export const STAR_FILL = Object.freeze({
+  /** Two star rows this close (arcseconds) are the same star. */
+  radiusArcsec: 5,
+  /** Star catalogues whose rows are filled when they have no distance. */
+  targetCatalogs: Object.freeze(["Named", "HIP", "TYC"]),
+  /** Catalogues a distance is taken from, most trusted first. */
+  distanceCatalogs: Object.freeze(["HIP", "Gaia"]),
+  /** Catalogues a magnitude is taken from, most trusted first. */
+  magnitudeCatalogs: Object.freeze(["HIP", "TYC", "Gaia"]),
+  /** OpenNGC types that are a star (or a double star) and are filled the same way. */
+  ngcStarTypes: Object.freeze(["*", "**"]),
 });
