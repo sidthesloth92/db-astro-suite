@@ -1,4 +1,5 @@
 import { STAR_MAGNITUDE_CUTOFFS } from "../constants/catalog.constants.js";
+import { bEquivalentMagnitude } from "./catalog-tier.util.js";
 
 /**
  * Pure geometry/selection helpers for local-catalog region queries. Kept out
@@ -145,6 +146,26 @@ export function compareByMagnitudeAsc(a, b) {
  */
 export function compareBySizeThenMagnitude(a, b) {
   return compareBySizeDesc(a, b) || compareByMagnitudeAsc(a, b);
+}
+
+/**
+ * Orders survey galaxies brightest first on the B scale, so magnitudes of
+ * different bands compare fairly, with unmeasured rows last; equally bright
+ * (or equally unmeasured) rows are ordered largest first. The survey-galaxy
+ * ranking of the tiered catalogue layout.
+ *
+ * @param {{ magnitude?: number | null, magBand?: string | null, sizeArcmin?: number | null }} a
+ * @param {{ magnitude?: number | null, magBand?: string | null, sizeArcmin?: number | null }} b
+ * @returns {number}
+ */
+export function compareByBEquivalentThenSize(a, b) {
+  return (
+    compareNullsLast(
+      bEquivalentMagnitude(a.magnitude, a.magBand),
+      bEquivalentMagnitude(b.magnitude, b.magBand),
+      1,
+    ) || compareBySizeDesc(a, b)
+  );
 }
 
 /**

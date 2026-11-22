@@ -9,6 +9,7 @@ import {
   compareBySizeDesc,
   compareByMagnitudeAsc,
   compareBySizeThenMagnitude,
+  compareByBEquivalentThenSize,
   rankAndCap,
 } from "./catalog-query.util.js";
 
@@ -132,6 +133,30 @@ describe("ranking comparators", () => {
         "size 5, no mag",
         "no size, mag 2",
         "no size, no mag",
+      ],
+    },
+    {
+      name: "compareByBEquivalentThenSize compares bands on the B scale and breaks ties by size",
+      compare: compareByBEquivalentThenSize,
+      rows: [
+        { name: "no mag, no size" },
+        { name: "no mag, size 3", sizeArcmin: 3 },
+        { name: "B 14.0", magnitude: 14.0, magBand: "B" },
+        // K 10.0 is B 13.5 and V 13.0 is B 13.8: both beat B 14.0.
+        { name: "K 10.0", magnitude: 10.0, magBand: "K" },
+        { name: "V 13.0, size 1", magnitude: 13.0, magBand: "V", sizeArcmin: 1 },
+        { name: "B 13.8, size 2", magnitude: 13.8, magBand: "B", sizeArcmin: 2 },
+        // No band recorded: taken as it is.
+        { name: "15.0, no band", magnitude: 15.0 },
+      ],
+      expected: [
+        "K 10.0",
+        "B 13.8, size 2",
+        "V 13.0, size 1",
+        "B 14.0",
+        "15.0, no band",
+        "no mag, size 3",
+        "no mag, no size",
       ],
     },
   ];
