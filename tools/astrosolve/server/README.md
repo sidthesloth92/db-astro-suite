@@ -172,6 +172,36 @@ It skips every already-loaded source and a consistent R-tree, so it's usually a
 quick no-op; it only rebuilds the R-tree if something actually changed. The live
 API is unaffected apart from the brief R-tree commit (if any).
 
+### Upgrading an existing catalog in place
+
+A source whose loader changed carries a versioned progress key (for example
+`hyperleda_v2`), so the same resumable run upgrades an existing catalog: the
+changed sources are replaced, the columns they need are added with
+`ALTER TABLE`, the spatial index is rebuilt, and every unchanged source
+(above all the Gaia sweep) is skipped. Each changed source is replaced in one
+transaction, so a failed download or a short source leaves the old rows in place.
+
+Do the upgrade on a **copy**, not on the file a running API is reading. The
+index step replaces the single `objects_rtree` with three tiered R-trees
+(`rtree_stars`, `rtree_dso_bright`, `rtree_dso_faint`); the API detects the
+layout once at startup, so it must be restarted on the new file, and it must
+run a version that knows the tiered layout:
+
+```bash
+cp data/local-catalog/celestial.sqlite /path/to/celestial.next.sqlite
+LOCAL_CATALOG_DB=/path/to/celestial.next.sqlite npm run init-local-catalog-db
+# swap the file in, then restart the API
+```
+
+| Variable            | Default                               | Purpose                                                |
+| ------------------- | ------------------------------------- | ------------------------------------------------------ |
+| `LOCAL_CATALOG_DB`  | `data/local-catalog/celestial.sqlite` | Database file to build or upgrade                      |
+| `CATALOG_CACHE_DIR` | `data/local-catalog/cache`            | Download cache; a cached source is never fetched twice |
+
+The build exits non-zero and names the source when one could not be loaded
+(every mirror down, or fewer rows than its minimum). VizieR and SIMBAD requests
+fall back from the CDS Strasbourg hosts to the CfA mirrors.
+
 ### Full rebuild from scratch (`--rebuild`)
 
 Only for a deliberate clean wipe (corruption, or to clear stale state). It

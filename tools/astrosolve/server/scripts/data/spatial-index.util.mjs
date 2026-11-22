@@ -86,15 +86,15 @@ export function buildSpatialIndexes(db, { changed = false, rebuild = false } = {
   if (allExist && !changed && !rebuild && hasProgress(db, source)) {
     const indexed = Object.values(tierCounts(db)).reduce((sum, n) => sum + n, 0);
     if (indexed === positioned && !tableExists(db, LEGACY_SPATIAL_TABLE)) {
-      console.log(`✓ Spatial indexes already built (${indexed} rows), skipping.`);
+      console.log(`✓ R-tree spatial index already built (${indexed} rows in three tiers), skipping.`);
       return false;
     }
     console.log(
-      `Spatial indexes stale (${indexed} rows vs ${positioned} objects), rebuilding.`,
+      `R-tree spatial index stale (${indexed} rows vs ${positioned} objects), rebuilding.`,
     );
   }
 
-  console.log(`Building the tiered spatial indexes over ${positioned} objects...`);
+  console.log(`Building the R-tree spatial index (three tiers) over ${positioned} objects...`);
   const startedAt = Date.now();
   db.function("spatial_tier", { deterministic: true }, (catalog, type, magnitude, magBand, sizeArcmin) =>
     spatialTier({ catalog, type, magnitude, magBand, sizeArcmin }),
@@ -141,9 +141,11 @@ export function buildSpatialIndexes(db, { changed = false, rebuild = false } = {
     return counts;
   })();
 
+  // The deploy runbook tells the operator to wait for this exact opening
+  // ("R-tree spatial index built (...)") before restarting the API.
   const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
   console.log(
-    `Spatial indexes built in ${seconds}s: ` +
+    `R-tree spatial index built (${positioned} rows in three tiers) in ${seconds}s: ` +
       Object.entries(built)
         .map(([tier, n]) => `${SPATIAL_TIER_TABLES[tier]} ${n}`)
         .join(", ") +
