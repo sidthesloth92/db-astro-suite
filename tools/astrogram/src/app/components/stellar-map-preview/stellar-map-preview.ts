@@ -42,7 +42,10 @@ import {
   STAR_TYPES,
 } from '../../utils/annotation-kind.constants';
 import { classifyAnnotationKind } from '../../utils/annotation-kind.util';
-import { resolveAnnotationShowLabel } from '../../utils/annotation-label.util';
+import {
+  resolveAnnotationMapLabel,
+  resolveAnnotationShowLabel,
+} from '../../utils/annotation-label.util';
 import { isNamedAnnotation } from '../../utils/annotation-named.util';
 import {
   classifyStar,
@@ -635,6 +638,11 @@ export class StellarMapPreviewComponent implements OnInit {
     };
   }
 
+  /**
+   * Full label of an annotation (the user's own, else the catalogue label),
+   * shown in the toolbar while it is selected. The label drawn on the map can
+   * be shorter: see `resolveAnnotationMapLabel`.
+   */
   effectiveLabel(ann: ImageAnnotation): string {
     return ann.style?.customLabel || ann.label;
   }
@@ -798,6 +806,7 @@ export class StellarMapPreviewComponent implements OnInit {
         isAnonymousStar: isAnonymousStar(annotation, kind),
         markerStyle: this.markerStyle(annotation, kind),
         showLabel,
+        label: resolveAnnotationMapLabel(annotation),
         labelStyle: showLabel ? this.labelStyle(annotation, kind) : null,
       };
     }),

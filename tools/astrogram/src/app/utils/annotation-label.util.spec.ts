@@ -1,6 +1,6 @@
 import type { ImageAnnotation } from '../models/annotation.models';
 import { classifyAnnotationKind } from './annotation-kind.util';
-import { resolveAnnotationShowLabel } from './annotation-label.util';
+import { resolveAnnotationMapLabel, resolveAnnotationShowLabel } from './annotation-label.util';
 
 /** An anonymous survey star: neither named nor HD catalogued. */
 const FIELD_STAR: ImageAnnotation = {
@@ -337,5 +337,44 @@ describe('resolveAnnotationShowLabel', () => {
 
     expect(resolveAnnotationShowLabel(FIELD_STAR, 'star', settings)).toBeFalse();
     expect(resolveAnnotationShowLabel(FIELD_STAR, 'galaxy', settings)).toBeTrue();
+  });
+});
+
+describe('resolveAnnotationMapLabel', () => {
+  /** A deep survey galaxy, which only has a coordinate-style name. */
+  const SURVEY_GALAXY: ImageAnnotation = {
+    ...GALAXY,
+    id: 'glade-1',
+    label: '2MASX J14030580+5414503',
+    name: '2MASX J14030580+5414503',
+    catalog: 'GLADE',
+  };
+
+  it('should shorten a coordinate-style survey name', () => {
+    expect(resolveAnnotationMapLabel(SURVEY_GALAXY)).toBe('2MASX J1403+5414');
+  });
+
+  it('should draw a catalogue-number name as it is', () => {
+    expect(resolveAnnotationMapLabel(GALAXY)).toBe('M 81');
+    expect(resolveAnnotationMapLabel({ ...GALAXY, label: 'PGC 50063' })).toBe('PGC 50063');
+    expect(resolveAnnotationMapLabel({ ...GALAXY, label: 'UGC 2826' })).toBe('UGC 2826');
+  });
+
+  it('should draw a label the user chose in full', () => {
+    const renamed: ImageAnnotation = { ...SURVEY_GALAXY, style: { customLabel: 'My galaxy' } };
+    expect(resolveAnnotationMapLabel(renamed)).toBe('My galaxy');
+  });
+
+  it('should draw a coordinate-style name in full when the user chose it as the label', () => {
+    const renamed: ImageAnnotation = {
+      ...SURVEY_GALAXY,
+      style: { customLabel: 'WISEA J140305.80+541450.3' },
+    };
+    expect(resolveAnnotationMapLabel(renamed)).toBe('WISEA J140305.80+541450.3');
+  });
+
+  it('should leave the annotation itself with its full name', () => {
+    resolveAnnotationMapLabel(SURVEY_GALAXY);
+    expect(SURVEY_GALAXY.label).toBe('2MASX J14030580+5414503');
   });
 });

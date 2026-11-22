@@ -154,6 +154,21 @@ const SURVEY_GALAXY: ImageAnnotation = {
   magnitude: 15,
 };
 
+/** A deep survey galaxy, which only has a coordinate-style name. */
+const DEEP_SURVEY_GALAXY: ImageAnnotation = {
+  id: 'glade',
+  xPercent: 55,
+  yPercent: 35,
+  radiusDb: 10,
+  label: '2MASX J14030580+5414503',
+  name: '2MASX J14030580+5414503',
+  visible: true,
+  source: 'local',
+  type: 'G',
+  catalog: 'GLADE',
+  magnitude: 15.4,
+};
+
 /** An anonymous survey star: neither named nor HD catalogued. */
 const FIELD_STAR: ImageAnnotation = {
   id: 'gaia',
@@ -1174,5 +1189,47 @@ describe('StellarMapPreviewComponent rendered markers', () => {
 
     expect(label('gaia')?.textContent).toContain('Gaia DR3 1');
     expect(marker('gaia').classList.contains('selected')).toBeTrue();
+  });
+
+  // The image exporter captures this same DOM, so what is asserted here is
+  // also what lands in the exported picture.
+  describe('coordinate-style survey names', () => {
+    it('should draw a coordinate-style survey name shortened', () => {
+      render([DEEP_SURVEY_GALAXY]);
+
+      expect(label('glade')?.textContent?.trim()).toBe('2MASX J1403+5414');
+    });
+
+    it('should keep the full name on the marker tooltip', () => {
+      render([DEEP_SURVEY_GALAXY]);
+
+      expect(marker('glade').title).toBe('2MASX J14030580+5414503');
+    });
+
+    it('should keep the full name in the toolbar while the object is selected', () => {
+      data.stellarMapData.update((d) => ({ ...d, backgroundImage: 'data:img' }));
+      render([DEEP_SURVEY_GALAXY]);
+      data.selectedAnnotationId.set('glade');
+      fixture.detectChanges();
+
+      const chip = (fixture.nativeElement as HTMLElement).querySelector('.selected-annotation-label');
+      expect(chip?.textContent?.trim()).toBe('2MASX J14030580+5414503');
+      expect(label('glade')?.textContent?.trim()).toBe('2MASX J1403+5414');
+    });
+
+    it('should draw a label the user chose in full, even a coordinate-style one', () => {
+      render([
+        { ...DEEP_SURVEY_GALAXY, style: { customLabel: 'WISEA J140305.80+541450.3' } },
+      ]);
+
+      expect(label('glade')?.textContent?.trim()).toBe('WISEA J140305.80+541450.3');
+    });
+
+    it('should leave catalogue-number names as they are', () => {
+      render([NAMED_GALAXY, SURVEY_GALAXY]);
+
+      expect(label('ngc')?.textContent?.trim()).toBe('NGC 3031');
+      expect(label('pgc')?.textContent?.trim()).toBe('PGC 28630');
+    });
   });
 });

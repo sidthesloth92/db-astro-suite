@@ -17,6 +17,11 @@ export interface AnnotationMarkerView {
   markerStyle: Record<string, string>;
   /** Whether the text label is drawn. */
   showLabel: boolean;
+  /**
+   * Text of the label as drawn on the map: the user's own label in full, else
+   * the catalogue label with a coordinate-style survey name shortened.
+   */
+  label: string;
   /** Inline label style, or `null` when the label is not drawn. */
   labelStyle: Record<string, string> | null;
 }
