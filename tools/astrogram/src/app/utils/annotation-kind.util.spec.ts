@@ -55,6 +55,23 @@ describe('classifyAnnotationKind', () => {
     });
   }
 
+  describe('type codes of the newer catalogues', () => {
+    const newCatalogueCases: readonly [catalog: string, type: string, kind: AnnotationKind][] = [
+      ['GLADE', 'G', 'galaxy'],
+      ['HCG', 'GGroup', 'galaxy'],
+      ['Arp', 'GPair', 'galaxy'],
+      ['SNR', 'SNR', 'nebula'],
+      ['vdB', 'RfN', 'nebula'],
+      ['PN', 'PN', 'planetary-nebula'],
+    ];
+
+    for (const [catalog, type, kind] of newCatalogueCases) {
+      it(`should classify a ${catalog} object of type "${type}" as ${kind}`, () => {
+        expect(classifyAnnotationKind(withType(type, { catalog }))).toBe(kind);
+      });
+    }
+  });
+
   it('should ignore the letter case of the type code', () => {
     expect(classifyAnnotationKind(withType('qso'))).toBe('quasar');
     expect(classifyAnnotationKind(withType('pn'))).toBe('planetary-nebula');

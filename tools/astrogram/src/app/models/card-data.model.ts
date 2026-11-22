@@ -115,11 +115,12 @@ export interface StellarMapData {
 export interface AnnotationFilters {
   /**
    * Declutter view for deep-sky objects: when true, only deep-sky objects with
-   * a real catalogue designation (Messier/NGC/IC/Caldwell/Sharpless/Abell and
-   * named DSOs) are shown; ones that only have a survey number (PGC galaxies,
-   * bracketed or coordinate IDs) are hidden. Applied additively on top of the
-   * catalogue and type filters. Stars are not affected: they are governed
-   * solely by the star toggles and the magnitude limit below.
+   * a real catalogue designation (Messier, NGC, IC, Caldwell, Sharpless, Abell,
+   * UGC, Arp, HCG, vdB, and anything with a common name) are shown; ones that
+   * only have a survey number (ESO, MCG or PGC galaxies, the coordinate-style
+   * names of GLADE galaxies, bracketed IDs) are hidden. Applied additively on
+   * top of the catalogue and type filters. Stars are not affected: they are
+   * governed solely by the star toggles and the magnitude limit below.
    */
   onlyNamed: boolean;
   // Catalogs
