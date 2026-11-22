@@ -112,8 +112,8 @@ export const GLADE_CATALOG = "GLADE";
 export const GALAXY_SURVEY_CATALOGS = Object.freeze([HYPERLEDA_CATALOG, GLADE_CATALOG]);
 
 /**
- * Catalog code of the bulk quasar survey rows (Milliquas). Like the PGC rows
- * they are queried as their own ranked, capped class.
+ * Catalog code of the bulk quasar survey rows (Milliquas). Like the survey
+ * galaxies they are queried as their own ranked, capped class.
  */
 export const QUASAR_SURVEY_CATALOG = "MILLIQUAS";
 
@@ -131,11 +131,13 @@ export const QUASAR_SURVEY_CATALOG = "MILLIQUAS";
 export const SHOWPIECE_RESULT_CAP = 5000;
 
 /**
- * Maximum number of PGC survey galaxies returned from the local catalog for a
- * single field. A wide field holds thousands of them, far more than can be
- * drawn or read, so they are ranked largest first and trimmed from the small
- * end: the galaxies big enough to be seen in the frame survive. Angular size
- * is the only ranking signal because PGC rows carry no magnitude.
+ * Maximum number of survey galaxies (HyperLEDA and GLADE+ together) returned
+ * from the local catalog for a single field. A wide field holds thousands of
+ * them, far more than can be drawn or read, so they are ranked and trimmed
+ * from the far end. In the tiered catalogue layout the ranking is brightest
+ * first on the B scale, then largest, so the galaxies that actually show in
+ * the frame survive. A legacy catalogue ranks largest first, because its PGC
+ * rows carry no magnitude.
  */
 export const GALAXY_RESULT_CAP = 1500;
 
