@@ -54,7 +54,8 @@ describe("resolveCatalogBuildConfig", () => {
 describe("minimumRowsFor", () => {
   it("returns the constant of a listed source", () => {
     assert.equal(minimumRowsFor("openngc"), 13_000);
-    assert.equal(minimumRowsFor("milliquas"), 900_000);
+    assert.equal(minimumRowsFor("hyperleda_v2"), 3_300_000);
+    assert.equal(minimumRowsFor("milliquas_v2"), 900_000);
   });
 
   it("asks an unlisted source for one row", () => {
@@ -64,16 +65,16 @@ describe("minimumRowsFor", () => {
 
 describe("assertMinimumRows", () => {
   it("passes a source that reaches its minimum", () => {
-    assert.doesNotThrow(() => assertMinimumRows("milliquas", 1_021_800));
-    assert.doesNotThrow(() => assertMinimumRows("milliquas", 900_000));
+    assert.doesNotThrow(() => assertMinimumRows("milliquas_v2", 1_021_800));
+    assert.doesNotThrow(() => assertMinimumRows("milliquas_v2", 900_000));
   });
 
   it("fails a short source with a typed error naming the source", () => {
     assert.throws(
-      () => assertMinimumRows("milliquas", 12),
+      () => assertMinimumRows("milliquas_v2", 12),
       (err) => {
         assert.ok(err instanceof CatalogBuildError);
-        assert.equal(err.source, "milliquas");
+        assert.equal(err.source, "milliquas_v2");
         assert.deepEqual(err.details, { rows: 12, minRows: 900_000 });
         assert.match(err.message, /12 rows, fewer than its minimum of 900000/);
         return true;
@@ -82,8 +83,8 @@ describe("assertMinimumRows", () => {
   });
 
   it("uses the minimum it is given over the constant", () => {
-    assert.doesNotThrow(() => assertMinimumRows("hyperleda", 40_000, 40_000));
-    assert.throws(() => assertMinimumRows("hyperleda", 39_999, 40_000), CatalogBuildError);
+    assert.doesNotThrow(() => assertMinimumRows("hyperleda_v2", 40_000, 40_000));
+    assert.throws(() => assertMinimumRows("hyperleda_v2", 39_999, 40_000), CatalogBuildError);
   });
 });
 

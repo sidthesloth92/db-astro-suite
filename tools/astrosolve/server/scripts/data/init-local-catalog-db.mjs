@@ -20,6 +20,7 @@ import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
 import { ensureCatalogSchema } from "./catalog-schema.util.mjs";
 import { crossFillGalaxiesFromHyperLeda } from "./galaxy-crossfill.loader.mjs";
 import { loadHyperLeda } from "./hyperleda.loader.mjs";
+import { loadMilliquas } from "./milliquas.loader.mjs";
 import {
   loadCatalog,
   reportUnloadedSources,
@@ -451,9 +452,9 @@ async function seed() {
     // download cache. Replaces the old PGC rows in one transaction.
     changed =
       (await loadHyperLeda(db, { cacheDir: catalogBuildConfig.cacheDir })) || changed;
-    changed =
-      (await runStep(db, "milliquas", ["MILLIQUAS"], () => seedMilliquas(db, insert))) ||
-      changed;
+    // Milliquas quasars with their redshift (milliquas_v2), through the
+    // download cache. Replaces the old rows in one transaction.
+    changed = (await loadMilliquas(db, { fetcher })) || changed;
     for (const src of NEBULA_SOURCES) {
       const [key, , , , , catalog] = src;
       changed =
@@ -572,56 +573,6 @@ function buildRtreeIndex(db, { changed = false } = {}) {
     );
   }
   console.log(`R-tree spatial index built (${built} rows).`);
-}
-
-/**
- * Milliquas (Million Quasars) catalogue. Normalised to catalog='MILLIQUAS',
- * type='QSO'. VizieR source: VII/294 (Flesch).
- *
- * @param {import('better-sqlite3').Database} db
- * @param {import('better-sqlite3').Statement} insert
- * @returns {Promise<number>} Rows inserted (0 on failure, so the step retries)
- */
-async function seedMilliquas(db, insert) {
-  console.log("Downloading Milliquas quasars from VizieR...");
-  try {
-    const lines = await fetchVizierTsv(
-      "VII/294/catalog",
-      "_RAJ2000,_DEJ2000,Name,Rmag",
-      4000000,
-    );
-    let n = 0;
-    const run = db.transaction(() => {
-      for (const line of lines) {
-        const c = line.split("\t").map((x) => x.trim());
-        if (c.length < 3) continue;
-        const ra = parseFloat(c[0]);
-        const dec = parseFloat(c[1]);
-        const name = c[2];
-        if (isNaN(ra) || isNaN(dec) || !name) continue;
-        const rmag = parseFloat(c[3]);
-        insert.run(
-          "MILLIQUAS",
-          name,
-          name,
-          null,
-          "QSO",
-          ra,
-          dec,
-          isNaN(rmag) ? null : rmag,
-          null,
-          null, // quasar distance (redshift-based) intentionally not surfaced
-        );
-        n++;
-      }
-    });
-    run();
-    console.log(`Milliquas quasars seeded: ${n}.`);
-    return n;
-  } catch (err) {
-    console.warn("Milliquas download failed (skipping):", err.message);
-    return 0;
-  }
 }
 
 /**

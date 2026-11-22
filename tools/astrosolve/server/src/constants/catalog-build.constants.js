@@ -24,6 +24,8 @@ export const CATALOG_SOURCE_KEYS = Object.freeze({
   hyperLeda: "hyperleda_v2",
   /** OpenNGC and Messier galaxy rows filled from their HyperLEDA row. */
   ngcFromHyperLeda: "ngc_from_hyperleda_v1",
+  /** Milliquas quasars with their redshift. */
+  milliquas: "milliquas_v2",
   /** The spatial indexes, rebuilt after any source changed the objects. */
   spatialIndexes: "spatial_indexes_v1",
 });
@@ -34,6 +36,7 @@ export const CATALOG_SOURCE_KEYS = Object.freeze({
  */
 export const SUPERSEDED_SOURCE_KEYS = Object.freeze({
   [CATALOG_SOURCE_KEYS.hyperLeda]: Object.freeze(["hyperleda"]),
+  [CATALOG_SOURCE_KEYS.milliquas]: Object.freeze(["milliquas"]),
 });
 
 /**
@@ -60,7 +63,7 @@ export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   globulars: 40,
   [CATALOG_SOURCE_KEYS.hyperLeda]: 3_300_000,
   [CATALOG_SOURCE_KEYS.ngcFromHyperLeda]: 8_000,
-  milliquas: 900_000,
+  [CATALOG_SOURCE_KEYS.milliquas]: 900_000,
 });
 
 /** Row minimum of a source that has no entry in {@link CATALOG_SOURCE_MIN_ROWS}. */
@@ -166,3 +169,19 @@ export const GALAXY_CROSS_FILL_COLUMNS = Object.freeze([
   "positionAngle",
   "flags",
 ]);
+
+/**
+ * The Milliquas (Million Quasars, Flesch 2023) table on VizieR and the
+ * columns the quasar loader reads, in this order. `z` is the redshift from
+ * the literature, or an estimate where none has been measured.
+ */
+export const MILLIQUAS_SOURCE = Object.freeze({
+  /** VizieR table id. */
+  table: "VII/294/catalog",
+  /** Requested columns: position, name, red magnitude, redshift. */
+  columns: "_RAJ2000,_DEJ2000,Name,Rmag,z",
+  /** Row cap of the request, well above the table's one million rows. */
+  maxRows: 4_000_000,
+  /** Cache file of the downloaded table, relative to the cache directory. */
+  cacheFile: "milliquas/VII_294_catalog.tsv",
+});
