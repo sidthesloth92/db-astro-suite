@@ -118,3 +118,18 @@ export class CatalogBuildError extends AppError {
     this.details = details ?? null;
   }
 }
+
+/**
+ * Describes a failure of the image measurement step (the picture could not
+ * be decoded, the worker thread died, the plate solution does not match the
+ * picture). It is never thrown at a caller of the solve pipeline: the
+ * measurement reports it in its outcome and the solve goes on without it.
+ */
+export class MeasurementError extends AppError {
+  /**
+   * @param {string} message
+   */
+  constructor(message) {
+    super(message);
+  }
+}

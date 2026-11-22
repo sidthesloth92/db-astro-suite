@@ -92,3 +92,6 @@ export const EMPTY_SKY = Object.freeze({
 
 /** Decimals kept for the signal-to-noise value sent in the response. */
 export const SNR_DECIMALS = 2;
+
+/** Location of the worker thread script that runs one measurement job. */
+export const MEASURE_WORKER_URL = new URL("../workers/image-measure.worker.js", import.meta.url);

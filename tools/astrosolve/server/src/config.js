@@ -260,6 +260,25 @@ const config = Object.freeze({
    * to re-enable it as a supplementary source.
    */
   simbadEnabled: process.env.SIMBAD_ENABLED === "true",
+
+  /**
+   * When true, the solve pipeline measures the uploaded picture at the
+   * position of each catalogued galaxy and quasar and reports whether light
+   * is really there. Defaults to true; set ASTROSOLVE_MEASURE_ENABLED=false
+   * to switch the step off (objects are then returned without a verdict).
+   */
+  measureEnabled: process.env.ASTROSOLVE_MEASURE_ENABLED !== "false",
+
+  /**
+   * Hard time limit (ms) of the image measurement of one solve, decoding
+   * included. When it elapses the measurement worker is terminated and the
+   * solve is returned without a verdict; the measurement never fails a solve.
+   * Defaults to 5 seconds. Configure via ASTROSOLVE_MEASURE_TIMEOUT_MS.
+   */
+  measureTimeoutMs: parsePositiveInteger(
+    process.env.ASTROSOLVE_MEASURE_TIMEOUT_MS,
+    5_000,
+  ),
 });
 
 export default config;
