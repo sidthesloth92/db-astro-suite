@@ -84,6 +84,29 @@ describe('AnnotationFiltersPanelComponent', () => {
     expect(svc.stellarMapData().globalAnnotationSettings.showDistance).toBe(!distance);
   });
 
+  describe('"Show distance" tooltip', () => {
+    afterEach(() => {
+      document.querySelectorAll('[role="tooltip"]').forEach((tip) => tip.remove());
+    });
+
+    it('should explain that a ~ marks an estimated distance', () => {
+      const fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
+      fixture.detectChanges();
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button.check'),
+      ).find((candidate) => candidate.textContent?.trim() === 'Show distance');
+
+      // A touch tap opens the tooltip at once (there is no hover on a phone).
+      button?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
+      button?.dispatchEvent(new MouseEvent('click'));
+
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+        'Show the distance in light-years beneath each label, when known. A ~ marks an estimated distance.',
+      );
+      fixture.destroy();
+    });
+  });
+
   describe('default view', () => {
     function tile(root: HTMLElement, label: string): HTMLButtonElement | undefined {
       return Array.from(root.querySelectorAll<HTMLButtonElement>('button.check')).find(

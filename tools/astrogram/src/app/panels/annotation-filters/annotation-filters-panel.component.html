@@ -39,7 +39,9 @@
         type="button"
         class="check"
         [class.is-on]="settings().showDistance"
-        [dbaTooltip]="'Show the distance in light-years beneath each label, when known.'"
+        [dbaTooltip]="
+          'Show the distance in light-years beneath each label, when known. A ~ marks an estimated distance.'
+        "
         (click)="toggleGlobal('showDistance')"
       >
         <span class="box">
