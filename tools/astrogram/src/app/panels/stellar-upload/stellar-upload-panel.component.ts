@@ -25,7 +25,6 @@ import {
 } from '@db-astro-suite/ui';
 import { PLATE_SOLVE_ERROR_ACCESS_KEY } from '../../constants/analytics.constants';
 import { AccessKeyModalComponent } from '../../components/access-key-modal/access-key-modal.component';
-import type { ImageAnnotation } from '../../models/annotation.models';
 import type { StellarMapData } from '../../models/card-data.model';
 import { AstrosolveService } from '../../services/astrosolve.service';
 import { CardDataService } from '../../services/card-data.service';
@@ -35,6 +34,7 @@ import {
   FovPreset,
 } from '../../services/models/fov-preset.enum';
 import { WcsService } from '../../services/wcs.service';
+import { mapSolveObjectsToAnnotations } from '../../utils/solve-annotation.util';
 
 /**
  * Overlay panel surfaced on the stellar-map preview when no background
@@ -171,8 +171,8 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
 
   /**
    * Runs plate-solve on the uploaded image. Opens the access-key modal
-   * when no key is present; on success, maps the returned objects to
-   * `ImageAnnotation` records.
+   * when no key is present; on success, stores the returned objects as map
+   * annotations (see `mapSolveObjectsToAnnotations`).
    */
   async triggerPlateSolve(pendingKey?: string): Promise<void> {
     const file = this.mapData().rawFile;
@@ -209,51 +209,12 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
       const nH = this.mapData().naturalHeight ?? 1080;
       this.wcsService.initialize(result.metadata.wcs, nW, nH);
 
-      const wcsW = this.wcsService.getImageWidth() || nW;
-      const wcsH = this.wcsService.getImageHeight() || nH;
-      const scaleArcsecPerPx = this.wcsService.getArcsecPerPixel();
-
-      const annotations: ImageAnnotation[] = result.objects
-        .map((obj) => {
-          const pix = this.wcsService.skyToPix(obj.ra, obj.dec);
-          const xPercent = pix ? (pix.x / wcsW) * 100 : 0;
-          const yPercent = pix ? (pix.y / wcsH) * 100 : 0;
-
-          let radiusDb = 8;
-          if (obj.sizeArcmin && obj.sizeArcmin > 0 && scaleArcsecPerPx > 0) {
-            const radiusPx = (obj.sizeArcmin * 60) / (2 * scaleArcsecPerPx);
-            radiusDb = Math.max(8, Math.min(radiusPx, Math.min(wcsW, wcsH) * 0.25));
-          }
-
-          return {
-            id: obj.entryId || obj.name,
-            // Prefer a friendly common name, else the best designation (aliases
-            // arrive best-first from the backend), falling back to the raw name.
-            label: obj.commonName?.trim() || obj.aliases?.[0]?.name || obj.name,
-            name: obj.name,
-            commonName: obj.commonName,
-            xPercent,
-            yPercent,
-            radiusDb,
-            visible: pix !== null,
-            source: obj.source,
-            catalog: obj.catalog,
-            type: obj.type,
-            magnitude: obj.magnitude ?? undefined,
-            distanceLy: obj.distanceLy ?? undefined,
-            aliases: obj.aliases?.map((al) => ({
-              name: al.name,
-              catalog: al.catalog,
-              type: al.type,
-              magnitude: al.magnitude,
-            })),
-            categories: obj.categories,
-          };
-        })
-        .filter(
-          (a) =>
-            a.visible && a.xPercent >= 0 && a.xPercent <= 100 && a.yPercent >= 0 && a.yPercent <= 100,
-        );
+      const annotations = mapSolveObjectsToAnnotations(result.objects, {
+        skyToPix: (ra, dec) => this.wcsService.skyToPix(ra, dec),
+        imageWidth: this.wcsService.getImageWidth() || nW,
+        imageHeight: this.wcsService.getImageHeight() || nH,
+        arcsecPerPixel: this.wcsService.getArcsecPerPixel(),
+      });
 
       this.dataService.stellarMapData.update((d: StellarMapData) => ({ ...d, annotations }));
       this.solveStatus.set(`Success! Identified ${annotations.length} objects.`);
