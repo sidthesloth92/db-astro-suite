@@ -98,3 +98,23 @@ export class AccessKeyError extends AppError {
     super(message);
   }
 }
+
+/**
+ * Thrown by the offline catalogue builder (`scripts/data/`) when a source step
+ * cannot be completed: every mirror failed, a cache file is corrupt, a source
+ * returned fewer rows than its minimum, or a step it depends on has not run.
+ * Carries the `source` progress key so the builder can report which step
+ * failed without string-matching the message.
+ */
+export class CatalogBuildError extends AppError {
+  /**
+   * @param {string} source - Progress key or subsystem of the failed step (for example "hyperleda_v2")
+   * @param {string} message
+   * @param {Object} [details] - Step-specific failure context
+   */
+  constructor(source, message, details) {
+    super(message);
+    this.source = source;
+    this.details = details ?? null;
+  }
+}

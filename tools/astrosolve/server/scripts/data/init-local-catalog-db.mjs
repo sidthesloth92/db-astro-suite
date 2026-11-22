@@ -1,6 +1,5 @@
 import sqlite3 from "better-sqlite3";
 import path from "path";
-import { fileURLToPath } from "url";
 import fs from "fs";
 import { parse } from "csv-parse/sync";
 import axios from "axios";
@@ -15,17 +14,28 @@ import {
   formatDesignation,
   normalizeName,
 } from "../../src/utils/designation-key.util.js";
+import { BUILD_PAGE_CACHE_KIB } from "../../src/constants/catalog-build.constants.js";
 import { FAMOUS_DISTANCE_BY_KEY } from "./famous-object-distances.constants.mjs";
+import { catalogBuildConfig } from "./catalog-build.config.mjs";
+import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
+import {
+  loadCatalog,
+  reportUnloadedSources,
+  runStep,
+} from "./load-progress.util.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // The generated catalog is built off-box by this script and rsynced onto the
 // host-mounted volume at runtime — exactly like the Astrometry.net FITS
 // indexes. It is NOT committed to git and NOT baked into the Docker image
 // (see .dockerignore / .gitignore). Run `npm run init-db` to (re)build it.
-const dbPath = path.join(
-  __dirname,
-  "../../data/local-catalog/celestial.sqlite",
-);
+// LOCAL_CATALOG_DB points the build at another file (for example a clone of
+// the working catalogue); CATALOG_CACHE_DIR moves the download cache.
+const dbPath = catalogBuildConfig.dbPath;
+
+// Network access with mirror fallback (CDS primary, then the CfA mirror) and
+// the download cache, shared by every loader below.
+const fetcher = createCatalogFetcher({ cacheDir: catalogBuildConfig.cacheDir });
+const { fetchVizierTsv } = fetcher;
 
 // URLs for Pro-Grade Catalogs
 const OPEN_NGC_URL =
@@ -46,10 +56,10 @@ const GAIA_MAG_LIMIT = 15;
 // galaxies are blueshifted), so those are left to the SIMBAD enrichment.
 const RC3_MIN_CZ_KM_S = 3000;
 
-// SIMBAD TAP endpoint, used ONLY at ingest time to backfill named DSO distances
-// from the mesDistance measurement table. SIMBAD is never queried at runtime
-// (the solve pipeline is local-only; see config.simbadEnabled).
-const SIMBAD_TAP_URL = "http://simbad.u-strasbg.fr/simbad/sim-tap/sync";
+// SIMBAD TAP is used ONLY at ingest time to backfill named DSO distances from
+// the mesDistance measurement table (through the fetcher's mirror list). It is
+// never queried at runtime (the solve pipeline is local-only; see
+// config.simbadEnabled).
 // Designations per SIMBAD batch query, and a polite pause between batches.
 const SIMBAD_DISTANCE_BATCH = 300;
 const SIMBAD_BATCH_PAUSE_MS = 800;
@@ -73,53 +83,15 @@ const GAIA_FETCH_CONCURRENCY = 6;
 // is retried with linear backoff before being given up on and skipped.
 const GAIA_TILE_MAX_ATTEMPTS = 3;
 
-// Retry budget for VizieR fetches. VizieR occasionally drops a connection
-// ("socket hang up") under load; a couple of retries with backoff turns those
-// transient failures into success instead of a whole catalog seeding 0 rows.
+// Retry budget for the bespoke fetches below (TAPVizieR, IAU-CSN), which have
+// no mirror. A couple of retries with backoff turns a transient "socket hang
+// up" into success instead of a whole catalog seeding 0 rows.
 const VIZIER_MAX_ATTEMPTS = 3;
 
 /**
- * Fetches a VizieR `asu-tsv` table and returns its non-comment data lines.
- * Mirrors the proven Sh2/ACO loaders: filters out comment (`#`), separator
- * (`-`), and blank lines so callers only see data rows. Transient network
- * failures are retried with linear backoff.
- *
- * @param {string} source - VizieR `-source` table id (e.g. "VII/237/pgc")
- * @param {string} out - Comma-separated `-out` column list
- * @param {number} [max=99999] - `-out.max` row cap
- * @returns {Promise<string[]>} Data lines (tab-separated)
- */
-async function fetchVizierTsv(source, out, max = 99999) {
-  let lastErr;
-  for (let attempt = 1; attempt <= VIZIER_MAX_ATTEMPTS; attempt++) {
-    try {
-      const response = await axios.get(
-        "https://vizier.cds.unistra.fr/viz-bin/asu-tsv",
-        {
-          params: { "-source": source, "-out": out, "-out.max": String(max) },
-          responseType: "text",
-          timeout: 300000,
-        },
-      );
-      return response.data
-        .split("\n")
-        .filter(
-          (l) => l && !l.startsWith("#") && !l.startsWith("-") && l.trim(),
-        );
-    } catch (err) {
-      lastErr = err;
-      if (attempt < VIZIER_MAX_ATTEMPTS) {
-        await new Promise((r) => setTimeout(r, attempt * 5000));
-      }
-    }
-  }
-  throw lastErr;
-}
-
-/**
- * Performs an `axios.get` with the same retry/backoff policy as VizieR fetches.
- * Used by the inline loaders (Hipparcos, Tycho) that issue bespoke requests not
- * covered by fetchVizierTsv, so a transient "socket hang up" no longer wipes a
+ * Performs an `axios.get` with a retry/backoff policy. Used by the inline
+ * loaders that issue bespoke requests with no mirror (the Tycho TAP join and
+ * the IAU star names), so a transient "socket hang up" no longer wipes a
  * catalog for the whole run.
  *
  * @param {string} url
@@ -142,125 +114,7 @@ async function axiosGetWithRetry(url, options) {
 }
 
 // Pass --rebuild (or REBUILD=1) to wipe everything and rebuild from scratch.
-const REBUILD =
-  process.argv.includes("--rebuild") || process.env.REBUILD === "1";
-
-/**
- * True when a previously-completed loader recorded itself in load_progress.
- * Always false under --rebuild so every source re-fetches.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {string} source
- * @returns {boolean}
- */
-function isLoaded(db, source) {
-  if (REBUILD) return false;
-  const row = db
-    .prepare("SELECT rows FROM load_progress WHERE source = ?")
-    .get(source);
-  return row != null;
-}
-
-/**
- * Records a loader as complete with its row count (idempotent upsert).
- *
- * @param {import('better-sqlite3').Database} db
- * @param {string} source
- * @param {number} rows
- */
-function markLoaded(db, source, rows) {
-  db.prepare(
-    `INSERT INTO load_progress (source, rows, completed_at)
-       VALUES (?, ?, datetime('now'))
-     ON CONFLICT(source) DO UPDATE SET rows = excluded.rows, completed_at = excluded.completed_at`,
-  ).run(source, rows);
-}
-
-/**
- * Deletes all rows owned by the given catalog tags. Used to clear stale/partial
- * data before a loader re-inserts, so re-runs never duplicate rows.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {string[]} tags
- */
-function clearCatalogs(db, tags) {
-  if (tags.length === 0) return;
-  const placeholders = tags.map(() => "?").join(",");
-  db.prepare(`DELETE FROM objects WHERE catalog IN (${placeholders})`).run(...tags);
-}
-
-/**
- * Skip-or-run wrapper for the expensive catalog loaders. Skips entirely when
- * the source is already recorded complete; otherwise clears the source's tags
- * (removing any partial rows from a prior crash), runs the loader, and records
- * completion with the resulting row count. A loader that legitimately yields 0
- * rows (e.g. a bad table id) is NOT marked complete, so it retries next run.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {string} source - Stable progress key
- * @param {string[]} tags - Catalog tags this loader owns
- * @param {() => Promise<number>} fn - Loader returning the number of rows inserted
- * @returns {Promise<boolean>} True when the loader actually ran (objects changed
- *   this run), false when skipped or it yielded 0 rows. Drives the R-tree rebuild.
- */
-async function runStep(db, source, tags, fn) {
-  if (isLoaded(db, source)) {
-    console.log(`✓ ${source} already loaded — skipping.`);
-    return false;
-  }
-  clearCatalogs(db, tags);
-  const n = await fn();
-  if (n > 0) {
-    markLoaded(db, source, n);
-    return true;
-  }
-  return false;
-}
-
-/**
- * Atomic, resumable loader for a single catalog. Skips entirely when already
- * recorded complete. Otherwise it fetches over the network FIRST (no DB writes),
- * then clears + inserts + marks-complete in ONE transaction — so a failed/empty
- * fetch leaves the prior rows intact, and an interrupted run rolls back cleanly.
- * A fetch that yields 0 rows is treated as a transient miss: prior rows are kept
- * and the source stays unmarked so it retries next run (no destructive clear).
- *
- * @param {import('better-sqlite3').Database} db
- * @param {import('better-sqlite3').Statement} insert - Shared object insert statement
- * @param {object} opts
- * @param {string} opts.source - Stable progress key (e.g. "openngc")
- * @param {string[]} opts.tags - Catalog tags this loader owns (cleared before reinsert)
- * @param {string} opts.label - Human label for log lines
- * @param {() => Promise<Array<Array>>} opts.fetchRows - Network+parse only; returns
- *   row tuples matching the `insert` column order. May throw on network failure.
- * @returns {Promise<boolean>} True when rows were (re)loaded this run, else false.
- */
-async function loadCatalog(db, insert, { source, tags, label, fetchRows }) {
-  if (isLoaded(db, source)) {
-    console.log(`✓ ${source} already loaded — skipping.`);
-    return false;
-  }
-  let rows;
-  try {
-    rows = await fetchRows();
-  } catch (err) {
-    console.warn(`${label} download failed (skipping):`, err.message);
-    return false;
-  }
-  if (rows.length === 0) {
-    console.warn(
-      `${label} returned 0 rows — keeping prior data, will retry next run.`,
-    );
-    return false;
-  }
-  db.transaction(() => {
-    clearCatalogs(db, tags);
-    for (const row of rows) insert.run(...row);
-    markLoaded(db, source, rows.length);
-  })();
-  console.log(`${label}: ${rows.length} rows loaded.`);
-  return true;
-}
+const REBUILD = catalogBuildConfig.rebuild;
 
 async function seed() {
   console.log("--- Master Seeder: Initializing Galactic Atlas ---");
@@ -271,7 +125,12 @@ async function seed() {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   }
 
+  console.log(`Catalog database: ${dbPath}`);
+  console.log(`Download cache:   ${catalogBuildConfig.cacheDir}`);
   const db = sqlite3(dbPath);
+  // A build touches index pages all over a multi-gigabyte file; the default
+  // page cache of a few megabytes would send every insert to the disk.
+  db.pragma(`cache_size = -${BUILD_PAGE_CACHE_KIB}`);
 
   // --rebuild starts from zero; otherwise the table (and prior progress)
   // persists so a re-run only fetches what is missing or stale.
@@ -418,20 +277,11 @@ async function seed() {
         label: "Sharpless Sh2 catalog",
         fetchRows: async () => {
           console.log("Downloading Sharpless Sh2 catalog from VizieR...");
-          const sh2Response = await axiosGetWithRetry(
-            "https://vizier.cds.unistra.fr/viz-bin/asu-tsv",
-            {
-              params: {
-                "-source": "VII/20/catalog",
-                "-out": "_RAJ2000,_DEJ2000,Sh2,Diam",
-                "-out.max": "9999",
-              },
-              responseType: "text",
-            },
+          const sh2Lines = await fetchVizierTsv(
+            "VII/20/catalog",
+            "_RAJ2000,_DEJ2000,Sh2,Diam",
+            9999,
           );
-          const sh2Lines = sh2Response.data
-            .split("\n")
-            .filter((l) => l && !l.startsWith("#") && !l.startsWith("-") && l.trim());
           const rows = [];
           for (const line of sh2Lines) {
             const cols = line.split("\t").map((c) => c.trim());
@@ -456,20 +306,11 @@ async function seed() {
         label: "Abell Galaxy Clusters (ACO)",
         fetchRows: async () => {
           console.log("Downloading Abell Galaxy Clusters (ACO) from VizieR...");
-          const acoResponse = await axiosGetWithRetry(
-            "https://vizier.cds.unistra.fr/viz-bin/asu-tsv",
-            {
-              params: {
-                "-source": "VII/110A/table3",
-                "-out": "_RAJ2000,_DEJ2000,ACO,m10,Diam",
-                "-out.max": "9999",
-              },
-              responseType: "text",
-            },
+          const acoLines = await fetchVizierTsv(
+            "VII/110A/table3",
+            "_RAJ2000,_DEJ2000,ACO,m10,Diam",
+            9999,
           );
-          const acoLines = acoResponse.data
-            .split("\n")
-            .filter((l) => l && !l.startsWith("#") && !l.startsWith("-") && l.trim());
           const rows = [];
           for (const line of acoLines) {
             const cols = line.split("\t").map((c) => c.trim());
@@ -498,21 +339,11 @@ async function seed() {
           console.log(
             "Downloading Hipparcos catalog for accurate HD star positions (~118k stars)...",
           );
-          const hipResponse = await axiosGetWithRetry(
-            "https://vizier.cds.unistra.fr/viz-bin/asu-tsv",
-            {
-              params: {
-                "-source": "I/239/hip_main",
-                "-out": "_RAJ2000,_DEJ2000,HD,Vmag,Plx",
-                "-out.max": "200000",
-              },
-              responseType: "text",
-              timeout: 300000,
-            },
+          const hipLines = await fetchVizierTsv(
+            "I/239/hip_main",
+            "_RAJ2000,_DEJ2000,HD,Vmag,Plx",
+            200000,
           );
-          const hipLines = hipResponse.data
-            .split("\n")
-            .filter((l) => l && !l.startsWith("#") && !l.startsWith("-") && l.trim());
           const rows = [];
           for (const line of hipLines) {
             const cols = line.split("\t").map((c) => c.trim());
@@ -688,8 +519,12 @@ async function seed() {
       .prepare("SELECT COUNT(*) as count FROM objects")
       .get().count;
     console.log(`Database Ready. Total Objects: ${count}`);
+    // A source that failed its download or its row minimum is still missing
+    // here: name it and exit non-zero so the gap cannot go unnoticed.
+    if (reportUnloadedSources(db).length > 0) process.exitCode = 1;
   } catch (err) {
     console.error("Seeding failed:", err.stack);
+    process.exitCode = 1;
   } finally {
     db.close();
   }
@@ -1126,12 +961,8 @@ async function seedSimbadDistances(db) {
     const inList = batch.map((n) => `'${n.replace(/'/g, "''")}'`).join(",");
     const adql = `SELECT i.id, d.dist, d.unit FROM mesDistance d JOIN ident i ON i.oidref = d.oidref WHERE i.id IN (${inList})`;
     try {
-      const res = await axios.get(SIMBAD_TAP_URL, {
-        params: { request: "doQuery", lang: "adql", format: "tsv", query: adql },
-        responseType: "text",
-        timeout: 120000,
-      });
-      for (const line of String(res.data).split("\n")) {
+      const body = await fetcher.querySimbadTap(adql);
+      for (const line of String(body).split("\n")) {
         const cols = line.split("\t").map((c) => c.replace(/"/g, "").trim());
         if (cols.length < 3) continue;
         const ly = measurementToLy(parseFloat(cols[1]), cols[2]);
