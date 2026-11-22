@@ -116,6 +116,21 @@ describe("findObjectsInRadius", () => {
     assert.equal(result[0].name, "NGC 1");
   });
 
+  it("drops a common name that is only an NGC/IC id, and keeps real common names", async () => {
+    // The catalogue's Messier rows carry the NGC id as commonName when the
+    // object has no popular name; that must not become the label.
+    const dao = makeDao([
+      { catalog: "M", name: "M 101", commonName: "NGC5457", type: "G", ra: 10, dec: 40, magnitude: 7.9 },
+      { catalog: "M", name: "M 25", commonName: "IC4725", type: "OCl", ra: 10.1, dec: 40, magnitude: 4.6 },
+      { catalog: "M", name: "M 31", commonName: "Andromeda Galaxy", type: "G", ra: 10.2, dec: 40, magnitude: 3.4 },
+    ]);
+    const result = await findObjectsInRadius(dao, { ra: 10, dec: 40, radiusDeg: 2, log });
+    const byName = Object.fromEntries(result.map((o) => [o.name, o.commonName]));
+    assert.equal(byName["M 101"], null);
+    assert.equal(byName["M 25"], null);
+    assert.equal(byName["M 31"], "Andromeda Galaxy");
+  });
+
   it("adds source: 'local' to every returned object", async () => {
     const row = { name: "NGC 5128", type: "G", ra: 201.37, dec: -43.02, magnitude: 6.84, sizeArcmin: 20 };
     const dao = makeDao([row]);
