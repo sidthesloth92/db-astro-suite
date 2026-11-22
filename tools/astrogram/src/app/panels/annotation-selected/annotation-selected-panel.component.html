@@ -65,6 +65,29 @@
           </div>
         </dba-ui-inspector-field>
       }
+      <!-- What the catalogues say about this object. Catalogue objects only:
+           a custom circle has no facts. A missing magnitude or distance says
+           so and gives the reason, instead of leaving a gap. -->
+      @if (facts().length > 0) {
+        <dl class="facts" data-testid="annotation-facts">
+          @for (fact of facts(); track fact.id) {
+            <div class="fact" [attr.data-fact]="fact.id">
+              <dt class="fact-label">{{ fact.label }}</dt>
+              <dd class="fact-body">
+                <span class="fact-value" [class.is-missing]="fact.reason !== undefined">{{
+                  fact.value
+                }}</span>
+                @if (fact.note) {
+                  &ngsp;<span class="fact-note">{{ fact.note }}</span>
+                }
+                @if (fact.reason) {
+                  &ngsp;<span class="fact-reason">{{ fact.reason }}</span>
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      }
     </dba-ui-inspector-section>
 
     <hr class="divider" aria-hidden="true" />

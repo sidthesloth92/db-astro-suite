@@ -224,6 +224,57 @@
   padding: 2px 8px;
 }
 
+/* Read-only facts of a catalogue object (magnitude, distance and so on). Laid
+   out on the same two-column grid as the inspector fields above it, so the
+   headings line up with "Label" and "Type". */
+.facts {
+  margin: 0;
+  padding: 2px 0 8px;
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 5px 18px;
+}
+
+.fact-label {
+  font: 400 11px/1.2 var(--db-font-ui);
+  color: var(--db-color-text-dim);
+}
+
+.fact-body {
+  margin: 0;
+  min-width: 0;
+  font: 500 12px/1.35 var(--db-font-ui);
+  color: var(--db-color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* A value the catalogues do not give reads quieter than a real one. */
+.fact-value.is-missing {
+  color: var(--db-color-text-dim);
+}
+
+/* How a distance is known: reads on after the value, in a quieter tone. */
+.fact-note {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--db-color-text-dim);
+}
+
+/* Why a value is missing: one muted line under it. */
+.fact-reason {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--db-color-text-faint);
+}
+
 /* Selectable name chip — click fills the label; active = current label.
    Small + tucked under the input so it reads as part of the Label field. */
 .name-chip {

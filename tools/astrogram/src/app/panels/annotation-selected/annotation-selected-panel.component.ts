@@ -12,11 +12,13 @@ import {
   tagIcon,
   targetIcon,
 } from '@db-astro-suite/ui';
+import type { AnnotationFact } from '../../models/annotation-fact.model';
 import type { AnnotationColorField, AnnotationKind } from '../../models/annotation-kind.model';
 import type { AnnotationStyle } from '../../models/annotation-settings.models';
 import type { ImageAnnotation } from '../../models/annotation.models';
 import { CardDataService } from '../../services/card-data.service';
 import { resolveAnnotationColor } from '../../utils/annotation-color.util';
+import { buildAnnotationFacts } from '../../utils/annotation-facts.util';
 import { ANNOTATION_KIND_LABELS } from '../../utils/annotation-kind.constants';
 import { classifyAnnotationKind } from '../../utils/annotation-kind.util';
 import { resolveAnnotationShowLabel } from '../../utils/annotation-label.util';
@@ -28,6 +30,8 @@ import { resolveAnnotationRadius } from '../../utils/annotation-star.util';
  * global Annotation Style panel (circle colour / thickness / opacity,
  * label colour / font size / opacity, show-magnitude) and layers in
  * the per-annotation extras: custom label, size override, delete.
+ * For a catalogue object it also lists what is known about it
+ * (magnitude, distance and so on) and says why a value is missing.
  *
  * Each override falls back to the matching `GlobalAnnotationSettings`
  * value when undefined, so the displayed slider/swatch always reflects
@@ -98,6 +102,17 @@ export class AnnotationSelectedPanelComponent {
   readonly kind = computed<AnnotationKind>(() => {
     const a = this.annotation();
     return a ? classifyAnnotationKind(a) : 'other';
+  });
+
+  /**
+   * Read-only facts of the selected catalogue object: magnitude and distance
+   * (or why one is missing), then size, morphology, redshift and whether it
+   * shows in the picture, when known. Empty for a custom circle and when
+   * nothing is selected.
+   */
+  readonly facts = computed<AnnotationFact[]>(() => {
+    const a = this.annotation();
+    return a ? buildAnnotationFacts(a, this.kind()) : [];
   });
 
   /** True when the selected object's kind has a colour of its own (every kind but `'other'`). */

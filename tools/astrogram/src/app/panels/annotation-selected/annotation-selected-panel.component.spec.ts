@@ -541,4 +541,212 @@ describe('AnnotationSelectedPanelComponent', () => {
       expect(revertChip()).toBeNull();
     });
   });
+
+  describe('facts list', () => {
+    /** A catalogue galaxy with everything the catalogues can say about it. */
+    const galaxy: ImageAnnotation = {
+      id: 'glade-1',
+      xPercent: 50,
+      yPercent: 50,
+      radiusDb: 12,
+      label: '2MASX J14030580+5414503',
+      name: '2MASX J14030580+5414503',
+      visible: true,
+      source: 'local',
+      catalog: 'GLADE',
+      type: 'G',
+      categories: ['Galaxy'],
+      aliases: [{ name: '2MASX J14030580+5414503' }, { name: 'PGC 50063' }],
+      magnitude: 14.2,
+      magnitudeBand: 'B',
+      distanceLy: 23_100_000,
+      distanceMethod: 'redshift',
+      sizeArcmin: 2.19,
+      morphType: 'SABc',
+      redshift: 0.0123,
+      isDetected: true,
+    };
+
+    let fixture: ComponentFixture<AnnotationSelectedPanelComponent>;
+    let root: HTMLElement;
+
+    function mount(annotation: ImageAnnotation): void {
+      svc.addAnnotation(annotation);
+      fixture = TestBed.createComponent(AnnotationSelectedPanelComponent);
+      fixture.detectChanges();
+      root = fixture.nativeElement;
+    }
+
+    function factsList(): HTMLElement | null {
+      return root.querySelector<HTMLElement>('dl[data-testid="annotation-facts"]');
+    }
+
+    /** Text with its whitespace collapsed, as a reader meets it. */
+    function textOf(element: Element | null | undefined): string {
+      return (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    /** The rows of the list as `[heading, text]` pairs, in document order. */
+    function rows(): [string, string][] {
+      return Array.from(factsList()?.querySelectorAll('.fact') ?? []).map((row) => [
+        textOf(row.querySelector('dt')),
+        textOf(row.querySelector('dd')),
+      ]);
+    }
+
+    /** The text of the row with the given heading, or undefined when it is not shown. */
+    function row(heading: string): string | undefined {
+      return rows().find(([label]) => label === heading)?.[1];
+    }
+
+    it('should list the facts of a catalogue object in a description list under Type', () => {
+      mount(galaxy);
+
+      const list = factsList();
+      expect(list?.tagName).toBe('DL');
+      expect(rows()).toEqual([
+        ['Magnitude', '14.2 (B band)'],
+        ['Distance', '23.1 million light-years from its redshift'],
+        ['Size', '2.2 arcminutes'],
+        ['Morphology', 'SABc'],
+        ['Redshift', 'z = 0.0123'],
+        ['In your picture', 'Detected'],
+      ]);
+
+      // The Type chips come before the facts, in the same Information section.
+      const typeChip = root.querySelector('.category-chip');
+      expect(typeChip).not.toBeNull();
+      const position = typeChip?.compareDocumentPosition(list as Node) ?? 0;
+      expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('should pair every heading with its value as a term and a description', () => {
+      mount(galaxy);
+
+      for (const fact of Array.from(factsList()?.querySelectorAll('.fact') ?? [])) {
+        expect(fact.querySelectorAll('dt').length).toBe(1);
+        expect(fact.querySelectorAll('dd').length).toBe(1);
+      }
+    });
+
+    it('should not show the facts list for a custom circle', () => {
+      mount({
+        id: 'custom-1',
+        xPercent: 50,
+        yPercent: 50,
+        radiusDb: 40,
+        label: 'Custom',
+        visible: true,
+        source: 'custom',
+      });
+
+      expect(factsList()).toBeNull();
+    });
+
+    it('should keep the full name in the label field and the name chips', () => {
+      mount(galaxy);
+
+      const input = root.querySelector<HTMLInputElement>('.label-input');
+      expect(input?.value).toBe('2MASX J14030580+5414503');
+      const chips = Array.from(root.querySelectorAll('.name-chip')).map((chip) => textOf(chip));
+      expect(chips).toEqual(['2MASX J14030580+5414503', 'PGC 50063']);
+    });
+
+    it('should say an estimated distance is about that far and how it was estimated', () => {
+      mount({ ...galaxy, distanceLy: 2_100_000_000, distanceMethod: 'photometric-redshift' });
+
+      expect(row('Distance')).toBe('about 2.1 billion light-years estimated from its colours');
+    });
+
+    it('should show a distance with no recorded method on its own', () => {
+      mount({ ...galaxy, distanceMethod: undefined });
+
+      expect(row('Distance')).toBe('23.1 million light-years');
+    });
+
+    it('should say "Not available" and why when a nebula has no magnitude', () => {
+      mount({
+        ...galaxy,
+        id: 'sh2',
+        label: 'Sh2-155',
+        name: 'Sh2-155',
+        catalog: 'Sh2',
+        type: 'HII',
+        magnitude: undefined,
+        magnitudeBand: undefined,
+      });
+
+      expect(row('Magnitude')).toBe(
+        'Not available Nebulae are spread out, so catalogues give no single brightness.',
+      );
+      expect(factsList()?.querySelector('[data-fact="magnitude"] .fact-value')?.classList).toContain(
+        'is-missing',
+      );
+    });
+
+    it('should say "Not measured" and why when a star has no distance', () => {
+      mount({
+        id: 'gaia',
+        xPercent: 50,
+        yPercent: 50,
+        radiusDb: 8,
+        label: 'Gaia DR3 1',
+        name: 'Gaia DR3 1',
+        visible: true,
+        source: 'local',
+        catalog: 'Gaia',
+        type: 'Star',
+        magnitude: 12.4,
+        magnitudeBand: 'G',
+      });
+
+      expect(rows()).toEqual([
+        ['Magnitude', '12.4 (G band)'],
+        ['Distance', 'Not measured Gaia could not measure a parallax for this star.'],
+      ]);
+    });
+
+    it('should say why both are missing when a galaxy has neither', () => {
+      mount({
+        ...galaxy,
+        magnitude: undefined,
+        magnitudeBand: undefined,
+        distanceLy: undefined,
+        distanceMethod: undefined,
+      });
+
+      expect(row('Magnitude')).toBe('Not available No brightness is listed for this object.');
+      expect(row('Distance')).toBe('Not measured No redshift has been measured for this galaxy.');
+    });
+
+    it('should leave Size, Morphology and Redshift out when the catalogue gives none', () => {
+      mount({ ...galaxy, sizeArcmin: undefined, morphType: undefined, redshift: undefined });
+
+      expect(rows().map(([heading]) => heading)).toEqual([
+        'Magnitude',
+        'Distance',
+        'In your picture',
+      ]);
+    });
+
+    it('should say "Not detected" for an object the server did not find in the picture', () => {
+      mount({ ...galaxy, isDetected: false });
+
+      expect(row('In your picture')).toBe('Not detected');
+    });
+
+    it('should leave "In your picture" out for an object the server did not measure', () => {
+      mount({ ...galaxy, isDetected: undefined });
+
+      expect(row('In your picture')).toBeUndefined();
+    });
+
+    it('should follow the selection to another object', () => {
+      mount(galaxy);
+      svc.addAnnotation({ ...galaxy, id: 'other', label: 'UGC 2826', magnitude: 11, magnitudeBand: 'V' });
+      fixture.detectChanges();
+
+      expect(row('Magnitude')).toBe('11.0 (V band)');
+    });
+  });
 });
