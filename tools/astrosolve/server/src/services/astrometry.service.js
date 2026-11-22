@@ -14,7 +14,9 @@ import {
 
 /**
  * Executes the local Astrometry.net CLI (solve-field) to plate solve an image, extracts coordinates
- * from the resulting .wcs file, and then aggressively cleans up all generated files.
+ * from the resulting .wcs file, and then cleans up every file the solver generated. The uploaded
+ * image itself is left in place: later steps of the pipeline still read it, and the route removes
+ * it when the request ends.
  *
  * @param {string} filePath - Absolute path to the uploaded image in the uploads directory
  * @param {Object} hints - Solving hints { pixel_size, focal_length, ra_hint, dec_hint }
@@ -118,21 +120,38 @@ export async function solveWithAstrometry(filePath, hints, log, signal) {
       );
     }
   } finally {
-    // Astrometry.net creates many intermediate files (*.axy, *.corr, *.match, etc).
-    // The easiest cleanup is simply matching the basename in the folder.
-    try {
-      const files = await fs.readdir(dirName);
-      for (const file of files) {
-        if (file.startsWith(baseName)) {
-          await fs.unlink(path.join(dirName, file)).catch(() => {});
-        }
+    await removeSolverByProducts(filePath, log);
+  }
+}
+
+/**
+ * Deletes the files solve-field left next to an upload. Astrometry.net creates
+ * many intermediate files (*.axy, *.corr, *.match, *.wcs, etc), all named after
+ * the upload, so the cleanup matches the base name in the folder. The uploaded
+ * image is the one file with that base name that is kept: the image
+ * measurement reads it after the solve, and the route deletes it when the
+ * request ends.
+ *
+ * @param {string} filePath - Absolute path to the uploaded image
+ * @param {Object} log - Fastify-compatible logger (request.log)
+ * @returns {Promise<void>} Never rejects; a failed cleanup is logged
+ */
+export async function removeSolverByProducts(filePath, log) {
+  const dirName = path.dirname(filePath);
+  const uploadName = path.basename(filePath);
+  const baseName = path.basename(filePath, path.extname(filePath));
+  try {
+    const files = await fs.readdir(dirName);
+    for (const file of files) {
+      if (file !== uploadName && file.startsWith(baseName)) {
+        await fs.unlink(path.join(dirName, file)).catch(() => {});
       }
-    } catch (cleanupErr) {
-      log.error(
-        { err: cleanupErr },
-        "Cleanup of astrometry intermediate files failed",
-      );
     }
+  } catch (cleanupErr) {
+    log.error(
+      { err: cleanupErr },
+      "Cleanup of astrometry intermediate files failed",
+    );
   }
 }
 

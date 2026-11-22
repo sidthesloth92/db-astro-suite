@@ -1,9 +1,16 @@
-import { describe, it } from "node:test";
+import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import {
   createAstrometryCommand,
   parseSolveFieldStdout,
+  removeSolverByProducts,
+  solveWithAstrometry,
 } from "./astrometry.service.js";
+import { AstrometryError } from "../models/errors.model.js";
+import { IC342_WCS_HEADER } from "../test/fixtures/ic342-wcs.fixture.js";
 import {
   FOV_SCALE_RANGES,
   FOV_PRESET,
@@ -136,5 +143,96 @@ describe("parseSolveFieldStdout", () => {
     assert.equal(r.field_center_ra, null);
     assert.equal(r.field_center_dec, null);
     assert.equal(r.pixel_scale_arcsec, null);
+  });
+});
+
+describe("solver cleanup", () => {
+  /** A logger that records the errors it is given. */
+  const log = {
+    errors: [],
+    info() {},
+    warn() {},
+    error(context, message) {
+      this.errors.push({ context, message });
+    },
+  };
+  let directory;
+  let uploadPath;
+
+  /**
+   * Writes a file into the test uploads directory.
+   *
+   * @param {string} name
+   * @param {string} [content]
+   * @returns {Promise<string>} Path of the file
+   */
+  async function plant(name, content = "x") {
+    const filePath = path.join(directory, name);
+    await fs.writeFile(filePath, content);
+    return filePath;
+  }
+
+  /**
+   * @returns {Promise<string[]>} Names of the files left in the directory, sorted
+   */
+  const remaining = async () => (await fs.readdir(directory)).sort();
+
+  beforeEach(async () => {
+    log.errors = [];
+    directory = await fs.mkdtemp(path.join(os.tmpdir(), "astrosolve-cleanup-"));
+    uploadPath = await plant("3f2c9a.jpg", "the uploaded picture");
+  });
+
+  afterEach(async () => {
+    await fs.rm(directory, { recursive: true, force: true });
+  });
+
+  it("removes the files the solver left behind and keeps the uploaded image", async () => {
+    for (const name of ["3f2c9a.axy", "3f2c9a.corr", "3f2c9a.match", "3f2c9a.rdls", "3f2c9a.solved", "3f2c9a.wcs", "3f2c9a-indx.xyls"]) {
+      await plant(name);
+    }
+    await removeSolverByProducts(uploadPath, log);
+    assert.deepEqual(await remaining(), ["3f2c9a.jpg"]);
+    assert.equal(await fs.readFile(uploadPath, "utf8"), "the uploaded picture");
+    assert.equal(log.errors.length, 0);
+  });
+
+  it("leaves the files of other uploads alone", async () => {
+    await plant("3f2c9a.axy");
+    await plant("77b1e0.png");
+    await plant("77b1e0.axy");
+    await removeSolverByProducts(uploadPath, log);
+    assert.deepEqual(await remaining(), ["3f2c9a.jpg", "77b1e0.axy", "77b1e0.png"]);
+  });
+
+  it("logs a failed cleanup instead of throwing", async () => {
+    await removeSolverByProducts(path.join(directory, "no-such-folder", "3f2c9a.jpg"), log);
+    assert.equal(log.errors.length, 1);
+    assert.equal(log.errors[0].message, "Cleanup of astrometry intermediate files failed");
+  });
+
+  it("keeps the uploaded image after a solve, whether it succeeds or fails", async () => {
+    // A .wcs next to the upload stands in for the solver's output: on a
+    // machine without solve-field the command fails at once and the service
+    // reads this file; with solve-field installed the fake picture cannot be
+    // solved and the service throws AstrometryError. Either way the cleanup
+    // in `finally` runs, which is what this test is about.
+    await plant("3f2c9a.wcs", IC342_WCS_HEADER);
+    await plant("3f2c9a.axy");
+    await plant("3f2c9a.corr");
+
+    let result = null;
+    try {
+      result = await solveWithAstrometry(uploadPath, {}, log);
+    } catch (err) {
+      assert.ok(err instanceof AstrometryError, `unexpected error: ${err}`);
+    }
+
+    assert.deepEqual(await remaining(), ["3f2c9a.jpg"]);
+    assert.equal(await fs.readFile(uploadPath, "utf8"), "the uploaded picture");
+    if (result) {
+      assert.equal(result.status, "success");
+      assert.equal(result.wcsData, IC342_WCS_HEADER);
+    }
   });
 });
