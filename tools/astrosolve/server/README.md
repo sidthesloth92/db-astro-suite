@@ -29,6 +29,33 @@ All configuration is supplied via environment variables. The table below documen
 | `ASTROSOLVE_RATE_LIMIT_WINDOW`        | `1 minute`              | Rate-limit time window (e.g. `30 seconds`, `1 minute`)                                    |
 | `ASTROSOLVE_HEALTH_RATE_LIMIT_MAX`    | `30`                    | Max requests per IP per minute on the health check (`GET /`)                              |
 | `ASTROSOLVE_HEALTH_RATE_LIMIT_WINDOW` | `1 minute`              | Rate-limit time window for the health check endpoint                                      |
+| `ASTROSOLVE_MEASURE_ENABLED`          | `true`                  | Set to `false` to switch off the image measurement (see [Image Measurement](#image-measurement)) |
+| `ASTROSOLVE_MEASURE_TIMEOUT_MS`       | `5000`                  | Hard time limit of the image measurement of one solve, in milliseconds                   |
+
+## Image Measurement
+
+A solved field holds more catalogued galaxies than the exposure shows. After the plate solve the server therefore looks at the uploaded picture itself and reports, for each small galaxy and quasar, whether light is really there.
+
+What a solve response carries:
+
+- every object has `position: { x, y }`, its place in the picture as fractions of the width and height (origin top-left, y downward). Objects of the search circle that are not in the picture are no longer returned; a large object that overlaps the picture from outside is kept.
+- every object has `visibility`: `{ snr, confirmed }` when it was measured, `null` when it was not. `snr` is the excess brightness over the local sky in units of the local noise (`null` when the object sits under a masked star), and `confirmed` says whether it exceeds what empty sky reaches in the same picture.
+- `details.measurement` is `{ status, durationMs, measured, confirmed }`. `status` is `measured`, `skipped` (the picture could not be decoded), `failed`, `timeout` or `disabled`.
+
+How it works:
+
+1. The upload is decoded with `sharp` to a greyscale working image (long side at most 2,500 px, never enlarged).
+2. A disc is masked around every catalogued star, larger for brighter stars.
+3. At each galaxy or quasar up to 32 px across, the mean brightness in an aperture is compared with the median of a surrounding annulus.
+4. The same statistic at 6,000 random positions of the picture gives its empty-sky level. An object is confirmed when it exceeds the 99th percentile of that level (never less than 3).
+
+Larger objects (the main galaxy of a frame, nebulae, clusters) and stars are not measured and are returned as before.
+
+The measurement runs in a worker thread and can never fail or hold up a solve: on an error or when the time limit passes, the objects are returned as usual with `visibility: null` and the status says why. Typical cost is 0.2 to 0.6 s per solve.
+
+Known limit: the star mask can only hold the stars of the local catalogue, which stops at magnitude 15. In a field rich in fainter stars, or filled by one large galaxy, random positions are often bright, the empty-sky level is high, and a faint galaxy that is visible in the picture can be reported as not confirmed.
+
+Each solve event records `measure_status`, `measure_duration_ms`, `objects_measured` and `objects_confirmed`; the thresholds of the picture are in the `diagnostics` column.
 
 ## Local Development
 

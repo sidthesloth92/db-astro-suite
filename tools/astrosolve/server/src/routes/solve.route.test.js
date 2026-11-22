@@ -591,7 +591,7 @@ describe("POST /api/v1/solve", () => {
       });
     };
 
-    it("200 — sends details.measurement and the position and visibility of each object", async () => {
+    it("200: sends details.measurement and the position and visibility of each object", async () => {
       const galaxy = new CatalogObject("PGC 166076", "G", 55.8725, 68.041, null, "local", "PGC", "PGC166076", null, 0.4);
       const star = new CatalogObject("HD 1", "Star", 55.9, 68.0, 8.2, "local", "HIP", "HD1");
       const fakeResult = buildFakeSolveResult({
@@ -628,7 +628,7 @@ describe("POST /api/v1/solve", () => {
       assert.equal(typeof body.details.metadata.wcs, "string");
     });
 
-    it("200 — a measurement that timed out still answers with the objects", async () => {
+    it("200: a measurement that timed out still answers with the objects", async () => {
       const fakeResult = buildFakeSolveResult();
       fakeResult.measurement = new MeasurementSummary("timeout", 5003);
       app = await buildTestApp({
