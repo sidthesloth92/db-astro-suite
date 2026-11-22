@@ -89,6 +89,12 @@ export const DSO_MERGE_BASE_DEG = 10 / 3600;
  */
 export const DSO_MERGE_SIZE_FRACTION = 0.25;
 
+/** Catalog code of the OpenNGC rows (NGC and IC objects). */
+export const OPEN_NGC_CATALOG = "NGC/IC";
+
+/** Catalog code of the Messier cross-reference rows. */
+export const MESSIER_CATALOG = "M";
+
 /**
  * Catalog code of the bulk galaxy survey rows (HyperLEDA / PGC). A wide field
  * holds thousands of them, so they are queried as their own ranked, capped

@@ -22,6 +22,8 @@ export const DEFAULT_CATALOG_CACHE_DIR = "data/local-catalog/cache";
 export const CATALOG_SOURCE_KEYS = Object.freeze({
   /** HyperLEDA galaxies read from the live `meandata` table. */
   hyperLeda: "hyperleda_v2",
+  /** OpenNGC and Messier galaxy rows filled from their HyperLEDA row. */
+  ngcFromHyperLeda: "ngc_from_hyperleda_v1",
   /** The spatial indexes, rebuilt after any source changed the objects. */
   spatialIndexes: "spatial_indexes_v1",
 });
@@ -39,7 +41,9 @@ export const SUPERSEDED_SOURCE_KEYS = Object.freeze({
  * that returns fewer fails its step loudly and is retried on the next run, so
  * a truncated download or an error page can never pass for a full catalogue.
  * The legacy sources sit a few percent under the counts of the last full
- * build; a source that is not listed only has to return one row.
+ * build; a source that is not listed only has to return one row. For the
+ * cross-fill of the OpenNGC and Messier galaxies the count is the number of
+ * rows that found their HyperLEDA galaxy, whether or not anything was missing.
  */
 export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   openngc: 13_000,
@@ -55,6 +59,7 @@ export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   clusters: 2_900,
   globulars: 40,
   [CATALOG_SOURCE_KEYS.hyperLeda]: 3_300_000,
+  [CATALOG_SOURCE_KEYS.ngcFromHyperLeda]: 8_000,
   milliquas: 900_000,
 });
 
@@ -145,3 +150,19 @@ export const HYPERLEDA_QUERY = Object.freeze({
 
 /** The only HyperLEDA `objtype` that is stored: a single galaxy. */
 export const HYPERLEDA_GALAXY_TYPE = "G";
+
+/**
+ * Columns the galaxy cross-fill reads on the HyperLEDA row and may set on the
+ * OpenNGC or Messier row of the same galaxy.
+ */
+export const GALAXY_CROSS_FILL_COLUMNS = Object.freeze([
+  "magnitude",
+  "magBand",
+  "distanceLy",
+  "distanceMethod",
+  "redshift",
+  "morphType",
+  "axisRatio",
+  "positionAngle",
+  "flags",
+]);

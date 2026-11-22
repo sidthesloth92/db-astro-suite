@@ -18,6 +18,7 @@ import { FAMOUS_DISTANCE_BY_KEY } from "./famous-object-distances.constants.mjs"
 import { catalogBuildConfig } from "./catalog-build.config.mjs";
 import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
 import { ensureCatalogSchema } from "./catalog-schema.util.mjs";
+import { crossFillGalaxiesFromHyperLeda } from "./galaxy-crossfill.loader.mjs";
 import { loadHyperLeda } from "./hyperleda.loader.mjs";
 import {
   loadCatalog,
@@ -479,6 +480,12 @@ async function seed() {
       (await runStep(db, "curated_distances", [], () =>
         Promise.resolve(seedCuratedDistances(db)),
       )) || changed;
+
+    // Fill what the OpenNGC and Messier galaxy rows still lack (magnitude,
+    // distance, redshift, morphology, shape) from their HyperLEDA row. Runs
+    // after SIMBAD and the curated table, so those keep the last word on
+    // distances: only values that are still missing are filled.
+    changed = (await crossFillGalaxiesFromHyperLeda(db)) || changed;
 
     // --- Gaia DR3 G≤15 stars (~37M) ---
     // Gaia tracks completed tiles itself, so it resumes a partial sweep rather
