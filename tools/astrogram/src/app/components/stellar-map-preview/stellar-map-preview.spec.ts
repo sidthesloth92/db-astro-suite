@@ -90,6 +90,7 @@ const MINIMAL_MAP_DATA: StellarMapData = {
   annotations: [],
   filters: {
     onlyNamed: false,
+    onlyDetected: true,
     showMessier: true,
     showNGC: true,
     showIC: true,
@@ -676,6 +677,49 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
     });
   });
 
+  describe('"In my image only" filter', () => {
+    /** A catalogued galaxy the server looked for in the picture and did not find. */
+    const FAINT_GALAXY: ImageAnnotation = { ...SURVEY_GALAXY, id: 'faint', isDetected: false };
+    /** A catalogued galaxy the server found in the picture. */
+    const SEEN_GALAXY: ImageAnnotation = { ...SURVEY_GALAXY, id: 'seen', isDetected: true };
+
+    function seed(onlyDetected: boolean): void {
+      mockDataService.stellarMapData.update((d) => ({
+        ...d,
+        filters: { ...d.filters, onlyDetected },
+        annotations: [NAMED_GALAXY, SEEN_GALAXY, FAINT_GALAXY, NAMED_STAR, makeAnnotation('custom-1')],
+      }));
+    }
+
+    it('should hide the objects that do not show in the picture while it is on', () => {
+      const component = mountComponent();
+      seed(true);
+
+      const ids = component.visibleAnnotations().map((a) => a.id);
+      expect(ids).toEqual(['ngc', 'seen', 'vega', 'custom-1']);
+      expect(component.visibleCount()).toBe(4);
+    });
+
+    it('should bring them back once it is switched off', () => {
+      const component = mountComponent();
+      seed(false);
+
+      const ids = component.visibleAnnotations().map((a) => a.id);
+      expect(ids).toEqual(['ngc', 'seen', 'faint', 'vega', 'custom-1']);
+      expect(component.visibleCount()).toBe(5);
+    });
+
+    it('should never hide objects the server did not measure', () => {
+      const component = mountComponent();
+      seed(true);
+
+      const ids = component.visibleAnnotations().map((a) => a.id);
+      expect(ids).toContain('ngc');
+      expect(ids).toContain('vega');
+      expect(ids).toContain('custom-1');
+    });
+  });
+
   describe('anonymous field stars', () => {
     function seed(patch: Partial<StellarMapData> = {}): void {
       mockDataService.stellarMapData.update((d) => ({
@@ -1200,6 +1244,16 @@ describe('StellarMapPreviewComponent rendered markers', () => {
 
     expect(label('gaia')?.textContent).toContain('Gaia DR3 1');
     expect(marker('gaia').classList.contains('selected')).toBeTrue();
+  });
+
+  it('should not draw an object that does not show in the picture until "In my image only" is off', () => {
+    render([NAMED_GALAXY, { ...SURVEY_GALAXY, isDetected: false }]);
+    expect(markers().map((el) => el.dataset['annotationId'])).toEqual(['ngc']);
+
+    data.stellarMapData.update((d) => ({ ...d, filters: { ...d.filters, onlyDetected: false } }));
+    fixture.detectChanges();
+
+    expect(markers().map((el) => el.dataset['annotationId'])).toEqual(['ngc', 'pgc']);
   });
 
   // The image exporter captures this same DOM, so what is asserted here is

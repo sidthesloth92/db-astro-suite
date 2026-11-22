@@ -15,7 +15,9 @@ import { classifyStar } from './annotation-star.util';
 
 /**
  * Whether an annotation passes the filter panel and is drawn on the map.
- * Custom circles follow their own visibility flag. Stars are governed solely
+ * Custom circles follow their own visibility flag. Every catalogue object
+ * first passes the "In my image only" gate, which drops the ones the server
+ * looked for in the picture and did not find. Stars are then governed solely
  * by the Stars section (the three star toggles plus the magnitude limit).
  * Deep-sky objects pass through the "Named objects only" gate and then the
  * catalogue and type toggles. The type-code sets are shared with the per-kind
@@ -27,6 +29,14 @@ import { classifyStar } from './annotation-star.util';
 export function isAnnotationShown(ann: ImageAnnotation, f: AnnotationFilters): boolean {
   if (ann.source === 'custom') {
     return ann.visible;
+  }
+
+  // "In my image only" gate: drop an object the server measured and did not
+  // find. An object it did not measure (`isDetected` undefined) always
+  // passes. Only an explicit `false` switches the gate off, so a filter state
+  // that lacks the key behaves as on.
+  if (f.onlyDetected !== false && ann.isDetected === false) {
+    return false;
   }
 
   const type = (ann.type ?? '').toUpperCase();

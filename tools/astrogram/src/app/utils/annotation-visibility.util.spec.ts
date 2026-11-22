@@ -5,6 +5,7 @@ import { filterShownAnnotations, isAnnotationShown } from './annotation-visibili
 /** Every toggle on, "Named objects only" off, and a generous magnitude limit. */
 const ALL_ON: AnnotationFilters = {
   onlyNamed: false,
+  onlyDetected: true,
   showMessier: true,
   showNGC: true,
   showIC: true,
@@ -58,6 +59,69 @@ describe('isAnnotationShown', () => {
 
       expect(isAnnotationShown(circle, everythingOff)).toBeTrue();
       expect(isAnnotationShown({ ...circle, visible: false }, ALL_ON)).toBeFalse();
+    });
+  });
+
+  describe('"In my image only"', () => {
+    const notDetected = makeAnnotation({ id: 'faint', isDetected: false });
+    const detected = makeAnnotation({ id: 'seen', isDetected: true });
+    const notMeasured = makeAnnotation({ id: 'unmeasured' });
+
+    it('should hide an object the server looked for and did not find while it is on', () => {
+      expect(isAnnotationShown(notDetected, ALL_ON)).toBeFalse();
+    });
+
+    it('should show that object again once it is switched off', () => {
+      expect(isAnnotationShown(notDetected, withFilters({ onlyDetected: false }))).toBeTrue();
+    });
+
+    it('should show an object the server found, on or off', () => {
+      expect(isAnnotationShown(detected, ALL_ON)).toBeTrue();
+      expect(isAnnotationShown(detected, withFilters({ onlyDetected: false }))).toBeTrue();
+    });
+
+    it('should never hide an object the server did not measure', () => {
+      const unmeasured: ImageAnnotation[] = [
+        notMeasured,
+        makeAnnotation({ type: 'HII', label: 'Sh2-155', name: 'Sh2-155', catalog: 'Sh2' }),
+        makeAnnotation({ type: 'OCl', label: 'NGC 869', name: 'NGC 869', catalog: 'NGC/IC' }),
+        makeAnnotation({ type: 'Star', label: 'Vega', name: '* alf Lyr', commonName: 'Vega', magnitude: 0 }),
+        makeAnnotation({ type: 'QSO', label: 'Quasar 1', name: 'Quasar 1' }),
+      ];
+      for (const annotation of unmeasured) {
+        expect(isAnnotationShown(annotation, ALL_ON)).withContext(annotation.label).toBeTrue();
+      }
+    });
+
+    it('should hide a not-detected object whatever the catalogue and type toggles say', () => {
+      const messier = makeAnnotation({ label: 'M 81', name: 'M 81', catalog: 'M', isDetected: false });
+      const quasar = makeAnnotation({ type: 'QSO', label: 'Quasar 1', name: 'Quasar 1', isDetected: false });
+
+      expect(isAnnotationShown(messier, ALL_ON)).toBeFalse();
+      expect(isAnnotationShown(quasar, ALL_ON)).toBeFalse();
+    });
+
+    it('should still apply the type toggles once it is switched off', () => {
+      const off = withFilters({ onlyDetected: false, showGalaxies: false });
+      expect(isAnnotationShown(notDetected, off)).toBeFalse();
+    });
+
+    it('should still apply "Named objects only" to a detected object', () => {
+      expect(isAnnotationShown(detected, withFilters({ onlyNamed: true }))).toBeFalse();
+    });
+
+    it('should leave custom circles alone', () => {
+      const circle = makeAnnotation({ source: 'custom', type: undefined, label: 'Custom' });
+      expect(isAnnotationShown(circle, ALL_ON)).toBeTrue();
+    });
+
+    it('should count as on for a filter state saved before the key existed', () => {
+      const { onlyDetected: _removed, ...older } = ALL_ON;
+      // An older saved state lacks the key, which the type cannot express.
+      const legacy = older as AnnotationFilters;
+
+      expect(isAnnotationShown(notDetected, legacy)).toBeFalse();
+      expect(isAnnotationShown(notMeasured, legacy)).toBeTrue();
     });
   });
 
@@ -221,5 +285,21 @@ describe('filterShownAnnotations', () => {
 
   it('should return an empty list for an empty map', () => {
     expect(filterShownAnnotations([], ALL_ON)).toEqual([]);
+  });
+
+  it('should drop the objects that do not show in the picture, by default', () => {
+    const annotations = [
+      makeAnnotation({ id: 'seen', isDetected: true }),
+      makeAnnotation({ id: 'faint', isDetected: false }),
+      makeAnnotation({ id: 'unmeasured' }),
+    ];
+
+    expect(filterShownAnnotations(annotations, ALL_ON).map((a) => a.id)).toEqual([
+      'seen',
+      'unmeasured',
+    ]);
+    expect(
+      filterShownAnnotations(annotations, withFilters({ onlyDetected: false })).map((a) => a.id),
+    ).toEqual(['seen', 'faint', 'unmeasured']);
   });
 });

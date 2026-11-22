@@ -249,6 +249,10 @@ describe('CardDataService', () => {
       expect(service.stellarMapData().filters.onlyNamed).toBeFalse();
     });
 
+    it('should hide objects that do not show in the picture by default', () => {
+      expect(service.stellarMapData().filters.onlyDetected).toBeTrue();
+    });
+
     it('should keep anonymous field stars and quasars off by default', () => {
       const filters = service.stellarMapData().filters;
       expect(filters.showFieldStars).toBeFalse();

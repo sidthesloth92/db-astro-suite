@@ -111,6 +111,88 @@ describe('AnnotationFiltersPanelComponent', () => {
     });
   });
 
+  describe('"In my image only"', () => {
+    let fixture: ComponentFixture<AnnotationFiltersPanelComponent>;
+    let root: HTMLElement;
+
+    /** A toggle tile of the panel, found by its visible label. */
+    function tile(label: string): HTMLButtonElement {
+      const found = Array.from(root.querySelectorAll<HTMLButtonElement>('button.check')).find(
+        (button) => button.textContent?.trim() === label,
+      );
+      if (!found) {
+        throw new Error(`No tile labelled "${label}"`);
+      }
+      return found;
+    }
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
+      fixture.detectChanges();
+      root = fixture.nativeElement;
+    });
+
+    afterEach(() => {
+      fixture.destroy();
+      document.querySelectorAll('[role="tooltip"]').forEach((tip) => tip.remove());
+    });
+
+    it('should be on by default', () => {
+      expect(svc.stellarMapData().filters.onlyDetected).toBeTrue();
+      expect(tile('In my image only').classList.contains('is-on')).toBeTrue();
+      expect(tile('In my image only').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('should sit in the Display section right after "Named objects only"', () => {
+      const labels = Array.from(
+        root.querySelectorAll('dba-ui-inspector-section')[0].querySelectorAll('button.check'),
+      ).map((button) => button.textContent?.trim());
+
+      expect(labels).toEqual([
+        'Show labels',
+        'Show magnitudes',
+        'Show distance',
+        'Named objects only',
+        'In my image only',
+      ]);
+    });
+
+    it('should switch the filter off when clicked, and on again on a second click', () => {
+      tile('In my image only').click();
+      fixture.detectChanges();
+
+      expect(svc.stellarMapData().filters.onlyDetected).toBeFalse();
+      expect(tile('In my image only').classList.contains('is-on')).toBeFalse();
+      expect(tile('In my image only').getAttribute('aria-pressed')).toBe('false');
+
+      tile('In my image only').click();
+      fixture.detectChanges();
+
+      expect(svc.stellarMapData().filters.onlyDetected).toBeTrue();
+      expect(tile('In my image only').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('should leave every other filter as it is', () => {
+      const before = svc.stellarMapData().filters;
+
+      tile('In my image only').click();
+
+      expect(svc.stellarMapData().filters).toEqual({ ...before, onlyDetected: false });
+    });
+
+    it('should explain what it hides in its tooltip', () => {
+      const button = tile('In my image only');
+
+      // A touch tap opens the tooltip at once (there is no hover on a phone).
+      button.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
+      button.dispatchEvent(new MouseEvent('click'));
+
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+        'Hide faint galaxies and quasars that the catalogue lists here but that do not show in your picture.',
+      );
+    });
+  });
+
   describe('field star labels', () => {
     let fixture: ComponentFixture<AnnotationFiltersPanelComponent>;
     let root: HTMLElement;

@@ -28,6 +28,7 @@ const emptyMap: StellarMapData = {
   annotations: [],
   filters: {
     onlyNamed: false,
+    onlyDetected: true,
     showMessier: true,
     showNGC: true,
     showIC: true,

@@ -87,6 +87,10 @@ export class CardDataService {
       // Off by default: most galaxies in a frame only have a survey number
       // (PGC), and hiding them left users unable to find them.
       onlyNamed: false,
+      // On by default: a catalogued galaxy or quasar that left no light in
+      // the picture is clutter. It never hides an object the server did not
+      // measure.
+      onlyDetected: true,
       showMessier: true,
       showNGC: true,
       showIC: true,

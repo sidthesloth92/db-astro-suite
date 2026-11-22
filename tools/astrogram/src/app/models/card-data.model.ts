@@ -123,6 +123,16 @@ export interface AnnotationFilters {
    * governed solely by the star toggles and the magnitude limit below.
    */
   onlyNamed: boolean;
+  /**
+   * "In my image only": when true, objects the server looked for in the
+   * uploaded picture and did not find (`isDetected === false`) are hidden.
+   * Objects the server did not measure (`isDetected` undefined: stars,
+   * nebulae, clusters, large objects, and everything from an older server)
+   * are never hidden by it. Applied before the catalogue and type filters,
+   * like `onlyNamed`. On by default, and a state that lacks the key counts
+   * as on.
+   */
+  onlyDetected: boolean;
   // Catalogs
   showMessier: boolean;
   showNGC: boolean;

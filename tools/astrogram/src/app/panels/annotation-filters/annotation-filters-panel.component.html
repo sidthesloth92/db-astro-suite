@@ -62,6 +62,23 @@
         </span>
         <span class="lbl">Named objects only</span>
       </button>
+      <button
+        type="button"
+        class="check"
+        [class.is-on]="filters().onlyDetected"
+        [attr.aria-pressed]="filters().onlyDetected"
+        [dbaTooltip]="
+          'Hide faint galaxies and quasars that the catalogue lists here but that do not show in your picture.'
+        "
+        (click)="toggle('onlyDetected')"
+      >
+        <span class="box">
+          @if (filters().onlyDetected) {
+            <dba-ui-icon [def]="checkIcon" [size]="9" />
+          }
+        </span>
+        <span class="lbl">In my image only</span>
+      </button>
     </div>
   </dba-ui-inspector-section>
 
