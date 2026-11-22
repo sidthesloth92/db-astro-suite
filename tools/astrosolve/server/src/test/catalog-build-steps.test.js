@@ -231,6 +231,7 @@ describe("legacy step runners and the row minimum", () => {
 
   it("loadCatalog loads and records a source that reaches its minimum", async () => {
     const db = makeDb();
+    markLoaded(db, CATALOG_SOURCE_KEYS.spatialIndexes, 0);
     const rows = Array.from({ length: CATALOG_SOURCE_MIN_ROWS.sh2 }, (_, i) => ["Sh2", `Sh2 ${i + 1}`]);
     const changed = await loadCatalog(db, insertTuple(db), {
       source: "sh2",
@@ -241,6 +242,8 @@ describe("legacy step runners and the row minimum", () => {
     assert.equal(changed, true);
     assert.equal(namesOf(db, "Sh2").length, CATALOG_SOURCE_MIN_ROWS.sh2);
     assert.equal(hasProgress(db, "sh2"), true);
+    // New rows, new ids: the spatial indexes are stale.
+    assert.equal(hasProgress(db, CATALOG_SOURCE_KEYS.spatialIndexes), false);
   });
 
   it("runStep does not record a source that stays below its minimum", async () => {
@@ -256,9 +259,19 @@ describe("legacy step runners and the row minimum", () => {
 
   it("runStep still records an unlisted source on its first row", async () => {
     const db = makeDb();
+    markLoaded(db, CATALOG_SOURCE_KEYS.spatialIndexes, 0);
     const changed = await runStep(db, "curated_distances", [], async () => 25);
     assert.equal(changed, true);
     assert.equal(hasProgress(db, "curated_distances"), true);
+    assert.equal(hasProgress(db, CATALOG_SOURCE_KEYS.spatialIndexes), false);
+  });
+
+  it("a skipped legacy step leaves the spatial indexes marked as current", async () => {
+    const db = makeDb();
+    markLoaded(db, "clusters", 3006);
+    markLoaded(db, CATALOG_SOURCE_KEYS.spatialIndexes, 0);
+    assert.equal(await runStep(db, "clusters", ["OCL"], async () => 1), false);
+    assert.equal(hasProgress(db, CATALOG_SOURCE_KEYS.spatialIndexes), true);
   });
 
   it("runStep leaves an unlisted source unrecorded and silent when it yields nothing", async () => {

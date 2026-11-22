@@ -14,6 +14,10 @@ import {
   normalizeName,
 } from "../../src/utils/designation-key.util.js";
 import { BUILD_PAGE_CACHE_KIB } from "../../src/constants/catalog-build.constants.js";
+import {
+  LEGACY_SPATIAL_TABLE,
+  SPATIAL_TIER_TABLES,
+} from "../../src/constants/catalog.constants.js";
 import { FAMOUS_DISTANCE_BY_KEY } from "./famous-object-distances.constants.mjs";
 import { catalogBuildConfig } from "./catalog-build.config.mjs";
 import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
@@ -21,6 +25,7 @@ import { ensureCatalogSchema } from "./catalog-schema.util.mjs";
 import { crossFillGalaxiesFromHyperLeda } from "./galaxy-crossfill.loader.mjs";
 import { loadHyperLeda } from "./hyperleda.loader.mjs";
 import { loadMilliquas } from "./milliquas.loader.mjs";
+import { buildSpatialIndexes } from "./spatial-index.util.mjs";
 import {
   loadCatalog,
   reportUnloadedSources,
@@ -133,9 +138,10 @@ async function seed() {
   // --rebuild starts from zero; otherwise the table (and prior progress)
   // persists so a re-run only fetches what is missing or stale.
   if (REBUILD) {
+    const spatialTables = [LEGACY_SPATIAL_TABLE, ...Object.values(SPATIAL_TIER_TABLES)];
     db.exec(`
       DROP TABLE IF EXISTS objects;
-      DROP TABLE IF EXISTS objects_rtree;
+      ${spatialTables.map((table) => `DROP TABLE IF EXISTS ${table};`).join("\n      ")}
       DROP TABLE IF EXISTS load_progress;
       DROP TABLE IF EXISTS gaia_tiles;
     `);
@@ -493,12 +499,12 @@ async function seed() {
     // than restarting; no runStep wrapper needed.
     changed = (await seedGaia(db, insert)) || changed;
 
-    // Spatial index over point positions, so the runtime DAO can prefilter a
-    // cone with the R-tree instead of scanning the full table — essential at
-    // ~38M rows. Point objects use a degenerate box (min==max) per axis.
-    // Rebuilt whenever any catalog actually (re)loaded this run, so id churn
-    // from a refreshed catalog can never leave the index pointing at stale ids.
-    buildRtreeIndex(db, { changed });
+    // Spatial indexes over point positions, so the runtime DAO can prefilter a
+    // cone with an R-tree instead of scanning the full table (essential at
+    // ~40M rows). Three tiers: stars, bright deep-sky, faint deep-sky. Rebuilt
+    // whenever any catalog actually (re)loaded this run, so id churn from a
+    // refreshed catalog can never leave an index pointing at stale ids.
+    buildSpatialIndexes(db, { changed, rebuild: REBUILD });
 
     const count = db
       .prepare("SELECT COUNT(*) as count FROM objects")
@@ -513,66 +519,6 @@ async function seed() {
   } finally {
     db.close();
   }
-}
-
-/**
- * (Re)builds the R-tree spatial index over object positions.
- *
- * The build is **atomic and verified**: the DROP + CREATE + bulk INSERT run in
- * a single transaction, so an interrupted run rolls back and leaves the prior
- * index intact rather than a half-filled, ID-mismatched one. After building it
- * confirms the R-tree row count equals the number of objects with coordinates;
- * only then is it skippable on the next run. If a prior run left a stale index
- * (row counts disagree), it is rebuilt.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {object} [opts]
- * @param {boolean} [opts.changed=false] - True when a catalog actually (re)loaded
- *   this run. Forces a rebuild even if the row count is unchanged, because a
- *   reloaded catalog churns object ids and a count-only check would otherwise
- *   skip and leave the index pointing at deleted ids.
- */
-function buildRtreeIndex(db, { changed = false } = {}) {
-  const objectsWithCoords = db
-    .prepare("SELECT COUNT(*) n FROM objects WHERE ra IS NOT NULL AND dec IS NOT NULL")
-    .get().n;
-
-  const hasRtree = db
-    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='objects_rtree'")
-    .get();
-  if (hasRtree && !REBUILD && !changed) {
-    const rtreeRows = db.prepare("SELECT COUNT(*) n FROM objects_rtree").get().n;
-    if (rtreeRows === objectsWithCoords) {
-      console.log(`✓ R-tree already built (${rtreeRows} rows) — skipping.`);
-      return;
-    }
-    console.log(
-      `R-tree stale (${rtreeRows} rows vs ${objectsWithCoords} objects) — rebuilding.`,
-    );
-  } else if (hasRtree && changed) {
-    console.log("Catalog changed this run — rebuilding R-tree.");
-  }
-
-  console.log(`Building R-tree spatial index over ${objectsWithCoords} objects...`);
-  const build = db.transaction(() => {
-    db.exec("DROP TABLE IF EXISTS objects_rtree");
-    db.exec(
-      "CREATE VIRTUAL TABLE objects_rtree USING rtree(id, minRA, maxRA, minDec, maxDec)",
-    );
-    db.exec(`
-      INSERT INTO objects_rtree (id, minRA, maxRA, minDec, maxDec)
-        SELECT id, ra, ra, dec, dec FROM objects WHERE ra IS NOT NULL AND dec IS NOT NULL
-    `);
-  });
-  build();
-
-  const built = db.prepare("SELECT COUNT(*) n FROM objects_rtree").get().n;
-  if (built !== objectsWithCoords) {
-    throw new Error(
-      `R-tree build mismatch: ${built} index rows vs ${objectsWithCoords} objects`,
-    );
-  }
-  console.log(`R-tree spatial index built (${built} rows).`);
 }
 
 /**

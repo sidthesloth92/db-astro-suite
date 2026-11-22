@@ -6,7 +6,7 @@ import {
 } from "../constants/catalog-build.constants.js";
 import {
   DISTANCE_METHOD,
-  GALAXY_SURVEY_CATALOG,
+  HYPERLEDA_CATALOG,
   MAGNITUDE_BAND,
 } from "../constants/catalog.constants.js";
 import {
@@ -308,7 +308,7 @@ export function hyperLedaRowMapper(header) {
     const velocity = optionalNumber(read(record, "v"));
 
     return {
-      catalog: GALAXY_SURVEY_CATALOG,
+      catalog: HYPERLEDA_CATALOG,
       entryId: `PGC ${pgc}`,
       name,
       commonName: null,

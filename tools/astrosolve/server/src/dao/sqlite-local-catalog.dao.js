@@ -4,7 +4,7 @@ import { SqliteBaseDao } from "./sqlite-base.dao.js";
 import { CatalogError } from "../models/errors.model.js";
 import {
   GALAXY_RESULT_CAP,
-  GALAXY_SURVEY_CATALOG,
+  HYPERLEDA_CATALOG,
   QUASAR_RESULT_CAP,
   QUASAR_SURVEY_CATALOG,
   SHOWPIECE_RESULT_CAP,
@@ -114,7 +114,7 @@ export class SqliteLocalCatalogDao extends SqliteBaseDao {
       // query per class would rescan the whole box (stars included) each time,
       // which costs seconds on very wide Milky Way fields.
       for (const row of this.#iterateDeepSky({ minRA, maxRA, minDec, maxDec, types })) {
-        if (row.catalog === GALAXY_SURVEY_CATALOG) {
+        if (row.catalog === HYPERLEDA_CATALOG) {
           if (row.type !== STAR_TYPE) galaxyRows.push(row);
         } else if (row.catalog === QUASAR_SURVEY_CATALOG) {
           if (row.type !== STAR_TYPE) quasarRows.push(row);

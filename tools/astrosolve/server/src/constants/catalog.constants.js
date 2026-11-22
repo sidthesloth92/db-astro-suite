@@ -95,12 +95,21 @@ export const OPEN_NGC_CATALOG = "NGC/IC";
 /** Catalog code of the Messier cross-reference rows. */
 export const MESSIER_CATALOG = "M";
 
+/** Type literal the local catalogue uses for every stellar row. */
+export const STAR_TYPE = "Star";
+
+/** Catalog code of the HyperLEDA galaxy rows (the Principal Galaxies Catalogue). */
+export const HYPERLEDA_CATALOG = "PGC";
+
+/** Catalog code of the GLADE+ deep galaxy rows (galaxies HyperLEDA does not list). */
+export const GLADE_CATALOG = "GLADE";
+
 /**
- * Catalog code of the bulk galaxy survey rows (HyperLEDA / PGC). A wide field
- * holds thousands of them, so they are queried as their own ranked, capped
- * class instead of sharing a budget with the showpiece catalogues.
+ * Catalog codes of the bulk galaxy survey rows. A wide field holds thousands
+ * of them, so they are queried as their own ranked, capped class instead of
+ * sharing a budget with the showpiece catalogues.
  */
-export const GALAXY_SURVEY_CATALOG = "PGC";
+export const GALAXY_SURVEY_CATALOGS = Object.freeze([HYPERLEDA_CATALOG, GLADE_CATALOG]);
 
 /**
  * Catalog code of the bulk quasar survey rows (Milliquas). Like the PGC rows
@@ -258,4 +267,58 @@ export const MAGNITUDE_BAND = Object.freeze({
   K: "K",
   W1: "W1",
   M10: "m10",
+});
+
+/**
+ * The three spatial tiers the catalogue is indexed in. Every row with a
+ * position sits in exactly one:
+ *
+ * - `STARS`: every stellar row;
+ * - `DSO_BRIGHT`: the deep-sky rows worth showing in a field of any width;
+ * - `DSO_FAINT`: the faint survey galaxies and quasars, which only matter in
+ *   a narrow field and would otherwise cost a wide one seconds to read.
+ */
+export const SPATIAL_TIER = Object.freeze({
+  STARS: "stars",
+  DSO_BRIGHT: "dso_bright",
+  DSO_FAINT: "dso_faint",
+});
+
+/** R-tree table of each spatial tier (columns: id, minRA, maxRA, minDec, maxDec). */
+export const SPATIAL_TIER_TABLES = Object.freeze({
+  [SPATIAL_TIER.STARS]: "rtree_stars",
+  [SPATIAL_TIER.DSO_BRIGHT]: "rtree_dso_bright",
+  [SPATIAL_TIER.DSO_FAINT]: "rtree_dso_faint",
+});
+
+/** The single R-tree of the old catalogue layout, replaced by the three tiers. */
+export const LEGACY_SPATIAL_TABLE = "objects_rtree";
+
+/** A survey galaxy at least this large (arcminutes) is in the bright tier. */
+export const BRIGHT_TIER_MIN_GALAXY_SIZE_ARCMIN = 0.5;
+
+/** A survey galaxy at least this bright (B-equivalent magnitude) is in the bright tier. */
+export const BRIGHT_TIER_MAX_GALAXY_B_MAGNITUDE = 15.5;
+
+/** A survey quasar at least this bright (its own magnitude) is in the bright tier. */
+export const BRIGHT_TIER_MAX_QUASAR_MAGNITUDE = 16;
+
+/**
+ * Widest search radius (degrees) for which the faint tier is read. Beyond it
+ * a field is too wide to show a 17th magnitude galaxy anyway.
+ */
+export const FAINT_TIER_MAX_RADIUS_DEG = 2.5;
+
+/**
+ * Offsets that bring a galaxy magnitude of another band onto the B scale, so
+ * survey galaxies measured in different bands can be compared: a typical
+ * galaxy is 0.8 mag fainter in B than in V, 1.8 than in I, 3.5 than in K and
+ * 4.0 than in W1.
+ */
+export const B_EQUIVALENT_OFFSETS = Object.freeze({
+  [MAGNITUDE_BAND.B]: 0,
+  [MAGNITUDE_BAND.V]: 0.8,
+  [MAGNITUDE_BAND.I]: 1.8,
+  [MAGNITUDE_BAND.K]: 3.5,
+  [MAGNITUDE_BAND.W1]: 4.0,
 });

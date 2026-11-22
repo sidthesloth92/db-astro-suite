@@ -159,6 +159,8 @@ export async function runStep(db, source, tags, fn) {
     return false;
   }
   clearCatalogs(db, tags);
+  // The rows are about to change, so the spatial indexes are stale from here.
+  clearProgress(db, [CATALOG_SOURCE_KEYS.spatialIndexes]);
   const n = await fn();
   if (failsMinimum(source, source, n)) return n > 0;
   if (n > 0) {
@@ -209,6 +211,7 @@ export async function loadCatalog(db, insert, { source, tags, label, fetchRows }
     clearCatalogs(db, tags);
     for (const row of rows) insert.run(...row);
     markLoaded(db, source, rows.length);
+    clearProgress(db, [CATALOG_SOURCE_KEYS.spatialIndexes]);
   })();
   console.log(`${label}: ${rows.length} rows loaded.`);
   return true;

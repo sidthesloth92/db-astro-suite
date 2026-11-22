@@ -7,7 +7,7 @@ import {
   HYPERLEDA_QUERY,
   SUPERSEDED_SOURCE_KEYS,
 } from "../../src/constants/catalog-build.constants.js";
-import { GALAXY_SURVEY_CATALOG } from "../../src/constants/catalog.constants.js";
+import { HYPERLEDA_CATALOG } from "../../src/constants/catalog.constants.js";
 import {
   assertCompleteHyperLedaTable,
   hyperLedaBandFileName,
@@ -177,8 +177,8 @@ export function loadHyperLeda(
     apply: async (files) => {
       const removed = db
         .prepare("DELETE FROM objects WHERE catalog = ?")
-        .run(GALAXY_SURVEY_CATALOG).changes;
-      console.log(`  removed ${removed} old ${GALAXY_SURVEY_CATALOG} rows.`);
+        .run(HYPERLEDA_CATALOG).changes;
+      console.log(`  removed ${removed} old ${HYPERLEDA_CATALOG} rows.`);
 
       const insert = prepareCatalogRowInsert(db);
       const stats = { inserted: 0, skipped: 0, magnitude: 0, distance: 0, size: 0 };

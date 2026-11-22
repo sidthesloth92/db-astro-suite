@@ -3,7 +3,7 @@ import {
   GALAXY_CROSS_FILL_COLUMNS,
 } from "../../src/constants/catalog-build.constants.js";
 import {
-  GALAXY_SURVEY_CATALOG,
+  HYPERLEDA_CATALOG,
   MESSIER_CATALOG,
   OPEN_NGC_CATALOG,
 } from "../../src/constants/catalog.constants.js";
@@ -49,7 +49,7 @@ function readHyperLedaNgcRows(db) {
       `SELECT name, ${GALAXY_CROSS_FILL_COLUMNS.join(", ")} FROM objects
         WHERE catalog = ? AND (name LIKE 'NGC %' OR name LIKE 'IC %')`,
     )
-    .iterate(GALAXY_SURVEY_CATALOG);
+    .iterate(HYPERLEDA_CATALOG);
   const byKey = new Map();
   for (const row of rows) byKey.set(galaxyMatchKey(row.name), row);
   return byKey;
