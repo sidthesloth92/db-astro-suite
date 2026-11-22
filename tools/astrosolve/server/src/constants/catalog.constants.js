@@ -322,3 +322,19 @@ export const B_EQUIVALENT_OFFSETS = Object.freeze({
   [MAGNITUDE_BAND.K]: 3.5,
   [MAGNITUDE_BAND.W1]: 4.0,
 });
+
+/**
+ * Band of a magnitude whose row records none (`magBand` is NULL): the band
+ * the catalogue publishes its magnitudes in. A catalogue that is not listed
+ * has no default, so its magnitudes are reported without a band.
+ */
+export const CATALOG_DEFAULT_MAGNITUDE_BAND = Object.freeze({
+  Gaia: MAGNITUDE_BAND.G,
+  HIP: MAGNITUDE_BAND.V,
+  TYC: MAGNITUDE_BAND.V,
+  Named: MAGNITUDE_BAND.V,
+  [OPEN_NGC_CATALOG]: MAGNITUDE_BAND.V,
+  [MESSIER_CATALOG]: MAGNITUDE_BAND.V,
+  [QUASAR_SURVEY_CATALOG]: MAGNITUDE_BAND.R,
+  ACO: MAGNITUDE_BAND.M10,
+});

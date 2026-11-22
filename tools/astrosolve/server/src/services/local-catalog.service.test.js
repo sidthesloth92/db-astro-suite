@@ -145,3 +145,100 @@ describe("findObjectsInRadius", () => {
     assert.equal(result[0].source, "local");
   });
 });
+
+describe("findObjectsInRadius: fields of the rebuilt catalogue", () => {
+  /** Rows as the DAO returns them from a rebuilt catalogue, all at the centre. */
+  const ROWS = [
+    {
+      catalog: "PGC", entryId: "PGC 50063", name: "NGC 5457", type: "G", ra: 10, dec: 40,
+      magnitude: 8.361, sizeArcmin: 23.99, distanceLy: 23_139_068, altName: "PGC 50063",
+      magBand: "B", distanceMethod: "standard-candle", redshift: 0.00079, morphType: "SABc",
+      axisRatio: 0.96, positionAngle: 28, flags: 0,
+    },
+    {
+      catalog: "NGC/IC", name: "NGC5457", type: "G", ra: 10, dec: 40, magnitude: 7.9,
+      sizeArcmin: 23.99, distanceLy: 22_667_842, altName: null, magBand: null,
+      distanceMethod: null, redshift: 0.00079, morphType: "SABc", axisRatio: 0.96,
+      positionAngle: null, flags: null,
+    },
+    {
+      catalog: "MILLIQUAS", name: "SDSS J000000.15+353104.2", type: "QSO", ra: 10, dec: 40,
+      magnitude: 17.93, distanceLy: 7.05e9, magBand: "R", distanceMethod: "redshift",
+      redshift: 0.845, altName: null, morphType: null, axisRatio: null, positionAngle: null, flags: null,
+    },
+    {
+      catalog: "Gaia", name: "Gaia DR3 1", type: "Star", ra: 10, dec: 40, magnitude: 12.5,
+      distanceLy: 812.4, altName: null, magBand: null, distanceMethod: null, redshift: null,
+      morphType: null, axisRatio: null, positionAngle: null, flags: null,
+    },
+    {
+      catalog: "TYC", name: "HD 9", type: "Star", ra: 10, dec: 40, magnitude: 8.1,
+      distanceLy: null, magBand: null, distanceMethod: null,
+    },
+    { catalog: "LDN", name: "LDN 1", type: "DNe", ra: 10, dec: 40, magnitude: null, distanceLy: 650 },
+  ];
+
+  /**
+   * @returns {Promise<Object<string, Object>>} The mapped objects by name. The
+   *   OpenNGC and HyperLEDA rows of M 101 share a name, so the HyperLEDA one is
+   *   listed under its PGC entry id.
+   */
+  async function byName() {
+    const result = await findObjectsInRadius(makeDao(ROWS), { ra: 10, dec: 40, radiusDeg: 1, log });
+    return Object.fromEntries(result.map((o) => [o.catalog === "PGC" ? o.entryId : o.name, o]));
+  }
+
+  it("passes a HyperLEDA galaxy's band, method, redshift and morphology through", async () => {
+    const galaxy = (await byName())["PGC 50063"];
+    assert.equal(galaxy.name, "NGC 5457");
+    assert.equal(galaxy.magnitudeBand, "B");
+    assert.equal(galaxy.distanceMethod, "standard-candle");
+    assert.equal(galaxy.redshift, 0.00079);
+    assert.equal(galaxy.morphType, "SABc");
+  });
+
+  it("keeps the second designation and the shape on the object for the server", async () => {
+    const galaxy = (await byName())["PGC 50063"];
+    assert.equal(galaxy.altName, "PGC 50063");
+    assert.equal(galaxy.axisRatio, 0.96);
+    assert.equal(galaxy.positionAngle, 28);
+    assert.equal(galaxy.flags, 0);
+  });
+
+  it("reports the catalogue's default band when the row records none", async () => {
+    const objects = await byName();
+    assert.equal(objects["NGC 5457"].magnitudeBand, "V");
+    assert.equal(objects["Gaia DR3 1"].magnitudeBand, "G");
+    assert.equal(objects["HD 9"].magnitudeBand, "V");
+    assert.equal(objects["SDSS J000000.15+353104.2"].magnitudeBand, "R");
+  });
+
+  it("reports no band for an object without a magnitude", async () => {
+    assert.equal((await byName())["LDN 1"].magnitudeBand, null);
+  });
+
+  it("derives the parallax method for a star with a distance and none for one without", async () => {
+    const objects = await byName();
+    assert.equal(objects["Gaia DR3 1"].distanceMethod, "parallax");
+    assert.equal(objects["HD 9"].distanceMethod, null);
+  });
+
+  it("reports a quasar's redshift distance", async () => {
+    const quasar = (await byName())["SDSS J000000.15+353104.2"];
+    assert.equal(quasar.distanceMethod, "redshift");
+    assert.equal(quasar.redshift, 0.845);
+    assert.equal(quasar.distanceLy, 7.05e9);
+  });
+
+  it("leaves the method of an older deep-sky distance unknown", async () => {
+    assert.equal((await byName())["LDN 1"].distanceMethod, null);
+  });
+
+  it("fills every new field with null on a catalogue that predates them", async () => {
+    const legacy = makeDao([{ catalog: "PGC", name: "PGC 50063", type: "G", ra: 10, dec: 40, sizeArcmin: 21.9 }]);
+    const [object] = await findObjectsInRadius(legacy, { ra: 10, dec: 40, radiusDeg: 1, log });
+    for (const field of ["magnitudeBand", "distanceMethod", "redshift", "morphType", "altName", "axisRatio", "positionAngle", "flags"]) {
+      assert.equal(object[field], null, field);
+    }
+  });
+});

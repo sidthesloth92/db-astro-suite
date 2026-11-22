@@ -1,5 +1,6 @@
 import { CatalogObject } from "../models/solve.model.js";
 import {
+  CATALOG_FLAG,
   STAR_TYPES,
   STAR_COINCIDENCE_DEG,
   DSO_MERGE_BASE_DEG,
@@ -29,9 +30,23 @@ function separationDeg(a, b) {
 }
 
 /**
+ * Lists every designation one catalogue entry carries: its name and, when the
+ * entry has one, its second designation (`altName`, for example the PGC number
+ * of a galaxy listed under its UGC name). The name always comes first.
+ *
+ * @param {CatalogObject} obj
+ * @returns {string[]}
+ */
+function designationsOf(obj) {
+  return [obj.name, obj.altName].filter((d) => d != null && d !== "");
+}
+
+/**
  * Builds the alias list for one object from its member designations: deduped by
  * name and ordered by designation quality (name-pattern aware) so the most
- * recognisable, human-readable name leads.
+ * recognisable, human-readable name leads. A member's second designation
+ * (`altName`) joins the list right after its name, so it follows the name
+ * whenever the two rank the same.
  *
  * @param {CatalogObject[]} members
  * @returns {{name:string,type:string,magnitude:(number|null),source:string,catalog:(string|undefined)}[]}
@@ -39,15 +54,17 @@ function separationDeg(a, b) {
 function gatherAliases(members) {
   const byName = new Map();
   for (const m of members) {
-    const key = normalizeName(m.name);
-    if (!key || byName.has(key)) continue;
-    byName.set(key, {
-      name: formatDesignation(m.name),
-      type: m.type,
-      magnitude: m.magnitude ?? null,
-      source: m.source,
-      catalog: m.catalog,
-    });
+    for (const designation of designationsOf(m)) {
+      const key = normalizeName(designation);
+      if (!key || byName.has(key)) continue;
+      byName.set(key, {
+        name: formatDesignation(designation),
+        type: m.type,
+        magnitude: m.magnitude ?? null,
+        source: m.source,
+        catalog: m.catalog,
+      });
+    }
   }
   return [...byName.values()].sort(
     (a, b) =>
@@ -56,10 +73,32 @@ function gatherAliases(members) {
 }
 
 /**
+ * Flags of a merged object: those of its representative member, except the
+ * "distance copied from another row" bit, which describes the distance and so
+ * follows the member that supplied it.
+ *
+ * @param {CatalogObject} rep - The representative member
+ * @param {CatalogObject | null} distanceSource - The member that supplied the distance
+ * @returns {number | null} The merged bit mask, or null when no member involved has flags
+ */
+function mergeFlags(rep, distanceSource) {
+  if (rep.flags == null && distanceSource?.flags == null) return null;
+  const own = (rep.flags ?? 0) & ~CATALOG_FLAG.DISTANCE_FROM_OTHER_ROW;
+  const distance = (distanceSource?.flags ?? 0) & CATALOG_FLAG.DISTANCE_FROM_OTHER_ROW;
+  return own | distance;
+}
+
+/**
  * Constructs one display object from a cluster of member designations that all
  * refer to the SAME physical object. The primary name/type/position come from
  * the best-ranked member (the most human-readable designation); `commonName`,
- * `magnitude` and `sizeArcmin` are filled from the first member that has them.
+ * `magnitude`, `sizeArcmin`, `distanceLy`, `redshift` and `morphType` are
+ * filled from the first member that has them, the representative first.
+ *
+ * Values that only mean something together stay together: the magnitude band
+ * comes from the member that supplied the magnitude, the distance method from
+ * the member that supplied the distance, and the axis ratio and position angle
+ * from one and the same member.
  *
  * @param {CatalogObject[]} members
  * @returns {CatalogObject}
@@ -80,6 +119,12 @@ function buildSurvivor(members) {
     }
     return null;
   };
+  // The member a value is taken from: the representative when it has one,
+  // else the first member that does. Matches `rep.x ?? pick(...)` below.
+  const sourceOf = (has) => [rep, ...members].find(has) ?? null;
+  const magnitudeSource = sourceOf((m) => m.magnitude != null);
+  const distanceSource = sourceOf((m) => m.distanceLy != null);
+  const shapeSource = sourceOf((m) => m.axisRatio != null || m.positionAngle != null);
   return new CatalogObject(
     formatDesignation(rep.name),
     rep.type,
@@ -94,6 +139,16 @@ function buildSurvivor(members) {
     gatherAliases(members),
     [...new Set(members.map((m) => categoryLabel(m.type)))],
     rep.distanceLy ?? pick((m) => m.distanceLy),
+    {
+      magnitudeBand: magnitudeSource?.magnitudeBand ?? null,
+      distanceMethod: distanceSource?.distanceMethod ?? null,
+      redshift: rep.redshift ?? pick((m) => m.redshift),
+      morphType: rep.morphType ?? pick((m) => m.morphType),
+      altName: rep.altName ?? null,
+      axisRatio: shapeSource?.axisRatio ?? null,
+      positionAngle: shapeSource?.positionAngle ?? null,
+      flags: mergeFlags(rep, distanceSource),
+    },
   );
 }
 
@@ -132,6 +187,11 @@ function dsoMergeRadius(a, b) {
  * (`normalizeName`), so `"M 81"` and `"M  81"` count as the same designation.
  * Positional coincidence alone is never treated as identity.
  *
+ * An entry's second designation (`altName`) counts exactly like its name. Two
+ * HyperLEDA galaxies therefore never merge, whatever they are shown as: one
+ * listed as `UGC 2826` and one as `PGC 3484680` both carry a PGC number, and
+ * two different PGC numbers are two galaxies.
+ *
  * @param {CatalogObject[]} inputs
  * @param {(a: CatalogObject, b: CatalogObject) => number} radiusFn
  * @returns {CatalogObject[]} One survivor per cluster
@@ -140,23 +200,24 @@ function clusterObjects(inputs, radiusFn) {
   const clusters = [];
   for (const obj of inputs) {
     const bucket = classifyType(obj.type);
-    const key = designationKey(obj.name);
-    const norm = normalizeName(obj.name);
+    // Every designation of the entry (name, then altName) as [catalogue key, identity].
+    const identities = designationsOf(obj).map((d) => [designationKey(d), normalizeName(d)]);
     let target = null;
     for (const cl of clusters) {
       if (cl.bucket !== bucket) continue;
       // Same key under a DIFFERENT normalised name ⇒ two distinct objects of one
       // catalogue (two Gaia IDs, [ZBF2015] 41 vs 7) ⇒ never merge. The same
       // designation written differently (`M 81` vs `M  81`) is a duplicate and may merge.
-      const existing = cl.keyNames.get(key);
-      if (existing !== undefined && existing !== norm) continue;
+      const conflicts = identities.some(([key, norm]) => {
+        const existing = cl.keyNames.get(key);
+        return existing !== undefined && existing !== norm;
+      });
+      if (conflicts) continue;
       // An identical designation IS the same object, so merge it regardless of
       // the catalogue position gap (e.g. IC 63's local `IC0063` and SIMBAD
       // `IC 63` centres sit 19″ apart — past any size-free radius). Differently
       // named cross-catalogue designations still require positional coincidence.
-      const sameDesignation = cl.members.some(
-        (m) => normalizeName(m.name) === norm,
-      );
+      const sameDesignation = identities.some(([, norm]) => cl.names.has(norm));
       if (
         sameDesignation ||
         cl.members.some((m) => separationDeg(obj, m) <= radiusFn(obj, m))
@@ -167,11 +228,17 @@ function clusterObjects(inputs, radiusFn) {
     }
     if (target) {
       target.members.push(obj);
-      if (!target.keyNames.has(key)) target.keyNames.set(key, norm);
+      for (const [key, norm] of identities) {
+        if (!target.keyNames.has(key)) target.keyNames.set(key, norm);
+        target.names.add(norm);
+      }
     } else {
       clusters.push({
         members: [obj],
-        keyNames: new Map([[key, norm]]),
+        // Catalogue key → the one designation the cluster holds under it.
+        keyNames: new Map(identities),
+        // Every designation of every member, for the same-designation test.
+        names: new Set(identities.map(([, norm]) => norm)),
         bucket,
       });
     }

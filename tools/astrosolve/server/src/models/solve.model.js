@@ -39,6 +39,26 @@ export class SolveMetadata {
  */
 
 /**
+ * The measured details of a catalogue object beyond its position, magnitude
+ * and size. The first four are part of the API response; the last four stay
+ * on the server (see {@link CatalogObject#toJSON}).
+ *
+ * @typedef {Object} CatalogObjectDetails
+ * @property {string | null} [magnitudeBand] - Band of `magnitude` ("V", "B", "G", "R", "I",
+ *   "K", "W1" or "m10"); null when there is no magnitude or the band is unknown
+ * @property {string | null} [distanceMethod] - How `distanceLy` was obtained ("parallax",
+ *   "redshift", "photometric-redshift", "standard-candle", "literature" or "estimated")
+ * @property {number | null} [redshift] - Heliocentric redshift z
+ * @property {string | null} [morphType] - Galaxy morphology (for example "SABc")
+ * @property {string | null} [altName] - Second designation of the same catalogue row;
+ *   server side, it reaches the response through the alias list
+ * @property {number | null} [axisRatio] - Minor / major axis ratio, 0 to 1 (server side)
+ * @property {number | null} [positionAngle] - Major axis position angle, degrees east of
+ *   north (server side)
+ * @property {number | null} [flags] - Bit mask of CATALOG_FLAG values (server side)
+ */
+
+/**
  * A single celestial object returned by a catalog query (local or SIMBAD).
  *
  * After merging, an object may represent several coincident catalog entries:
@@ -52,7 +72,8 @@ export class CatalogObject {
    * @param {string} type - SIMBAD object type code (e.g. "*", "G", "PN")
    * @param {number} ra - Right Ascension in degrees
    * @param {number} dec - Declination in degrees
-   * @param {number | null} magnitude - Visual magnitude (null if unknown)
+   * @param {number | null} magnitude - Apparent magnitude (null if unknown), in the band
+   *   given by `details.magnitudeBand`
    * @param {'local' | 'simbad'} source - Which catalog provided this record
    * @param {string} [catalog] - Local catalog name (e.g. "Named", "HIP", "TYC")
    * @param {string} [entryId] - Catalog-specific entry ID
@@ -60,7 +81,9 @@ export class CatalogObject {
    * @param {number | null} [sizeArcmin] - Angular size in arcminutes if known
    * @param {ObjectAlias[]} [aliases] - All coincident designations (incl. this one)
    * @param {string[]} [categories] - Distinct human-readable category labels
-   * @param {number | null} [distanceLy] - Distance in light-years if known
+   * @param {number | null} [distanceLy] - Light-travel distance in light-years if known
+   * @param {CatalogObjectDetails} [details] - Band, distance method, redshift, morphology
+   *   and the server-side shape fields; every one defaults to null
    */
   constructor(
     name,
@@ -76,6 +99,7 @@ export class CatalogObject {
     aliases,
     categories,
     distanceLy,
+    details = {},
   ) {
     this.name = name;
     this.type = type;
@@ -90,6 +114,27 @@ export class CatalogObject {
     this.aliases = aliases;
     this.categories = categories;
     this.distanceLy = distanceLy;
+    this.magnitudeBand = details.magnitudeBand ?? null;
+    this.distanceMethod = details.distanceMethod ?? null;
+    this.redshift = details.redshift ?? null;
+    this.morphType = details.morphType ?? null;
+    this.altName = details.altName ?? null;
+    this.axisRatio = details.axisRatio ?? null;
+    this.positionAngle = details.positionAngle ?? null;
+    this.flags = details.flags ?? null;
+  }
+
+  /**
+   * The object as it is sent in the API response: every field except the ones
+   * that stay on the server. `altName` is already part of `aliases`, and
+   * `axisRatio`, `positionAngle` and `flags` are kept for the solve service
+   * (which measures the image with them) until the API exposes them.
+   *
+   * @returns {Object} The public fields of this object
+   */
+  toJSON() {
+    const { altName, axisRatio, positionAngle, flags, ...publicFields } = this;
+    return publicFields;
   }
 }
 

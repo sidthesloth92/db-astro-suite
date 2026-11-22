@@ -522,3 +522,182 @@ describe("mergeObjects — zero-padding + sizeless cross-ID identity", () => {
     assert.equal(merged[0].sizeArcmin, 85.0);
   });
 });
+
+/**
+ * Builds a local deep-sky CatalogObject with the details of the rebuilt
+ * catalogue.
+ *
+ * @param {string} catalog
+ * @param {string} name
+ * @param {Object} [fields] - ra, dec, type, magnitude, sizeArcmin, distanceLy, commonName
+ * @param {Object} [details] - magnitudeBand, distanceMethod, redshift, morphType, altName, axisRatio, positionAngle, flags
+ * @returns {CatalogObject}
+ */
+function galaxy(catalog, name, fields = {}, details = {}) {
+  return new CatalogObject(
+    name,
+    fields.type ?? "G",
+    fields.ra ?? 210.8,
+    fields.dec ?? 54.35,
+    fields.magnitude ?? null,
+    fields.source ?? "local",
+    catalog,
+    name,
+    fields.commonName,
+    fields.sizeArcmin ?? null,
+    undefined,
+    undefined,
+    fields.distanceLy ?? null,
+    details,
+  );
+}
+
+/** M 101 as the rebuilt catalogue returns it: three rows of one galaxy. */
+function m101Rows() {
+  return [
+    galaxy("M", "M 101", { magnitude: 7.9, sizeArcmin: 24, distanceLy: 22_667_842 }, { magnitudeBand: "V" }),
+    galaxy("NGC/IC", "NGC 5457", { magnitude: 7.9, sizeArcmin: 24, distanceLy: 22_667_842 }, { magnitudeBand: "V" }),
+    galaxy(
+      "PGC",
+      "NGC 5457",
+      { magnitude: 8.361, sizeArcmin: 23.99, distanceLy: 23_139_068, ra: 210.802368, dec: 54.349023 },
+      {
+        magnitudeBand: "B", distanceMethod: "standard-candle", redshift: 0.00079, morphType: "SABc",
+        altName: "PGC 50063", axisRatio: 0.96, positionAngle: 28, flags: 0,
+      },
+    ),
+  ];
+}
+
+describe("mergeObjects: fields of the rebuilt catalogue", () => {
+  it("keeps the band with the magnitude and fills the rest from the member that has it", () => {
+    const [m101] = mergeObjects(m101Rows(), []);
+    assert.equal(m101.name, "M 101");
+    // Magnitude and distance come from the Messier row, so its band does too.
+    assert.equal(m101.magnitude, 7.9);
+    assert.equal(m101.magnitudeBand, "V");
+    assert.equal(m101.distanceLy, 22_667_842);
+    assert.equal(m101.distanceMethod, null);
+    // Only the HyperLEDA row knows these.
+    assert.equal(m101.redshift, 0.00079);
+    assert.equal(m101.morphType, "SABc");
+    assert.equal(m101.axisRatio, 0.96);
+    assert.equal(m101.positionAngle, 28);
+  });
+
+  it("takes the band from the member that supplied the magnitude", () => {
+    const rows = [
+      galaxy("NGC/IC", "NGC 5457", { sizeArcmin: 24 }),
+      galaxy("PGC", "NGC 5457", { magnitude: 8.361 }, { magnitudeBand: "B", altName: "PGC 50063" }),
+    ];
+    const [merged] = mergeObjects(rows, []);
+    assert.equal(merged.magnitude, 8.361);
+    assert.equal(merged.magnitudeBand, "B");
+  });
+
+  it("never pairs a magnitude with the band of another member", () => {
+    // The representative has a magnitude with no known band; the survey row's B must not leak onto it.
+    const rows = [
+      galaxy("OCL", "NGC 5457", { magnitude: 7.5 }),
+      galaxy("PGC", "PGC 50063", { magnitude: 8.361 }, { magnitudeBand: "B" }),
+    ];
+    const [merged] = mergeObjects(rows, []);
+    assert.equal(merged.magnitude, 7.5);
+    assert.equal(merged.magnitudeBand, null);
+  });
+
+  it("takes the distance method from the member that supplied the distance", () => {
+    const rows = [
+      galaxy("NGC/IC", "NGC 5457", { magnitude: 7.9 }, { magnitudeBand: "V" }),
+      galaxy("PGC", "NGC 5457", { distanceLy: 23_139_068 }, { distanceMethod: "standard-candle", altName: "PGC 50063" }),
+    ];
+    const [merged] = mergeObjects(rows, []);
+    assert.equal(merged.distanceLy, 23_139_068);
+    assert.equal(merged.distanceMethod, "standard-candle");
+    assert.equal(merged.magnitudeBand, "V");
+  });
+
+  it("carries the fill flag with the distance and the other flags with the representative", () => {
+    const rows = [
+      galaxy("M", "M 101", {}, { flags: 1 }),
+      galaxy("NGC/IC", "NGC 5457", { distanceLy: 23_139_068 }, { distanceMethod: "standard-candle", flags: 2 }),
+    ];
+    const [merged] = mergeObjects(rows, []);
+    assert.equal(merged.name, "M 101");
+    assert.equal(merged.flags, 3);
+
+    const [plain] = mergeObjects([galaxy("M", "M 101"), galaxy("NGC/IC", "NGC 5457")], []);
+    assert.equal(plain.flags, null);
+  });
+
+  it("gives every new field a null on an object that has none", () => {
+    const [merged] = mergeObjects([star("Gaia", "Gaia DR3 lonely", 5, 5, 12)], []);
+    for (const field of ["magnitudeBand", "distanceMethod", "redshift", "morphType", "altName", "axisRatio", "positionAngle", "flags"]) {
+      assert.equal(merged[field], null, field);
+    }
+  });
+
+  it("keeps a star's band and parallax method through the merge with its Gaia twin", () => {
+    const hip = new CatalogObject("HD 5394", "Star", 14.1772155, 60.7167404, 2.15, "local", "HIP", "h", null, null, undefined, undefined, null, { magnitudeBand: "V" });
+    const gaia = new CatalogObject("Gaia DR3 426558460884582016", "Star", 14.177451, 60.7167228, 2.06, "local", "Gaia", "g", null, null, undefined, undefined, 550, { magnitudeBand: "G", distanceMethod: "parallax" });
+    const [merged] = mergeObjects([hip, gaia], []);
+    assert.equal(merged.name, "HD 5394");
+    assert.equal(merged.magnitude, 2.15);
+    assert.equal(merged.magnitudeBand, "V");
+    assert.equal(merged.distanceLy, 550);
+    assert.equal(merged.distanceMethod, "parallax");
+  });
+});
+
+describe("mergeObjects: second designations (altName)", () => {
+  it("lists the second designation in the aliases, after the name it belongs to", () => {
+    const [ugc] = mergeObjects([galaxy("PGC", "UGC 2826", {}, { altName: "PGC 13826" })], []);
+    assert.deepEqual(ugc.aliases.map((a) => a.name), ["UGC 2826", "PGC 13826"]);
+    assert.equal(ugc.aliases[1].catalog, "PGC");
+    assert.equal(ugc.aliases[1].source, "local");
+
+    const [survey] = mergeObjects(
+      [galaxy("PGC", "PGC 3484680", { magnitude: 19.4 }, { altName: "SDSS J140305.80+541450.3" })],
+      [],
+    );
+    assert.deepEqual(survey.aliases.map((a) => a.name), ["PGC 3484680", "SDSS J140305.80+541450.3"]);
+    assert.equal(survey.aliases[1].magnitude, 19.4);
+  });
+
+  it("orders M 101's aliases Messier, NGC, PGC and names each only once", () => {
+    const [m101] = mergeObjects(m101Rows(), []);
+    assert.deepEqual(m101.aliases.map((a) => a.name), ["M 101", "NGC 5457", "PGC 50063"]);
+  });
+
+  it("merges the OpenNGC and HyperLEDA rows of one NGC designation into one object", () => {
+    const merged = mergeObjects(m101Rows(), []);
+    assert.equal(merged.length, 1);
+    assert.deepEqual(merged[0].categories, ["Galaxy"]);
+  });
+
+  it("keeps two HyperLEDA galaxies apart even when they are shown under different catalogues", () => {
+    // 4 arcsec apart, inside the merge radius. One is listed by its UGC name,
+    // one by its PGC number: without the PGC number of the first they would
+    // pass for two names of one galaxy.
+    const rows = [
+      galaxy("PGC", "UGC 8714", { ra: 210.8, dec: 54.35, sizeArcmin: 1.2 }, { altName: "PGC 48711" }),
+      galaxy("PGC", "PGC 3484680", { ra: 210.8, dec: 54.3511, sizeArcmin: 0.2 }, { altName: "SDSS J140305.80+541450.3" }),
+    ];
+    const merged = mergeObjects(rows, []);
+    assert.equal(merged.length, 2);
+    assert.deepEqual(merged.map((m) => m.name).sort(), ["PGC 3484680", "UGC 8714"]);
+  });
+
+  it("recognises another catalogue's row by the second designation, whatever the position gap", () => {
+    const hyperLeda = galaxy("PGC", "UGC 8714", { ra: 210.8, dec: 54.35 }, { altName: "PGC 48711" });
+    const simbad = galaxy(undefined, "PGC 48711", { ra: 210.8, dec: 54.36, source: "simbad" });
+    const merged = mergeObjects([hyperLeda], [simbad]);
+    assert.equal(merged.length, 1);
+    assert.deepEqual(merged[0].aliases.map((a) => a.name), ["UGC 8714", "PGC 48711"]);
+  });
+
+  it("keeps the representative's second designation on the merged object", () => {
+    const [merged] = mergeObjects([galaxy("PGC", "UGC 8714", {}, { altName: "PGC 48711" })], []);
+    assert.equal(merged.altName, "PGC 48711");
+  });
+});
