@@ -5,6 +5,7 @@ import {
   clampZoom,
   IDENTITY_VIEW,
   panByScreenDelta,
+  panIntoView,
   zoomAtPoint,
 } from './stellar-view.util';
 
@@ -85,6 +86,79 @@ describe('stellar-view.util', () => {
     it('should not pan when the measured box has no size', () => {
       const view: ViewState = { zoom: 2, panXPct: -10, panYPct: -10 };
       expect(panByScreenDelta(view, -50, -50, 0, 0)).toBe(view);
+    });
+  });
+
+  describe('panIntoView', () => {
+    /** Where a content fraction lands on screen, as a fraction of the card. */
+    const screenOf = (panPct: number, fraction: number, zoom: number): number =>
+      panPct / 100 + fraction * zoom;
+
+    it('should leave the view untouched for a point that is already in view', () => {
+      // Zoomed 2x about the centre: the middle half of the image is visible.
+      const view: ViewState = { zoom: 2, panXPct: -50, panYPct: -50 };
+
+      expect(panIntoView(view, 0.5, 0.5)).toBe(view);
+      expect(panIntoView(view, 0.4, 0.6)).toBe(view);
+    });
+
+    it('should centre a point that is outside the visible part, keeping the zoom', () => {
+      const view: ViewState = { zoom: 4, panXPct: 0, panYPct: 0 };
+
+      const next = panIntoView(view, 0.6, 0.7);
+
+      expect(next.zoom).toBe(4);
+      expect(screenOf(next.panXPct, 0.6, next.zoom)).toBeCloseTo(0.5, 6);
+      expect(screenOf(next.panYPct, 0.7, next.zoom)).toBeCloseTo(0.5, 6);
+    });
+
+    it('should stop at the pan limits for a point near the image edge, and still show it', () => {
+      const view: ViewState = { zoom: 2, panXPct: -100, panYPct: -100 };
+
+      const next = panIntoView(view, 0.05, 0.02);
+
+      // Centring would need a positive pan, which would uncover the card edge.
+      expect(next).toEqual({ zoom: 2, panXPct: 0, panYPct: 0 });
+      expect(screenOf(next.panXPct, 0.05, 2)).toBeGreaterThanOrEqual(0);
+      expect(screenOf(next.panYPct, 0.02, 2)).toBeGreaterThanOrEqual(0);
+    });
+
+    it('should pan to a point that is visible but closer to the edge than the margin', () => {
+      const view: ViewState = { zoom: 2, panXPct: -50, panYPct: -50 };
+      // u = 0.27 lands at screen 0.04, inside the card but inside the margin too.
+      const next = panIntoView(view, 0.27, 0.5);
+
+      expect(next).not.toBe(view);
+      expect(screenOf(next.panXPct, 0.27, 2)).toBeCloseTo(0.5, 6);
+    });
+
+    it('should pan when only one axis is out of view', () => {
+      const view: ViewState = { zoom: 2, panXPct: -50, panYPct: -50 };
+
+      const next = panIntoView(view, 0.5, 0.95);
+
+      expect(next.panYPct).toBe(-100);
+      expect(screenOf(next.panYPct, 0.95, 2)).toBeCloseTo(0.9, 6);
+    });
+
+    it('should return the very same view at fit, where everything is already visible', () => {
+      expect(panIntoView(IDENTITY_VIEW, 0.01, 0.99)).toBe(IDENTITY_VIEW);
+      expect(panIntoView(IDENTITY_VIEW, 0.5, 0.5)).toBe(IDENTITY_VIEW);
+    });
+
+    it('should honour a custom margin', () => {
+      const view: ViewState = { zoom: 2, panXPct: -50, panYPct: -50 };
+
+      expect(panIntoView(view, 0.27, 0.5, 0)).toBe(view);
+      expect(panIntoView(view, 0.4, 0.5, 0.4)).not.toBe(view);
+    });
+
+    it('should never change the view it is given', () => {
+      const view: ViewState = { zoom: 4, panXPct: 0, panYPct: 0 };
+
+      panIntoView(view, 0.9, 0.9);
+
+      expect(view).toEqual({ zoom: 4, panXPct: 0, panYPct: 0 });
     });
   });
 });

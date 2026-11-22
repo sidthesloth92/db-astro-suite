@@ -350,6 +350,33 @@ describe('CardDataService annotation filters', () => {
 
       expect(service.stellarMapData()).toBe(before);
       expect(service.selectedAnnotationId()).toBe('PGC 1');
+      expect(service.revealRequest()).toBeNull();
+    });
+
+    it('should have no reveal request before anything is found', () => {
+      expect(service.revealRequest()).toBeNull();
+    });
+
+    it('should publish a reveal request for the annotation, so the map can bring it into view', () => {
+      service.revealAnnotation('PGC 1');
+
+      expect(service.revealRequest()).toEqual({ annotationId: 'PGC 1' });
+    });
+
+    it('should publish a new request each time, even for the same annotation', () => {
+      service.revealAnnotation('PGC 1');
+      const first = service.revealRequest();
+
+      service.revealAnnotation('PGC 1');
+
+      expect(service.revealRequest()).toEqual({ annotationId: 'PGC 1' });
+      expect(service.revealRequest()).not.toBe(first);
+    });
+
+    it('should not publish a request when the selection changes any other way', () => {
+      service.selectAnnotation('PGC 1');
+
+      expect(service.revealRequest()).toBeNull();
     });
   });
 });

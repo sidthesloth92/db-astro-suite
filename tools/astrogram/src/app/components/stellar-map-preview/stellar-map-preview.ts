@@ -11,6 +11,7 @@ import {
   input,
   OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import {
@@ -46,6 +47,7 @@ import {
   clampZoom,
   IDENTITY_VIEW,
   panByScreenDelta,
+  panIntoView,
   zoomAtPoint,
 } from '../../utils/stellar-view.util';
 import { BaseCardPreviewComponent } from '../base-card-preview/base-card-preview';
@@ -119,6 +121,25 @@ export class StellarMapPreviewComponent implements OnInit {
   private readonly _resetViewOnImageChange = effect(() => {
     this._backgroundImage();
     this.view.set(IDENTITY_VIEW);
+  });
+
+  /**
+   * Brings the object of a reveal request ("Find") into view: when it sits
+   * outside the visible part of the map, the view pans to it at the same zoom.
+   * Only a new request triggers it, so dragging that object or changing a
+   * filter afterwards never moves the view.
+   */
+  private readonly _panToRevealed = effect(() => {
+    const request = this.dataService.revealRequest();
+    if (!request) {
+      return;
+    }
+    const annotation = untracked(() =>
+      this.mapData().annotations.find((candidate) => candidate.id === request.annotationId),
+    );
+    if (annotation) {
+      this.view.update((v) => panIntoView(v, annotation.xPercent / 100, annotation.yPercent / 100));
+    }
   });
 
   /** Zooms in one step about the card centre. */

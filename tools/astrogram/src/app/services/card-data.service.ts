@@ -6,6 +6,7 @@ import {
   type PreviewSizeKey,
 } from '../constants/preview-sizes.constants';
 import type { AnnotationColorField, ColoredAnnotationKind } from '../models/annotation-kind.model';
+import type { AnnotationRevealRequest } from '../models/annotation-reveal-request.model';
 import { AnnotationStyle, GlobalAnnotationSettings } from '../models/annotation-settings.models';
 import { ImageAnnotation } from '../models/annotation.models';
 import {
@@ -128,15 +129,23 @@ export class CardDataService {
     this.selectedAnnotationId.set(id);
   }
 
+  /**
+   * The latest request to point the user at an annotation ("Find"), or null
+   * when there has been none. Transient view state, like the selection: the
+   * map pans to the object and the phone shell clears the sheet off it.
+   */
+  readonly revealRequest = signal<AnnotationRevealRequest | null>(null);
+
   /** Applies a partial change to the annotation filters, leaving the other filters as they are. */
   updateAnnotationFilters(patch: Partial<AnnotationFilters>): void {
     this.stellarMapData.update((d) => ({ ...d, filters: { ...d.filters, ...patch } }));
   }
 
   /**
-   * Points the user at one annotation: selects it and, when the filters hide
-   * it, changes them just enough for it to be drawn (see
-   * `revealAnnotationFilters`). Does nothing for an id that is not on the map.
+   * Points the user at one annotation: selects it, changes the filters just
+   * enough for it to be drawn when they hide it (see
+   * `revealAnnotationFilters`), and publishes a reveal request so the map
+   * brings it into view. Does nothing for an id that is not on the map.
    */
   revealAnnotation(id: string): void {
     const data = this.stellarMapData();
@@ -149,6 +158,7 @@ export class CardDataService {
       this.stellarMapData.update((d) => ({ ...d, filters }));
     }
     this.selectedAnnotationId.set(id);
+    this.revealRequest.set({ annotationId: id });
   }
 
   updateGlobalAnnotationSettings(patch: Partial<GlobalAnnotationSettings>) {

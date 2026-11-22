@@ -1,5 +1,9 @@
 import { ViewState } from '../models/stellar-view.model';
-import { MAX_ZOOM, MIN_ZOOM } from '../components/stellar-map-preview/stellar-view.constants';
+import {
+  MAX_ZOOM,
+  MIN_ZOOM,
+  REVEAL_VIEW_MARGIN,
+} from '../components/stellar-map-preview/stellar-view.constants';
 
 /** Identity view — fit-to-card, no pan. */
 export const IDENTITY_VIEW: ViewState = { zoom: 1, panXPct: 0, panYPct: 0 };
@@ -59,4 +63,39 @@ export function panByScreenDelta(
     panXPct: view.panXPct + (100 * dxPx * view.zoom) / rectWidth,
     panYPct: view.panYPct + (100 * dyPx * view.zoom) / rectHeight,
   });
+}
+
+/**
+ * Pans, at the same zoom, so the content point `(u, v)` (each in `[0, 1]`,
+ * measured from the layer's top-left) is in view. From
+ * `screen = panFrac + u * zoom`, the point is in view while its screen
+ * fraction lies inside `[margin, 1 - margin]` on both axes. A point already
+ * there leaves the view untouched (the same object is returned); otherwise the
+ * point is centred, as far as the pan limits allow.
+ *
+ * @param view The current view.
+ * @param u Horizontal content fraction of the point.
+ * @param v Vertical content fraction of the point.
+ * @param margin Fraction of the card, on every side, that does not count as in view.
+ */
+export function panIntoView(
+  view: ViewState,
+  u: number,
+  v: number,
+  margin: number = REVEAL_VIEW_MARGIN,
+): ViewState {
+  const isInView = (panPct: number, fraction: number): boolean => {
+    const screen = panPct / 100 + fraction * view.zoom;
+    return screen >= margin && screen <= 1 - margin;
+  };
+  if (isInView(view.panXPct, u) && isInView(view.panYPct, v)) {
+    return view;
+  }
+  const centred = clampPan({
+    ...view,
+    panXPct: 100 * (0.5 - u * view.zoom),
+    panYPct: 100 * (0.5 - v * view.zoom),
+  });
+  // At fit there is nowhere to pan to: keep the very same view.
+  return centred.panXPct === view.panXPct && centred.panYPct === view.panYPct ? view : centred;
 }
