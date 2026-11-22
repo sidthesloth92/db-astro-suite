@@ -3,13 +3,21 @@ import config from "../config.js";
 import { SqliteBaseDao } from "./sqlite-base.dao.js";
 import { CatalogError } from "../models/errors.model.js";
 import {
-  DSO_RESULT_CAP,
+  GALAXY_RESULT_CAP,
+  GALAXY_SURVEY_CATALOG,
+  QUASAR_RESULT_CAP,
+  QUASAR_SURVEY_CATALOG,
+  SHOWPIECE_RESULT_CAP,
   STAR_RESULT_CAP,
 } from "../constants/catalog.constants.js";
 import {
   starMagnitudeCutoff,
   decBounds,
   raRanges,
+  compareBySizeDesc,
+  compareByMagnitudeAsc,
+  compareBySizeThenMagnitude,
+  rankAndCap,
 } from "../utils/catalog-query.util.js";
 
 const BASE_SELECT_COLUMNS =
@@ -65,10 +73,18 @@ export class SqliteLocalCatalogDao extends SqliteBaseDao {
 
   /**
    * Queries celestial objects within a cone using the spatial index, applying
-   * two-tier inclusion: all deep-sky objects in the field (capped) plus the
-   * brightest stars down to a field-size-aware magnitude cutoff (capped,
-   * brightest first). Handles RA wraparound at the 0/360° seam by issuing one
-   * query per non-wrapping RA range.
+   * ranked, capped inclusion per class so no class can crowd out another:
+   *
+   * 1. showpiece deep-sky catalogues (everything that is neither a star nor a
+   *    bulk survey row), largest then brightest first, behind a safety cap;
+   * 2. PGC survey galaxies, largest first;
+   * 3. Milliquas quasars, brightest first;
+   * 4. stars down to a field-size-aware magnitude cutoff, brightest first.
+   *
+   * The three deep-sky classes are split by catalogue, so they can never share
+   * a row. Handles RA wraparound at the 0/360° seam by issuing one query per
+   * class per non-wrapping RA range, then re-ranking and capping each class
+   * across the ranges.
    *
    * The returned rows are a bounding-box prefilter; the service refines them
    * with an exact spherical-distance (conical) check.
@@ -85,59 +101,131 @@ export class SqliteLocalCatalogDao extends SqliteBaseDao {
     const ranges = raRanges(ra, dec, radiusDeg);
     const starCutoff = starMagnitudeCutoff(radiusDeg);
 
-    const dsoRows = [];
+    const showpieceRows = [];
+    const galaxyRows = [];
+    const quasarRows = [];
     const starRows = [];
     for (const { minRA, maxRA } of ranges) {
-      dsoRows.push(...this.#queryDsos({ minRA, maxRA, minDec, maxDec, types }));
+      showpieceRows.push(
+        ...this.#queryShowpieces({ minRA, maxRA, minDec, maxDec, types }),
+      );
+      galaxyRows.push(...this.#queryGalaxies({ minRA, maxRA, minDec, maxDec }));
+      quasarRows.push(...this.#queryQuasars({ minRA, maxRA, minDec, maxDec }));
       starRows.push(
         ...this.#queryStars({ minRA, maxRA, minDec, maxDec, starCutoff }),
       );
     }
 
-    // Stars come back brightest-first per range; re-sort the merged set so the
-    // global cap keeps the brightest across both ranges, then cap each tier.
+    // Every class comes back ranked per range; re-rank the merged set so the
+    // global cap keeps the best rows across both ranges, then cap each class.
     starRows.sort((a, b) => (a.magnitude ?? Infinity) - (b.magnitude ?? Infinity));
     return [
-      ...dsoRows.slice(0, DSO_RESULT_CAP),
+      ...rankAndCap(showpieceRows, compareBySizeThenMagnitude, SHOWPIECE_RESULT_CAP),
+      ...rankAndCap(galaxyRows, compareBySizeDesc, GALAXY_RESULT_CAP),
+      ...rankAndCap(quasarRows, compareByMagnitudeAsc, QUASAR_RESULT_CAP),
       ...starRows.slice(0, STAR_RESULT_CAP),
     ];
   }
 
   /**
-   * Returns all deep-sky objects (type other than the stellar literal 'Star')
-   * inside the bounding box, plus any explicitly requested types/catalogs.
+   * Returns the showpiece deep-sky rows inside the bounding box: every row
+   * that is not a star (type other than the stellar literal 'Star') and does
+   * not belong to a bulk survey catalogue, plus any explicitly requested
+   * types/catalogs. Largest first, then brightest, capped.
+   *
+   * The survey-catalogue exclusion is ANDed in front of the `types` extension,
+   * so no requested type or catalog can pull a PGC or Milliquas row into this
+   * class: those rows only ever come from their own capped class.
    *
    * @param {{minRA:number,maxRA:number,minDec:number,maxDec:number,types:string[]}} box
    * @returns {Array<Object>}
    */
-  #queryDsos({ minRA, maxRA, minDec, maxDec, types }) {
-    const { spatialClause, spatialParams } = this.#spatialPrefilter({
-      minRA,
-      maxRA,
-      minDec,
-      maxDec,
-    });
-
-    let typeClause = "o.type <> 'Star'";
-    const params = [...spatialParams];
+  #queryShowpieces({ minRA, maxRA, minDec, maxDec, types }) {
     // The `types` extension widens *DSO* inclusion; pure stars already have
     // their own (magnitude-capped) tier, so 'Star' is stripped to avoid a row
     // matching both tiers and being returned twice.
     const dsoTypes = (types ?? []).filter((t) => t !== "Star");
-    if (dsoTypes.length > 0) {
-      const placeholders = dsoTypes.map(() => "?").join(",");
-      typeClause = `(o.type <> 'Star' OR o.type IN (${placeholders}) OR o.catalog IN (${placeholders}))`;
-      params.push(...dsoTypes, ...dsoTypes);
-    }
+    const placeholders = dsoTypes.map(() => "?").join(",");
+    const typeClause =
+      dsoTypes.length > 0
+        ? `(o.type <> 'Star' OR o.type IN (${placeholders}) OR o.catalog IN (${placeholders}))`
+        : "o.type <> 'Star'";
+
+    return this.#queryRanked({
+      box: { minRA, maxRA, minDec, maxDec },
+      classClause: `(o.catalog IS NULL OR o.catalog NOT IN (?, ?)) AND ${typeClause}`,
+      classParams: [
+        GALAXY_SURVEY_CATALOG,
+        QUASAR_SURVEY_CATALOG,
+        ...dsoTypes,
+        ...dsoTypes,
+      ],
+      orderBy: "o.sizeArcmin DESC NULLS LAST, o.magnitude ASC NULLS LAST",
+      cap: SHOWPIECE_RESULT_CAP,
+    });
+  }
+
+  /**
+   * Returns the PGC survey galaxies inside the bounding box, largest first,
+   * capped. PGC rows carry no magnitude, so angular size is the only ranking
+   * signal; the cap trims the smallest.
+   *
+   * @param {{minRA:number,maxRA:number,minDec:number,maxDec:number}} box
+   * @returns {Array<Object>}
+   */
+  #queryGalaxies({ minRA, maxRA, minDec, maxDec }) {
+    return this.#queryRanked({
+      box: { minRA, maxRA, minDec, maxDec },
+      classClause: "o.catalog = ? AND o.type <> 'Star'",
+      classParams: [GALAXY_SURVEY_CATALOG],
+      orderBy: "o.sizeArcmin DESC NULLS LAST",
+      cap: GALAXY_RESULT_CAP,
+    });
+  }
+
+  /**
+   * Returns the Milliquas quasars inside the bounding box, brightest first,
+   * capped. The cap trims the faintest.
+   *
+   * @param {{minRA:number,maxRA:number,minDec:number,maxDec:number}} box
+   * @returns {Array<Object>}
+   */
+  #queryQuasars({ minRA, maxRA, minDec, maxDec }) {
+    return this.#queryRanked({
+      box: { minRA, maxRA, minDec, maxDec },
+      classClause: "o.catalog = ? AND o.type <> 'Star'",
+      classParams: [QUASAR_SURVEY_CATALOG],
+      orderBy: "o.magnitude ASC NULLS LAST",
+      cap: QUASAR_RESULT_CAP,
+    });
+  }
+
+  /**
+   * Runs one deep-sky class query: the rows inside the bounding box that match
+   * the class predicate, in the class ranking order, limited to the class cap.
+   * Uses the same spatial prefilter as every other query, so it works with and
+   * without the R-tree index.
+   *
+   * @param {Object} query
+   * @param {{minRA:number,maxRA:number,minDec:number,maxDec:number}} query.box
+   * @param {string} query.classClause - SQL predicate selecting the class
+   * @param {string[]} query.classParams - Bind params for `classClause`
+   * @param {string} query.orderBy - SQL ORDER BY expression (the class ranking)
+   * @param {number} query.cap - Maximum number of rows to return
+   * @returns {Array<Object>}
+   */
+  #queryRanked({ box, classClause, classParams, orderBy, cap }) {
+    const { spatialClause, spatialParams } = this.#spatialPrefilter(box);
 
     const sql = `
       SELECT ${this.#selectList()}
       FROM objects o${this.#rtreeJoin()}
       WHERE ${spatialClause}
-        AND ${typeClause}
-      LIMIT ${DSO_RESULT_CAP}
+        AND ${classClause}
+      ORDER BY ${orderBy}
+      LIMIT ${cap}
     `;
-    return this.db.prepare(sql).all(...params);
+    return this.db.prepare(sql).all(...spatialParams, ...classParams);
   }
 
   /**

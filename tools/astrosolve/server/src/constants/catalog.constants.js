@@ -90,12 +90,47 @@ export const DSO_MERGE_BASE_DEG = 10 / 3600;
 export const DSO_MERGE_SIZE_FRACTION = 0.25;
 
 /**
- * Maximum number of deep-sky objects (galaxies, IC, quasars, nebulae,
- * clusters) returned from the local catalog for a single field. DSOs are the
- * named targets users care about, so the cap is generous — it only guards
- * against a pathologically dense field (e.g. a galaxy cluster core).
+ * Catalog code of the bulk galaxy survey rows (HyperLEDA / PGC). A wide field
+ * holds thousands of them, so they are queried as their own ranked, capped
+ * class instead of sharing a budget with the showpiece catalogues.
  */
-export const DSO_RESULT_CAP = 2000;
+export const GALAXY_SURVEY_CATALOG = "PGC";
+
+/**
+ * Catalog code of the bulk quasar survey rows (Milliquas). Like the PGC rows
+ * they are queried as their own ranked, capped class.
+ */
+export const QUASAR_SURVEY_CATALOG = "MILLIQUAS";
+
+/**
+ * Safety cap on "showpiece" deep-sky rows returned from the local catalog for
+ * a single field: every non-star row outside the two bulk survey catalogues
+ * (Messier, NGC/IC, Caldwell, Sharpless, LBN, LDN, Barnard, Abell, open and
+ * globular clusters, named nebulae). These are the targets people actually
+ * photograph, so they must never be crowded out by survey rows: they have
+ * their own budget, and it is set far above what a real field holds (the
+ * whole class is only a few tens of thousands of rows across the entire sky).
+ * It exists purely to bound the response if the catalogue ever grows. When it
+ * does bite, the largest (then brightest) objects are kept.
+ */
+export const SHOWPIECE_RESULT_CAP = 5000;
+
+/**
+ * Maximum number of PGC survey galaxies returned from the local catalog for a
+ * single field. A wide field holds thousands of them, far more than can be
+ * drawn or read, so they are ranked largest first and trimmed from the small
+ * end: the galaxies big enough to be seen in the frame survive. Angular size
+ * is the only ranking signal because PGC rows carry no magnitude.
+ */
+export const GALAXY_RESULT_CAP = 1500;
+
+/**
+ * Maximum number of Milliquas quasars returned from the local catalog for a
+ * single field. Quasars are point-like, extremely numerous and rarely the
+ * subject of a photo, so they get a small budget (brightest first) that keeps
+ * them available as a curiosity without displacing galaxies.
+ */
+export const QUASAR_RESULT_CAP = 300;
 
 /**
  * Maximum number of stars returned from the local catalog for a single
@@ -120,8 +155,9 @@ export const STAR_RESULT_CAP = 2500;
  *   wide   (>3°, short focal length)  → moderately faint (mag ≤ 12)
  *
  * NOTE: this cutoff only ever trims anonymous field STARS. Deep-sky objects
- * (galaxies, quasars, nebulae, clusters) are never magnitude-filtered — they
- * are always returned in full, capped only by DSO_RESULT_CAP.
+ * (galaxies, quasars, nebulae, clusters) are never subject to it. They are
+ * bounded only by their own per-class caps (SHOWPIECE_RESULT_CAP,
+ * GALAXY_RESULT_CAP, QUASAR_RESULT_CAP).
  */
 export const STAR_MAGNITUDE_CUTOFFS = Object.freeze([
   Object.freeze({ maxRadiusDeg: 0.5, magnitude: 15 }),

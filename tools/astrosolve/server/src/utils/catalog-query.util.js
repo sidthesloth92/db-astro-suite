@@ -93,6 +93,76 @@ export function raRanges(ra, dec, radiusDeg) {
 }
 
 /**
+ * Compares two nullable numbers so a missing value always sorts after a present
+ * one, whichever way the present values are ordered. Mirrors SQL `NULLS LAST`.
+ *
+ * @param {number | null | undefined} a
+ * @param {number | null | undefined} b
+ * @param {1 | -1} direction - 1 for ascending, -1 for descending
+ * @returns {number} Negative when `a` sorts first, positive when `b` does, 0 on a tie
+ */
+function compareNullsLast(a, b, direction) {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return direction * (a - b);
+}
+
+/**
+ * Orders catalog rows largest angular size first, rows without a size last.
+ * Mirrors `ORDER BY sizeArcmin DESC NULLS LAST` (the PGC galaxy ranking).
+ *
+ * @param {{ sizeArcmin?: number | null }} a
+ * @param {{ sizeArcmin?: number | null }} b
+ * @returns {number}
+ */
+export function compareBySizeDesc(a, b) {
+  return compareNullsLast(a.sizeArcmin, b.sizeArcmin, -1);
+}
+
+/**
+ * Orders catalog rows brightest (lowest magnitude) first, rows without a
+ * magnitude last. Mirrors `ORDER BY magnitude ASC NULLS LAST` (the quasar
+ * ranking).
+ *
+ * @param {{ magnitude?: number | null }} a
+ * @param {{ magnitude?: number | null }} b
+ * @returns {number}
+ */
+export function compareByMagnitudeAsc(a, b) {
+  return compareNullsLast(a.magnitude, b.magnitude, 1);
+}
+
+/**
+ * Orders catalog rows largest first and, among equally sized rows, brightest
+ * first, with missing values last at each step. Mirrors
+ * `ORDER BY sizeArcmin DESC NULLS LAST, magnitude ASC NULLS LAST` (the
+ * showpiece ranking).
+ *
+ * @param {{ sizeArcmin?: number | null, magnitude?: number | null }} a
+ * @param {{ sizeArcmin?: number | null, magnitude?: number | null }} b
+ * @returns {number}
+ */
+export function compareBySizeThenMagnitude(a, b) {
+  return compareBySizeDesc(a, b) || compareByMagnitudeAsc(a, b);
+}
+
+/**
+ * Merges the per-RA-range result sets of one ranked class into its final
+ * list: re-sorts the combined rows (each range is only ranked on its own) and
+ * keeps the best `cap`. Returns a new array; the input is not modified.
+ *
+ * @template T
+ * @param {T[]} rows - Rows of one class, concatenated across RA ranges
+ * @param {(a: T, b: T) => number} compare - The class ranking comparator
+ * @param {number} cap - Maximum number of rows to keep
+ * @returns {T[]} The best `cap` rows, best first
+ */
+export function rankAndCap(rows, compare, cap) {
+  return [...rows].sort(compare).slice(0, cap);
+}
+
+/**
  * Angular RA separation (degrees) between two RA values, correct across the
  * 0/360 seam. Used by the conical spherical-distance refine so an object at
  * 359° is treated as 2° from a center at 1°, not 358°.
