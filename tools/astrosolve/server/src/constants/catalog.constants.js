@@ -248,6 +248,12 @@ export const CATALOG_FLAG = Object.freeze({
    * or it was very high and the row has no magnitude to check it against.
    */
   REDSHIFT_REJECTED: 4,
+  /**
+   * The source is not sure what the object is (HyperLEDA object type `?`). It
+   * is loaded as a galaxy because it has a magnitude or a size, and many such
+   * rows are real, well visible dwarf galaxies.
+   */
+  NATURE_UNCERTAIN: 8,
 });
 
 /**

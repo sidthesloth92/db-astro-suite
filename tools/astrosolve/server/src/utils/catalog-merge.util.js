@@ -190,7 +190,10 @@ function dsoMergeRadius(a, b) {
  * An entry's second designation (`altName`) counts exactly like its name. Two
  * HyperLEDA galaxies therefore never merge, whatever they are shown as: one
  * listed as `UGC 2826` and one as `PGC 3484680` both carry a PGC number, and
- * two different PGC numbers are two galaxies.
+ * two different PGC numbers are two galaxies. The other way round, a
+ * duplicate entry of a catalogue (`NGC 1269`, which repeats `NGC 1291`) names
+ * the entry it repeats as its second designation and so merges with it,
+ * although both names belong to the same catalogue.
  *
  * @param {CatalogObject[]} inputs
  * @param {(a: CatalogObject, b: CatalogObject) => number} radiusFn
@@ -205,6 +208,16 @@ function clusterObjects(inputs, radiusFn) {
     let target = null;
     for (const cl of clusters) {
       if (cl.bucket !== bucket) continue;
+      // An identical designation IS the same object, so merge it regardless of
+      // the catalogue position gap (e.g. IC 63's local `IC0063` and SIMBAD
+      // `IC 63` centres sit 19″ apart, past any size-free radius). This also
+      // folds a catalogue's own duplicate entries together: the duplicate
+      // names the entry it repeats as its second designation.
+      const sameDesignation = identities.some(([, norm]) => cl.names.has(norm));
+      if (sameDesignation) {
+        target = cl;
+        break;
+      }
       // Same key under a DIFFERENT normalised name ⇒ two distinct objects of one
       // catalogue (two Gaia IDs, [ZBF2015] 41 vs 7) ⇒ never merge. The same
       // designation written differently (`M 81` vs `M  81`) is a duplicate and may merge.
@@ -213,15 +226,8 @@ function clusterObjects(inputs, radiusFn) {
         return existing !== undefined && existing !== norm;
       });
       if (conflicts) continue;
-      // An identical designation IS the same object, so merge it regardless of
-      // the catalogue position gap (e.g. IC 63's local `IC0063` and SIMBAD
-      // `IC 63` centres sit 19″ apart — past any size-free radius). Differently
-      // named cross-catalogue designations still require positional coincidence.
-      const sameDesignation = identities.some(([, norm]) => cl.names.has(norm));
-      if (
-        sameDesignation ||
-        cl.members.some((m) => separationDeg(obj, m) <= radiusFn(obj, m))
-      ) {
+      // Differently named cross-catalogue designations require positional coincidence.
+      if (cl.members.some((m) => separationDeg(obj, m) <= radiusFn(obj, m))) {
         target = cl;
         break;
       }

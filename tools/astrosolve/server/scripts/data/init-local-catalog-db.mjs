@@ -23,6 +23,7 @@ import { catalogBuildConfig } from "./catalog-build.config.mjs";
 import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
 import { ensureCatalogSchema } from "./catalog-schema.util.mjs";
 import { fillOpenClusterDistances } from "./cluster-fill.loader.mjs";
+import { backfillDistanceMethods } from "./distance-method.loader.mjs";
 import { crossFillGalaxiesFromHyperLeda } from "./galaxy-crossfill.loader.mjs";
 import { loadGaia, verifyGaia } from "./gaia.loader.mjs";
 import { loadGlade } from "./glade.loader.mjs";
@@ -30,6 +31,7 @@ import { loadGlobulars } from "./globulars.loader.mjs";
 import { loadHyperLeda } from "./hyperleda.loader.mjs";
 import { completeMessier } from "./messier.loader.mjs";
 import { loadMilliquas } from "./milliquas.loader.mjs";
+import { fillFromOpenNgc } from "./openngc-fill.loader.mjs";
 import { buildSpatialIndexes, ensureStarIndex } from "./spatial-index.util.mjs";
 import { fillStarDistances } from "./star-fill.loader.mjs";
 import {
@@ -478,6 +480,16 @@ async function seed() {
     changed = (await fillOpenClusterDistances(db)) || changed;
     changed = (await loadAbell(db, { fetcher })) || changed;
     changed = (await completeMessier(db)) || changed;
+
+    // Second pass over OpenNGC (openngc_fill_v1): B magnitudes labelled as B,
+    // duplicate entries linked to the entry they repeat, entries of objects
+    // that do not exist removed.
+    changed =
+      (await fillFromOpenNgc(db, { cacheDir: catalogBuildConfig.cacheDir })) || changed;
+
+    // Last data step: a deep-sky distance that still has no method is a
+    // literature value (distance_method_backfill_v1).
+    changed = (await backfillDistanceMethods(db)) || changed;
 
     // Spatial indexes over point positions, so the runtime DAO can prefilter a
     // cone with an R-tree instead of scanning the full table (essential at

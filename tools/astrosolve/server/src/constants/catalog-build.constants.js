@@ -40,6 +40,10 @@ export const CATALOG_SOURCE_KEYS = Object.freeze({
   abell: "aco_v2",
   /** The three Messier objects OpenNGC does not list, and a distance on all 110. */
   messierComplete: "messier_complete_v1",
+  /** Second pass over OpenNGC: B magnitudes labelled, duplicate entries linked, non-existent ones removed. */
+  openNgcFill: "openngc_fill_v1",
+  /** Deep-sky distances without a recorded method labelled as literature values. */
+  distanceMethodBackfill: "distance_method_backfill_v1",
   /** The spatial indexes, rebuilt after any source changed the objects. */
   spatialIndexes: "spatial_indexes_v1",
   /**
@@ -98,6 +102,10 @@ export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   [CATALOG_SOURCE_KEYS.abell]: 2_500,
   // Counted in Messier rows that have a distance: all 110.
   [CATALOG_SOURCE_KEYS.messierComplete]: 110,
+  // Counted in rows changed (about 7,900 on the full catalogue).
+  [CATALOG_SOURCE_KEYS.openNgcFill]: 6_000,
+  // May legitimately change nothing; listed so a build that never reached it is reported.
+  [CATALOG_SOURCE_KEYS.distanceMethodBackfill]: 0,
 });
 
 /** Row minimum of a source that has no entry in {@link CATALOG_SOURCE_MIN_ROWS}. */
@@ -173,6 +181,18 @@ export const HYPERLEDA_QUERY = Object.freeze({
   countField: "count(*)",
   /** Object types asked for: galaxies plus the multiple-system group ids. */
   objectTypeFilter: "objtype in ('G','M2','M3','MG','MC')",
+  /**
+   * The rows of uncertain nature (object type `?`) that are loaded besides the
+   * galaxies: the ones with a magnitude or a size, one query over the whole
+   * sky, kept in the cache beside the bands.
+   */
+  uncertain: Object.freeze({
+    file: "uncertain.csv",
+    filter: "objtype='?' and (bt is not null or logd25 is not null)",
+    objectType: "?",
+    /** Fewest such rows a complete answer holds (3,461 at the time of writing). */
+    minRows: 3_000,
+  }),
   /** Height of one declination band in degrees. */
   bandDeg: 2,
   /** Cache sub-directory of the band files. */
@@ -428,3 +448,21 @@ export const MESSIER_102 = Object.freeze({ entryId: "M102", name: "M 102", paren
 
 /** Number of Messier objects. */
 export const MESSIER_COUNT = 110;
+
+/**
+ * The OpenNGC table, re-read by the second pass over the NGC/IC rows.
+ */
+export const OPEN_NGC_SOURCE = Object.freeze({
+  /** Raw file of the OpenNGC repository. */
+  url: "https://raw.githubusercontent.com/mattiaverga/OpenNGC/master/database_files/NGC.csv",
+  /** Cache file, relative to the cache directory. */
+  cacheFile: "openngc/NGC.csv",
+  /** Fewest records a complete table holds. */
+  minRecords: 13_000,
+  /** OpenNGC type of an entry that only repeats another entry. */
+  duplicateType: "Dup",
+  /** OpenNGC type of an entry for which no object exists. */
+  nonexistentType: "NonEx",
+  /** Socket idle timeout of the download. */
+  timeoutMs: 120_000,
+});

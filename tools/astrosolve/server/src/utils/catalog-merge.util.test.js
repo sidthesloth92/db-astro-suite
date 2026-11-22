@@ -701,3 +701,37 @@ describe("mergeObjects: second designations (altName)", () => {
     assert.equal(merged.altName, "PGC 48711");
   });
 });
+
+describe("mergeObjects: duplicate entries of one catalogue", () => {
+  /** NGC 1291 and the entry that repeats it, as the builder stores them. */
+  const original = () => galaxy("NGC/IC", "NGC 1291", { ra: 49.3275, dec: -41.108, magnitude: 8.5, sizeArcmin: 9.8 });
+  const duplicate = () =>
+    galaxy("NGC/IC", "NGC 1269", { ra: 49.3275, dec: -41.108, magnitude: 8.5, sizeArcmin: 9.8 }, { altName: "NGC 1291" });
+
+  it("folds a duplicate entry into the entry it repeats, whichever comes first", () => {
+    for (const rows of [[original(), duplicate()], [duplicate(), original()]]) {
+      const merged = mergeObjects(rows, []);
+      assert.equal(merged.length, 1);
+      assert.deepEqual(merged[0].aliases.map((a) => a.name).sort(), ["NGC 1269", "NGC 1291"]);
+    }
+  });
+
+  it("folds them together even when their positions differ", () => {
+    const far = galaxy("NGC/IC", "NGC 1269", { ra: 49.34, dec: -41.12 }, { altName: "NGC 1291" });
+    assert.equal(mergeObjects([original(), far], []).length, 1);
+  });
+
+  it("still keeps a third NGC galaxy at the same place apart", () => {
+    const other = galaxy("NGC/IC", "NGC 1300", { ra: 49.3275, dec: -41.108, magnitude: 10.4, sizeArcmin: 6 });
+    const merged = mergeObjects([original(), duplicate(), other], []);
+    assert.equal(merged.length, 2);
+    assert.deepEqual(merged.map((m) => m.aliases.length).sort(), [1, 2]);
+  });
+
+  it("folds the HyperLEDA row of the original in as well", () => {
+    const hyperLeda = galaxy("PGC", "NGC 1291", { ra: 49.3274, dec: -41.1081, magnitude: 9.4 }, { altName: "PGC 12209", magnitudeBand: "B" });
+    const merged = mergeObjects([duplicate(), original(), hyperLeda], []);
+    assert.equal(merged.length, 1);
+    assert.deepEqual(merged[0].aliases.map((a) => a.name).sort(), ["NGC 1269", "NGC 1291", "PGC 12209"]);
+  });
+});
