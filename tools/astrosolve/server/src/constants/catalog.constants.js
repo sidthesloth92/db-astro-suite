@@ -171,3 +171,85 @@ export const STAR_MAGNITUDE_CUTOFFS = Object.freeze([
  * catalog after the deep-catalog ingest.
  */
 export const SIMBAD_RESULT_CAP = 1500;
+
+/**
+ * Data columns of the `objects` table in its original shape (the `id` primary
+ * key comes first and is assigned by SQLite). Every catalogue file has them.
+ */
+export const CATALOG_BASE_COLUMNS = Object.freeze([
+  "catalog",
+  "entryId",
+  "name",
+  "commonName",
+  "type",
+  "ra",
+  "dec",
+  "magnitude",
+  "sizeArcmin",
+]);
+
+/**
+ * Columns of the `objects` table that later catalogue builds added to the
+ * original ten, with their SQL types. All are nullable. The builder adds the
+ * missing ones with `ALTER TABLE` so an existing database upgrades in place,
+ * and the DAO selects each one only when the catalogue file has it.
+ *
+ * - `distanceLy`: light-travel distance in light-years.
+ * - `altName`: second designation of the same row (the PGC number of a galaxy
+ *   listed under its UGC name, or the survey name of one listed under its PGC number).
+ * - `magBand`: band of `magnitude`; NULL means the catalogue's default band.
+ * - `distanceMethod`: how `distanceLy` was obtained (see {@link DISTANCE_METHOD}).
+ * - `redshift`: heliocentric redshift z.
+ * - `morphType`: galaxy morphology (for example "SABc").
+ * - `axisRatio`: minor / major axis ratio, 0 to 1.
+ * - `positionAngle`: major axis position angle, degrees east of north.
+ * - `flags`: bit mask of {@link CATALOG_FLAG} values.
+ */
+export const CATALOG_EXTENSION_COLUMNS = Object.freeze([
+  Object.freeze({ name: "distanceLy", sqlType: "REAL" }),
+  Object.freeze({ name: "altName", sqlType: "TEXT" }),
+  Object.freeze({ name: "magBand", sqlType: "TEXT" }),
+  Object.freeze({ name: "distanceMethod", sqlType: "TEXT" }),
+  Object.freeze({ name: "redshift", sqlType: "REAL" }),
+  Object.freeze({ name: "morphType", sqlType: "TEXT" }),
+  Object.freeze({ name: "axisRatio", sqlType: "REAL" }),
+  Object.freeze({ name: "positionAngle", sqlType: "REAL" }),
+  Object.freeze({ name: "flags", sqlType: "INTEGER" }),
+]);
+
+/**
+ * Bits of the `objects.flags` column.
+ */
+export const CATALOG_FLAG = Object.freeze({
+  /** The source could not rule out that the row is a star (possible star). */
+  UNVERIFIED: 1,
+  /** `distanceLy` was copied from another catalogue's row of the same object. */
+  DISTANCE_FROM_OTHER_ROW: 2,
+});
+
+/**
+ * Values of the `objects.distanceMethod` column: how a distance was obtained.
+ */
+export const DISTANCE_METHOD = Object.freeze({
+  PARALLAX: "parallax",
+  REDSHIFT: "redshift",
+  PHOTOMETRIC_REDSHIFT: "photometric-redshift",
+  STANDARD_CANDLE: "standard-candle",
+  LITERATURE: "literature",
+  ESTIMATED: "estimated",
+});
+
+/**
+ * Values of the `objects.magBand` column: the photometric band of a magnitude.
+ * `M10` is the Abell catalogue's magnitude of the tenth brightest cluster member.
+ */
+export const MAGNITUDE_BAND = Object.freeze({
+  V: "V",
+  B: "B",
+  G: "G",
+  R: "R",
+  I: "I",
+  K: "K",
+  W1: "W1",
+  M10: "m10",
+});

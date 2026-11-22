@@ -18,6 +18,7 @@ import { BUILD_PAGE_CACHE_KIB } from "../../src/constants/catalog-build.constant
 import { FAMOUS_DISTANCE_BY_KEY } from "./famous-object-distances.constants.mjs";
 import { catalogBuildConfig } from "./catalog-build.config.mjs";
 import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
+import { ensureCatalogSchema } from "./catalog-schema.util.mjs";
 import {
   loadCatalog,
   reportUnloadedSources,
@@ -142,32 +143,12 @@ async function seed() {
       DROP TABLE IF EXISTS gaia_tiles;
     `);
   }
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS objects (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      catalog TEXT,
-      entryId TEXT,
-      name TEXT,
-      commonName TEXT,
-      type TEXT,
-      ra REAL,
-      dec REAL,
-      magnitude REAL,
-      sizeArcmin REAL,
-      distanceLy REAL
-    );
-    CREATE INDEX IF NOT EXISTS idx_coords ON objects (ra, dec);
-    CREATE TABLE IF NOT EXISTS load_progress (
-      source TEXT PRIMARY KEY,
-      rows INTEGER,
-      completed_at TEXT
-    );
-    CREATE TABLE IF NOT EXISTS gaia_tiles (
-      tile_key TEXT PRIMARY KEY,
-      rows INTEGER,
-      completed_at TEXT
-    );
-  `);
+  // Creates the tables on a new file; on an existing catalogue it only adds
+  // the columns that are missing, so the rows (and the Gaia sweep) are kept.
+  const addedColumns = ensureCatalogSchema(db);
+  if (addedColumns.length > 0) {
+    console.log(`Schema upgraded in place, added: ${addedColumns.join(", ")}.`);
+  }
 
   // Shared insert statement for every loader. Hoisted here (rather than inside
   // the OpenNGC block) so it exists even when the inline group is skipped on a
