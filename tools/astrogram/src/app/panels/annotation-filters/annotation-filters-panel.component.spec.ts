@@ -111,6 +111,74 @@ describe('AnnotationFiltersPanelComponent', () => {
     });
   });
 
+  describe('field star labels', () => {
+    let fixture: ComponentFixture<AnnotationFiltersPanelComponent>;
+    let root: HTMLElement;
+
+    /** The button beside Field Stars, found by the accessible name it carries. */
+    function labelsButton(action: 'Show' | 'Hide'): HTMLButtonElement | null {
+      return root.querySelector<HTMLButtonElement>(
+        `button[aria-label="${action} labels on field stars"]`,
+      );
+    }
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
+      fixture.detectChanges();
+      root = fixture.nativeElement;
+    });
+
+    it('should not offer the labels button while Field Stars is off', () => {
+      expect(labelsButton('Show')).toBeNull();
+      expect(labelsButton('Hide')).toBeNull();
+    });
+
+    it('should offer "Show labels" once Field Stars is on, with labels still off', () => {
+      fixture.componentInstance.toggle('showFieldStars');
+      fixture.detectChanges();
+
+      expect(labelsButton('Show')?.textContent?.trim()).toBe('Show labels');
+      expect(svc.stellarMapData().globalAnnotationSettings.showFieldStarLabels).toBeFalse();
+    });
+
+    it('should switch field star labels on and read "Hide labels" when clicked', () => {
+      fixture.componentInstance.toggle('showFieldStars');
+      fixture.detectChanges();
+
+      labelsButton('Show')?.click();
+      fixture.detectChanges();
+
+      expect(svc.stellarMapData().globalAnnotationSettings.showFieldStarLabels).toBeTrue();
+      expect(labelsButton('Hide')?.textContent?.trim()).toBe('Hide labels');
+      expect(labelsButton('Show')).toBeNull();
+    });
+
+    it('should switch field star labels off again on a second click', () => {
+      fixture.componentInstance.toggle('showFieldStars');
+      fixture.detectChanges();
+      labelsButton('Show')?.click();
+      fixture.detectChanges();
+
+      labelsButton('Hide')?.click();
+      fixture.detectChanges();
+
+      expect(svc.stellarMapData().globalAnnotationSettings.showFieldStarLabels).toBeFalse();
+      expect(labelsButton('Show')).not.toBeNull();
+    });
+
+    it('should leave the filters and the Display "Show labels" setting untouched', () => {
+      fixture.componentInstance.toggle('showFieldStars');
+      fixture.detectChanges();
+      const filtersBefore = svc.stellarMapData().filters;
+      const labelsBefore = svc.stellarMapData().globalAnnotationSettings.showLabels;
+
+      labelsButton('Show')?.click();
+
+      expect(svc.stellarMapData().filters).toEqual(filtersBefore);
+      expect(svc.stellarMapData().globalAnnotationSettings.showLabels).toBe(labelsBefore);
+    });
+  });
+
   describe('type colour swatches', () => {
     let fixture: ComponentFixture<AnnotationFiltersPanelComponent>;
     let root: HTMLElement;

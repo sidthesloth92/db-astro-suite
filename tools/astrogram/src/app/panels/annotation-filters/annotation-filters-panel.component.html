@@ -111,7 +111,7 @@
         class="check"
         [class.is-on]="filters().showFieldStars"
         [dbaTooltip]="
-          'Show anonymous survey stars (for example Gaia), limited by the magnitude slider. They appear as small marks without labels.'
+          'Show anonymous survey stars (for example Gaia), limited by the magnitude slider. They appear as small marks. Use Show labels beside this option to add their catalogue numbers.'
         "
         (click)="toggle('showFieldStars')"
       >
@@ -122,6 +122,21 @@
         </span>
         <span class="lbl">Field Stars</span>
       </button>
+      <!-- Only offered while field stars are on the map. Its accessible name
+           says which labels it means, since Display has its own "Show labels". -->
+      @if (filters().showFieldStars) {
+        <button
+          type="button"
+          class="field-star-labels-btn"
+          [attr.aria-label]="fieldStarLabelsAriaLabel()"
+          [dbaTooltip]="
+            'Show or hide the catalogue number beside each field star. Needs Show labels in Display to be on.'
+          "
+          (click)="toggleGlobal('showFieldStarLabels')"
+        >
+          {{ fieldStarLabelsAction() }}
+        </button>
+      }
     </div>
 
     <div

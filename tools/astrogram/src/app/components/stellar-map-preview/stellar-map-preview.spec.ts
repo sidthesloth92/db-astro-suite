@@ -743,6 +743,37 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
       expect(view(component, 'gaia').showLabel).toBeTrue();
     });
 
+    it('should label an anonymous star, still as a small mark, while field star labels are on', () => {
+      const component = mountComponent();
+      seed({
+        globalAnnotationSettings: {
+          ...MINIMAL_MAP_DATA.globalAnnotationSettings,
+          showFieldStarLabels: true,
+        },
+      });
+
+      const mark = view(component, 'gaia');
+      expect(mark.isAnonymousStar).toBeTrue();
+      expect(mark.showLabel).toBeTrue();
+      expect(mark.labelStyle).not.toBeNull();
+      expect(mark.markerStyle['width']).toBe(
+        `${FIELD_STAR.radiusDb * 2 * ANONYMOUS_STAR_RADIUS_SCALE}px`,
+      );
+    });
+
+    it('should keep anonymous stars unlabelled with field star labels on while labels are globally off', () => {
+      const component = mountComponent();
+      seed({
+        globalAnnotationSettings: {
+          ...MINIMAL_MAP_DATA.globalAnnotationSettings,
+          showLabels: false,
+          showFieldStarLabels: true,
+        },
+      });
+
+      expect(view(component, 'gaia').showLabel).toBeFalse();
+    });
+
     it('should draw an anonymous star with a smaller ring than its catalogue radius', () => {
       const component = mountComponent();
       seed();

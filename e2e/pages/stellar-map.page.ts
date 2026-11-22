@@ -376,6 +376,23 @@ export class StellarMapPage {
   }
 
   /**
+   * The "Show labels" / "Hide labels" button beside the Field Stars tile.
+   * It is only on the panel while Field Stars is on, and its accessible name
+   * ("Show labels on field stars") sets it apart from Display's "Show labels".
+   */
+  getFieldStarLabelsButton(action: "Show" | "Hide"): Locator {
+    return this.page.getByRole("button", {
+      name: `${action} labels on field stars`,
+      exact: true,
+    });
+  }
+
+  /** Switches the survey designations of field stars on, from the Stars section. */
+  async showFieldStarLabels(): Promise<void> {
+    await this.getFieldStarLabelsButton("Show").click();
+  }
+
+  /**
    * Drags the Stars "Max magnitude" limit all the way to its faintest
    * setting, so no star is hidden for being too faint. The slider has no
    * accessible name; it is the only slider on the Annotation filters panel.

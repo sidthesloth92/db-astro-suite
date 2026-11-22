@@ -62,6 +62,8 @@ interface ShowLabelCase {
   /** The object's own show-label override, when it has one. */
   override?: boolean;
   isGlobalOn: boolean;
+  /** Whether "Show labels" beside Field Stars is on. Off when left out. */
+  isFieldStarLabelsOn?: boolean;
   expected: boolean;
 }
 
@@ -74,7 +76,7 @@ function resolve(row: ShowLabelCase, isSelected?: () => boolean): boolean {
   return resolveAnnotationShowLabel(
     annotation,
     classifyAnnotationKind(annotation),
-    { showLabels: row.isGlobalOn },
+    { showLabels: row.isGlobalOn, showFieldStarLabels: row.isFieldStarLabelsOn ?? false },
     isSelected,
   );
 }
@@ -116,6 +118,28 @@ describe('resolveAnnotationShowLabel', () => {
         expected: false,
       },
       {
+        name: 'an anonymous star while labels and field star labels are on',
+        annotation: FIELD_STAR,
+        isGlobalOn: true,
+        isFieldStarLabelsOn: true,
+        expected: true,
+      },
+      {
+        name: 'an anonymous star with field star labels on while labels are off',
+        annotation: FIELD_STAR,
+        isGlobalOn: false,
+        isFieldStarLabelsOn: true,
+        expected: false,
+      },
+      {
+        name: 'an anonymous star switched off while field star labels are on',
+        annotation: FIELD_STAR,
+        override: false,
+        isGlobalOn: true,
+        isFieldStarLabelsOn: true,
+        expected: false,
+      },
+      {
         name: 'a named star while labels are on',
         annotation: NAMED_STAR,
         isGlobalOn: true,
@@ -125,6 +149,13 @@ describe('resolveAnnotationShowLabel', () => {
         name: 'a named star while labels are off',
         annotation: NAMED_STAR,
         isGlobalOn: false,
+        expected: false,
+      },
+      {
+        name: 'a galaxy with field star labels on while labels are off',
+        annotation: GALAXY,
+        isGlobalOn: false,
+        isFieldStarLabelsOn: true,
         expected: false,
       },
       {
@@ -275,6 +306,13 @@ describe('resolveAnnotationShowLabel', () => {
       const settled: ShowLabelCase[] = [
         { name: 'labels off', annotation: FIELD_STAR, isGlobalOn: false, expected: false },
         {
+          name: 'star with field star labels on',
+          annotation: FIELD_STAR,
+          isGlobalOn: true,
+          isFieldStarLabelsOn: true,
+          expected: true,
+        },
+        {
           name: 'pinned star',
           annotation: FIELD_STAR,
           override: true,
@@ -295,7 +333,7 @@ describe('resolveAnnotationShowLabel', () => {
   });
 
   it('should trust the kind the caller has already worked out', () => {
-    const settings = { showLabels: true };
+    const settings = { showLabels: true, showFieldStarLabels: false };
 
     expect(resolveAnnotationShowLabel(FIELD_STAR, 'star', settings)).toBeFalse();
     expect(resolveAnnotationShowLabel(FIELD_STAR, 'galaxy', settings)).toBeTrue();

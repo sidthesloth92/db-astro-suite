@@ -23,7 +23,8 @@ export function classifyStar(annotation: ImageAnnotation): StarClass {
 
 /**
  * Whether an annotation is an anonymous field star: a star that is neither
- * named nor HD catalogued. These render as small unlabelled marks.
+ * named nor HD catalogued. These render as small marks, unlabelled unless
+ * field star labels are switched on.
  *
  * @param annotation The annotation to test.
  * @param kind Its kind, when the caller has already classified it.

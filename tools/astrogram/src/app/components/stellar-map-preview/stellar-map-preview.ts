@@ -642,7 +642,8 @@ export class StellarMapPreviewComponent implements OnInit {
   /**
    * Whether an annotation's text label is drawn. Its own show-label override
    * always wins; otherwise the global toggle decides, except that an anonymous
-   * field star is a bare mark and only shows its label while it is selected.
+   * field star is a bare mark and only shows its label while it is selected,
+   * unless field star labels are switched on in the Stars section.
    * The rule itself lives in `resolveAnnotationShowLabel`.
    *
    * @param ann The annotation to test.

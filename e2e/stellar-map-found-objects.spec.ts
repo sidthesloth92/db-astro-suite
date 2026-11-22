@@ -113,6 +113,27 @@ test.describe("Stellar Map found objects", () => {
       ).toHaveCount(0);
     });
 
+    test("should label field stars once Show labels beside Field Stars is clicked", async () => {
+      // The button is only offered while field stars are on the map.
+      await expect(stellarMap.getFieldStarLabelsButton("Show")).toHaveCount(0);
+
+      await stellarMap.toggleAnnotationFilter("Field Stars");
+      await stellarMap.raiseMaxStarMagnitudeToMaximum();
+      await expect
+        .poll(() => stellarMap.countAnonymousStarMarks())
+        .toBeGreaterThan(0);
+      const marks = await stellarMap.countAnonymousStarMarks();
+
+      await stellarMap.showFieldStarLabels();
+
+      // Every field star mark now carries its survey designation, and the
+      // button offers the way back.
+      await expect(
+        stellarMap.getAnnotationLabelsContaining(ANONYMOUS_STAR_PREFIX),
+      ).toHaveCount(marks);
+      await expect(stellarMap.getFieldStarLabelsButton("Hide")).toBeVisible();
+    });
+
     test("should keep field stars off the map at any magnitude until Field Stars is turned on", async () => {
       await expect(stellarMap.getAnnotationLabel(FAINT_HD_STAR)).toHaveCount(0);
 

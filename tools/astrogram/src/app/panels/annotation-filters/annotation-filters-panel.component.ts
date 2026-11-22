@@ -62,6 +62,16 @@ export class AnnotationFiltersPanelComponent {
   /** Colour of each object type, shown by the legend swatches. */
   readonly kindStyles = computed(() => this.mapData().kindStyles);
 
+  /** Text of the button beside Field Stars: what a click on it will do. */
+  readonly fieldStarLabelsAction = computed(() =>
+    this.settings().showFieldStarLabels ? 'Hide labels' : 'Show labels',
+  );
+
+  /** Accessible name of that button, telling it apart from Display's "Show labels". */
+  readonly fieldStarLabelsAriaLabel = computed(
+    () => `${this.fieldStarLabelsAction()} on field stars`,
+  );
+
   /** Sets the ring and label colour of one object type from its swatch. */
   setKindColor(kind: ColoredAnnotationKind, hex: string): void {
     this.dataService.updateKindColor(kind, hex);
@@ -80,8 +90,10 @@ export class AnnotationFiltersPanelComponent {
     }));
   }
 
-  /** Flips a global label/magnitude/distance visibility setting. */
-  toggleGlobal(key: 'showLabels' | 'showMagnitude' | 'showDistance'): void {
+  /** Flips a global label/magnitude/distance visibility setting, or the field star labels. */
+  toggleGlobal(
+    key: 'showLabels' | 'showMagnitude' | 'showDistance' | 'showFieldStarLabels',
+  ): void {
     this.dataService.updateGlobalAnnotationSettings({ [key]: !this.settings()[key] });
   }
 

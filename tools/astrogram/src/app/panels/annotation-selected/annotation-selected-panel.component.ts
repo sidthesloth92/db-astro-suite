@@ -186,8 +186,8 @@ export class AnnotationSelectedPanelComponent {
   /**
    * Effective show-label toggle: whether the label stays on while the object
    * is not selected (override → anonymous-star rule → global). An anonymous
-   * field star reads off until it is pinned, even though its label shows
-   * while it is selected.
+   * field star reads off until it is pinned or field star labels are switched
+   * on, even though its label shows while it is selected.
    */
   readonly effectiveShowLabel = computed(() => {
     const a = this.annotation();

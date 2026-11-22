@@ -70,6 +70,12 @@ export interface GlobalAnnotationSettings {
   fontFamily: string;
   /** Master visibility for all annotation labels. Default true. */
   showLabels: boolean;
+  /**
+   * Whether anonymous field stars (for example Gaia) carry their label like
+   * any other object. Off, they are bare marks that only show a label while
+   * selected. Default false.
+   */
+  showFieldStarLabels: boolean;
   /** Show magnitude value below the label text. Default false. */
   showMagnitude: boolean;
   /** Show distance (light-years) below the label text. Default false. */
@@ -85,6 +91,7 @@ export const DEFAULT_GLOBAL_ANNOTATION_SETTINGS: GlobalAnnotationSettings = {
   labelOpacity: 0.85,
   fontFamily: 'monospace',
   showLabels: true,
+  showFieldStarLabels: false,
   showMagnitude: false,
   showDistance: false,
 };

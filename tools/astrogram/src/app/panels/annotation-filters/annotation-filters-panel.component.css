@@ -51,8 +51,10 @@
 }
 
 /* "Reset type colors" action in the Object types header. Mirrors the Revert
-   button of the Selected Target panel. */
-.reset-btn {
+   button of the Selected Target panel. The "Show labels" action beside the
+   Field Stars tile shares the look. */
+.reset-btn,
+.field-star-labels-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -74,11 +76,20 @@
     box-shadow 150ms ease;
 }
 
-.reset-btn:hover {
+.reset-btn:hover,
+.field-star-labels-btn:hover {
   color: var(--db-color-cyan);
   border-color: var(--db-color-cyan);
   background: var(--db-color-cyan-soft);
   box-shadow: 0 0 15px var(--db-color-cyan-soft);
+}
+
+/* Sits in the grid cell next to the Field Stars tile: hugs its text instead
+   of stretching across the cell, and stays short enough not to grow the row. */
+.field-star-labels-btn {
+  justify-self: start;
+  align-self: center;
+  padding: 2px 8px;
 }
 
 .check .box {
