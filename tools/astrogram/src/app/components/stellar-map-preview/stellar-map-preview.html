@@ -84,24 +84,16 @@
             [ngStyle]="marker.labelStyle"
           >
             {{ marker.label }}
-            @if (
-              (effectiveShowMagnitude(ann) && ann.magnitude !== undefined) ||
-              (effectiveShowDistance(ann) && ann.distanceLy != null)
-            ) {
+            @if (marker.magnitudeSubline || marker.distanceSubline) {
               <span style="display: block; font-size: 0.85em; opacity: 0.8">
-                @if (effectiveShowMagnitude(ann) && ann.magnitude !== undefined) {
-                  <span>{{ formatMagnitude(ann.magnitude, ann.magnitudeBand) }}</span>
+                @if (marker.magnitudeSubline) {
+                  <span>{{ marker.magnitudeSubline }}</span>
                 }
-                @if (
-                  effectiveShowMagnitude(ann) &&
-                  ann.magnitude !== undefined &&
-                  effectiveShowDistance(ann) &&
-                  ann.distanceLy != null
-                ) {
+                @if (marker.magnitudeSubline && marker.distanceSubline) {
                   <span style="opacity: 0.6">&nbsp;·&nbsp;</span>
                 }
-                @if (effectiveShowDistance(ann) && ann.distanceLy != null) {
-                  <span>{{ formatDistance(ann.distanceLy, ann.distanceMethod) }}</span>
+                @if (marker.distanceSubline) {
+                  <span>{{ marker.distanceSubline }}</span>
                 }
               </span>
             }

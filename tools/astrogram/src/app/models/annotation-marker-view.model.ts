@@ -22,6 +22,16 @@ export interface AnnotationMarkerView {
    * the catalogue label with a coordinate-style survey name shortened.
    */
   label: string;
+  /**
+   * Magnitude drawn under the label ("14.2 B"), or null when it is not drawn:
+   * the label is hidden, magnitudes are off, or the magnitude is unknown.
+   */
+  magnitudeSubline: string | null;
+  /**
+   * Distance drawn under the label ("~2.1 Bly"), or null when it is not drawn:
+   * the label is hidden, distances are off, or the distance is unknown.
+   */
+  distanceSubline: string | null;
   /** Inline label style, or `null` when the label is not drawn. */
   labelStyle: Record<string, string> | null;
 }

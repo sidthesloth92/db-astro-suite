@@ -713,6 +713,31 @@ export class StellarMapPreviewComponent implements OnInit {
     return formatDistanceSubline(distanceLy, method);
   }
 
+  /**
+   * The magnitude and distance drawn under an annotation's label, each null
+   * when it is not drawn. Built once per marker in `markerViews`, so the
+   * template only reads strings and change detection formats nothing.
+   *
+   * @param ann The annotation to describe.
+   * @param showLabel Whether its label is drawn at all.
+   */
+  private labelSublines(
+    ann: ImageAnnotation,
+    showLabel: boolean,
+  ): Pick<AnnotationMarkerView, 'magnitudeSubline' | 'distanceSubline'> {
+    if (!showLabel) {
+      return { magnitudeSubline: null, distanceSubline: null };
+    }
+    const magnitudeSubline =
+      this.effectiveShowMagnitude(ann) && ann.magnitude !== undefined
+        ? this.formatMagnitude(ann.magnitude, ann.magnitudeBand)
+        : null;
+    const distanceSubline = this.effectiveShowDistance(ann)
+      ? this.formatDistance(ann.distanceLy, ann.distanceMethod) || null
+      : null;
+    return { magnitudeSubline, distanceSubline };
+  }
+
   getLabelPosition(xPercent: number, yPercent: number): string {
     if (yPercent > 90) {
       return 'label-top';
@@ -751,6 +776,7 @@ export class StellarMapPreviewComponent implements OnInit {
         markerStyle: this.markerStyle(annotation, kind),
         showLabel,
         label: resolveAnnotationMapLabel(annotation),
+        ...this.labelSublines(annotation, showLabel),
         labelStyle: showLabel ? this.labelStyle(annotation, kind) : null,
       };
     }),
