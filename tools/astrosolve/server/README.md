@@ -39,21 +39,22 @@ A solved field holds more catalogued galaxies than the exposure shows. After the
 What a solve response carries:
 
 - every object has `position: { x, y }`, its place in the picture as fractions of the width and height (origin top-left, y downward). Objects of the search circle that are not in the picture are no longer returned; a large object that overlaps the picture from outside is kept.
-- every object has `visibility`: `{ snr, confirmed }` when it was measured, `null` when it was not. `snr` is the excess brightness over the local sky in units of the local noise (`null` when the object sits under a masked star), and `confirmed` says whether it exceeds what empty sky reaches in the same picture.
+- every object has `visibility`: `{ snr, confirmed }` when it was measured, `null` when it was not (it is then neither confirmed nor rejected). `snr` is the excess of the median brightness over the local sky in units of its noise, and `confirmed` says whether it exceeds what empty sky reaches in the same picture.
 - `details.measurement` is `{ status, durationMs, measured, confirmed }`. `status` is `measured`, `skipped` (the picture could not be decoded), `failed`, `timeout` or `disabled`.
 
 How it works:
 
 1. The upload is decoded with `sharp` to a greyscale working image (long side at most 2,500 px, never enlarged).
 2. A disc is masked around every catalogued star, larger for brighter stars.
-3. At each galaxy or quasar up to 32 px across, the mean brightness in an aperture is compared with the median of a surrounding annulus.
-4. The same statistic at 6,000 random positions of the picture gives its empty-sky level. An object is confirmed when it exceeds the 99th percentile of that level (never less than 3).
+3. Each galaxy or quasar up to 120 px across is measured twice at its catalogued position: on its own aperture (half its size, at most 16 px, against an annulus outside the object) and on a 3 px core. Both compare the median brightness of the aperture with the median of the annulus. A median is used because the local catalogue only holds stars to magnitude 15: a fainter star that happens to lie in an aperture covers a minority of its pixels and barely moves the median, while the light of a galaxy does.
+4. The same statistic at 8,000 random positions of the picture (2,000 for each of four aperture radii) gives its empty-sky level: the median of those values plus four times their robust spread, never less than 3. Taking the bulk of the distribution keeps the threshold where empty sky is, however many random positions hold a faint star.
+5. An object is confirmed when either of its two measurements exceeds the threshold of its radius.
 
-Larger objects (the main galaxy of a frame, nebulae, clusters) and stars are not measured and are returned as before.
+Not measured, and returned as before with `visibility: null`: stars, nebulae and clusters; objects more than 120 px across (the main galaxy of a frame); an object with a catalogued star on it (its centre is masked, or a masked star lies within half its aperture radius); and an object with too few usable pixels around it, for example at the edge of the picture.
 
-The measurement runs in a worker thread and can never fail or hold up a solve: on an error or when the time limit passes, the objects are returned as usual with `visibility: null` and the status says why. Typical cost is 0.2 to 0.6 s per solve.
+The measurement runs in a worker thread and can never fail or hold up a solve: on an error or when the time limit passes, the objects are returned as usual with `visibility: null` and the status says why. Typical cost is 0.3 to 0.7 s per solve.
 
-Known limit: the star mask can only hold the stars of the local catalogue, which stops at magnitude 15. In a field rich in fainter stars, or filled by one large galaxy, random positions are often bright, the empty-sky level is high, and a faint galaxy that is visible in the picture can be reported as not confirmed.
+Known limits: a confirmed object means there is light at its position, not that the light is the object. In a crowded star field a few percent of positions hold a faint star that the catalogue does not list, and an object that happens to lie there is confirmed. A star-like source narrower than the 3 px core (some quasars) can be missed.
 
 Each solve event records `measure_status`, `measure_duration_ms`, `objects_measured` and `objects_confirmed`; the thresholds of the picture are in the `diagnostics` column.
 
