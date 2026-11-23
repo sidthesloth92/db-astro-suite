@@ -56,3 +56,25 @@ export function resolveAnnotationShowLabel(
 export function resolveAnnotationMapLabel(annotation: ImageAnnotation): string {
   return annotation.style?.customLabel || annotation.mapLabel || annotation.label;
 }
+
+/**
+ * The custom label to store when the user picks a name chip or types a label,
+ * or `undefined` to clear the override. An empty name clears it. So does the
+ * catalogue label itself, since the map draws that label anyway, except when
+ * the map draws a short survey label instead (`mapLabel`): then the full name
+ * is stored, so the user can choose to see it on the map.
+ *
+ * @param annotation The annotation being renamed.
+ * @param name The name picked or typed; surrounding whitespace is ignored.
+ */
+export function resolveCustomLabelOverride(
+  annotation: ImageAnnotation,
+  name: string,
+): string | undefined {
+  const value = name.trim();
+  if (!value) {
+    return undefined;
+  }
+  const isDrawnAsIs = (annotation.mapLabel ?? annotation.label) === annotation.label;
+  return value === annotation.label && isDrawnAsIs ? undefined : value;
+}

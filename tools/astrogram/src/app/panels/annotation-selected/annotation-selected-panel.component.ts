@@ -30,7 +30,10 @@ import { resolveAnnotationColor } from '../../utils/annotation-color.util';
 import { buildAnnotationFacts } from '../../utils/annotation-facts.util';
 import { ANNOTATION_KIND_LABELS } from '../../utils/annotation-kind.constants';
 import { classifyAnnotationKind } from '../../utils/annotation-kind.util';
-import { resolveAnnotationShowLabel } from '../../utils/annotation-label.util';
+import {
+  resolveAnnotationShowLabel,
+  resolveCustomLabelOverride,
+} from '../../utils/annotation-label.util';
 import { resolveAnnotationRadius } from '../../utils/annotation-star.util';
 
 /**
@@ -359,22 +362,33 @@ export class AnnotationSelectedPanelComponent {
     this.updateStyle({ labelOpacity: Math.max(0, Math.min(100, value)) / 100 });
   }
 
-  /** Handles edits to the custom-label input. */
+  /**
+   * Handles edits to the custom-label input. Typing the original name clears
+   * the override, except for a survey galaxy the map shows by a short label:
+   * there the full name is kept as the label (see `resolveCustomLabelOverride`).
+   */
   onLabelInput(event: Event): void {
+    const annotation = this.annotation();
+    if (!annotation) {
+      return;
+    }
     const target = event.target as HTMLInputElement;
-    const value = target.value.trim();
-    const original = this.annotation()?.label ?? '';
     this.analyticsService.trackButtonClicked('edit_annotation', 'annotation');
-    this.updateStyle({ customLabel: value && value !== original ? value : undefined });
+    this.updateStyle({ customLabel: resolveCustomLabelOverride(annotation, target.value) });
   }
 
   /**
    * Selects one of the object's known designations as the label. Picking the
-   * annotation's original name clears the override instead of pinning it.
+   * annotation's original name clears the override instead of pinning it,
+   * except for a survey galaxy the map shows by a short label: picking its full
+   * name pins it, so the map draws the full name.
    */
   selectName(name: string): void {
-    const original = this.annotation()?.label ?? '';
+    const annotation = this.annotation();
+    if (!annotation) {
+      return;
+    }
     this.analyticsService.trackButtonClicked('pick_annotation_name', 'annotation');
-    this.updateStyle({ customLabel: name && name !== original ? name : undefined });
+    this.updateStyle({ customLabel: resolveCustomLabelOverride(annotation, name) });
   }
 }
