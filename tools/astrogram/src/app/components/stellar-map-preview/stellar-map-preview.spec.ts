@@ -8,7 +8,6 @@ import {
   PillBadgeComponent,
 } from '@db-astro-suite/ui';
 import type { ColoredAnnotationKind } from '../../models/annotation-kind.model';
-import type { AnnotationRevealRequest } from '../../models/annotation-reveal-request.model';
 import { DEFAULT_GLOBAL_ANNOTATION_SETTINGS } from '../../models/annotation-settings.models';
 import { ImageAnnotation } from '../../models/annotation.models';
 import { AnnotationFilters, StellarMapData } from '../../models/card-data.model';
@@ -272,7 +271,6 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
     stellarMapData: ReturnType<typeof signal<StellarMapData>>;
     cardData: ReturnType<typeof signal<unknown>>;
     selectedAnnotationId: ReturnType<typeof signal<string | null>>;
-    revealRequest: ReturnType<typeof signal<AnnotationRevealRequest | null>>;
     selectAnnotation: jasmine.Spy;
     updateAnnotationPosition: jasmine.Spy;
     addAnnotation: jasmine.Spy;
@@ -321,7 +319,6 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
       stellarMapData: signal<StellarMapData>({ ...MINIMAL_MAP_DATA }),
       cardData: signal<unknown>({}),
       selectedAnnotationId: signal<string | null>(null),
-      revealRequest: signal<AnnotationRevealRequest | null>(null),
       selectAnnotation: jasmine.createSpy('selectAnnotation').and.callFake((id: string | null) => {
         mockDataService.selectedAnnotationId.set(id);
       }),
@@ -561,102 +558,6 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
       });
 
       expect(component.viewTransform()).toContain('scale(2)');
-    });
-  });
-
-  describe('bringing a found object into view', () => {
-    /** An object near the top-left corner of the picture. */
-    const CORNER_GALAXY: ImageAnnotation = { ...SURVEY_GALAXY, id: 'corner', xPercent: 5, yPercent: 5 };
-    /** An object at the centre of the picture. */
-    const CENTRE_GALAXY: ImageAnnotation = { ...NAMED_GALAXY, id: 'centre', xPercent: 50, yPercent: 50 };
-
-    /** Publishes a reveal request, as "Find" does, and lets the map react. */
-    function find(annotationId: string): void {
-      mockDataService.revealRequest.set({ annotationId });
-      fixture.detectChanges();
-    }
-
-    function seed(): void {
-      mockDataService.stellarMapData.update((d) => ({
-        ...d,
-        annotations: [CORNER_GALAXY, CENTRE_GALAXY],
-      }));
-    }
-
-    it('should pan to an object outside the visible part of the map, keeping the zoom', () => {
-      const component = mountComponent();
-      seed();
-      component.zoomIn();
-      component.zoomIn(); // zoom 1.96 about the centre: the corner is out of view
-      expect(component.viewTransform()).toBe('translate(-48%, -48%) scale(1.96)');
-
-      find('corner');
-
-      // The corner cannot be centred without uncovering the card edge, so the
-      // view stops at the pan limit, which shows it.
-      expect(component.viewTransform()).toBe('translate(0%, 0%) scale(1.96)');
-    });
-
-    it('should leave the view alone for an object that is already in view', () => {
-      const component = mountComponent();
-      seed();
-      component.zoomIn();
-      component.zoomIn();
-
-      find('centre');
-
-      expect(component.viewTransform()).toBe('translate(-48%, -48%) scale(1.96)');
-    });
-
-    it('should leave the view at fit, where every object is in view', () => {
-      const component = mountComponent();
-      seed();
-
-      find('corner');
-
-      expect(component.viewTransform()).toBe('translate(0%, 0%) scale(1)');
-    });
-
-    it('should pan again when the same object is found a second time', () => {
-      const component = mountComponent();
-      seed();
-      component.zoomIn();
-      component.zoomIn();
-      find('corner');
-      component.resetView();
-      component.zoomIn();
-      component.zoomIn(); // back at the centre, the corner out of view again
-
-      find('corner');
-
-      expect(component.viewTransform()).toBe('translate(0%, 0%) scale(1.96)');
-    });
-
-    it('should not move the view when the found object is dragged or a filter changes afterwards', () => {
-      const component = mountComponent();
-      seed();
-      component.zoomIn();
-      component.zoomIn();
-      find('centre');
-
-      mockDataService.stellarMapData.update((d) => ({
-        ...d,
-        filters: { ...d.filters, showQuasars: false },
-        annotations: d.annotations.map((a) => (a.id === 'centre' ? { ...a, xPercent: 2, yPercent: 2 } : a)),
-      }));
-      fixture.detectChanges();
-
-      expect(component.viewTransform()).toBe('translate(-48%, -48%) scale(1.96)');
-    });
-
-    it('should ignore a request for an object that is not on the map', () => {
-      const component = mountComponent();
-      seed();
-      component.zoomIn();
-
-      find('missing');
-
-      expect(component.viewTransform()).toBe('translate(-20%, -20%) scale(1.4)');
     });
   });
 
@@ -1215,7 +1116,6 @@ describe('StellarMapPreviewComponent rendered markers', () => {
     stellarMapData: ReturnType<typeof signal<StellarMapData>>;
     cardData: ReturnType<typeof signal<{ author: string; title: string }>>;
     selectedAnnotationId: ReturnType<typeof signal<string | null>>;
-    revealRequest: ReturnType<typeof signal<AnnotationRevealRequest | null>>;
     selectAnnotation: jasmine.Spy;
   };
   let fixture: ComponentFixture<StellarMapPreviewComponent>;
@@ -1257,7 +1157,6 @@ describe('StellarMapPreviewComponent rendered markers', () => {
       stellarMapData: signal<StellarMapData>({ ...MINIMAL_MAP_DATA }),
       cardData: signal({ author: '@tester', title: 'Test field' }),
       selectedAnnotationId: signal<string | null>(null),
-      revealRequest: signal<AnnotationRevealRequest | null>(null),
       selectAnnotation: jasmine.createSpy('selectAnnotation'),
     };
 

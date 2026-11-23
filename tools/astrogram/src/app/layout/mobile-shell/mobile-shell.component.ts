@@ -1,14 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  computed,
-  effect,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import {
   BottomNavComponent,
   FloatingSheetComponent,
@@ -46,7 +36,6 @@ import { ObjectInfoPanelComponent } from '../../panels/object-info/object-info-p
 import { LayoutPanelComponent } from '../../panels/layout/layout-panel.component';
 import { CardDataService } from '../../services/card-data.service';
 import { AstrogramTopBarComponent } from '../astrogram-top-bar/astrogram-top-bar.component';
-import { SELECTED_TARGET_NAV_LABEL } from './mobile-shell.constants';
 
 /**
  * Mobile shell layout: compact top bar, full-bleed preview, and a
@@ -80,8 +69,6 @@ import { SELECTED_TARGET_NAV_LABEL } from './mobile-shell.constants';
 })
 export class MobileShellComponent {
   private readonly dataService = inject(CardDataService);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
 
   /** Glyphs surfaced via the bottom-nav `navIcon` template switch. */
   protected readonly imageIcon = imageIcon;
@@ -140,31 +127,6 @@ export class MobileShellComponent {
   /** Whether the floating sheet is currently expanded. */
   readonly sheetExpanded = signal<boolean>(false);
 
-  /** The reveal request already acted on, so only a new one collapses the sheet. */
-  private handledRevealRequest = this.dataService.revealRequest();
-
-  /**
-   * Collapses the sheet when the app points the user at an object ("Find" in
-   * the picture summary). Tapping a marker never opens or closes the sheet,
-   * and "Find" is pressed inside the open Filters sheet, which covers most of
-   * the map: collapsing it leaves the same view as tapping that marker with
-   * the sheet closed, the object selected and in sight. Only a new request
-   * triggers it, so the user can reopen the sheet straight away.
-   *
-   * The collapsed sheet keeps its content in place but hidden, so focus would
-   * stay on a hidden "Find" button: once rendered, focus moves to the
-   * "Selected Target" tab, the way to open the object's details.
-   */
-  private readonly collapseSheetOnReveal = effect(() => {
-    const request = this.dataService.revealRequest();
-    if (!request || request === this.handledRevealRequest) {
-      return;
-    }
-    this.handledRevealRequest = request;
-    this.sheetExpanded.set(false);
-    afterNextRender(() => this.focusSelectedTargetTab(), { injector: this.injector });
-  });
-
   /** Bottom-nav items for infographic mode. */
   readonly infographicItems: ReadonlyArray<MobileNavItem<MobileInfographicId>> = [
     { id: 'layout', label: 'Layout', iconName: 'crop' },
@@ -204,7 +166,7 @@ export class MobileShellComponent {
     ];
     const selected: MobileNavItem<MobileStellarId> = {
       id: 'selected',
-      label: SELECTED_TARGET_NAV_LABEL,
+      label: 'Selected Target',
       iconName: 'target',
     };
     const exportItem: MobileNavItem<MobileStellarId> = {
@@ -267,13 +229,6 @@ export class MobileShellComponent {
       this._userStellarSection.set(id);
       this.sheetExpanded.set(true);
     }
-  }
-
-  /** Moves focus to the bottom-nav tab that opens the selected object. */
-  private focusSelectedTargetTab(): void {
-    this.host.nativeElement
-      .querySelector<HTMLElement>(`[role="tab"][aria-label="${SELECTED_TARGET_NAV_LABEL}"]`)
-      ?.focus();
   }
 
   private isInfographicId(id: string): id is MobileInfographicId {
