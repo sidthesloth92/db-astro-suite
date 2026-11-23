@@ -12,6 +12,10 @@ import {
   rotateCcwIcon,
   starsIcon,
 } from '@db-astro-suite/ui';
+import {
+  ANNOTATION_CATALOG_FILTER_TILES,
+  ANNOTATION_TYPE_FILTER_TILES,
+} from '../../constants/annotation-filter-tiles.constants';
 import type { ColoredAnnotationKind } from '../../models/annotation-kind.model';
 import type { BooleanAnnotationFilterKey } from '../../models/card-data.model';
 import { CardDataService } from '../../services/card-data.service';
@@ -52,6 +56,12 @@ export class AnnotationFiltersPanelComponent {
   protected readonly starsIcon = starsIcon;
   /** Counter-clockwise rotate glyph rendered on the reset-colours button. */
   protected readonly rotateCcwIcon = rotateCcwIcon;
+
+  /** The plain catalogue tiles of the "Catalogs" section (Abell, with its swatch, follows them). */
+  protected readonly catalogTiles = ANNOTATION_CATALOG_FILTER_TILES;
+
+  /** Tiles of the "Object types" section: each type's checkbox and colour swatch. */
+  protected readonly typeTiles = ANNOTATION_TYPE_FILTER_TILES;
 
   /** Current filter state used by the template. */
   readonly filters = computed(() => this.mapData().filters);

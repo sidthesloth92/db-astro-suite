@@ -1,0 +1,73 @@
+import type {
+  AnnotationFilterTile,
+  AnnotationTypeFilterTile,
+} from '../models/annotation-filter-tile.model';
+
+/** The plain catalogue tiles of the Filters panel's "Catalogs" section, in display order. */
+export const ANNOTATION_CATALOG_FILTER_TILES: readonly AnnotationFilterTile[] = [
+  { filter: 'showMessier', label: 'Messier', tooltip: 'Show Messier catalogue objects (M 1 to M 110).' },
+  { filter: 'showNGC', label: 'NGC', tooltip: 'Show New General Catalogue (NGC) deep-sky objects.' },
+  { filter: 'showIC', label: 'IC', tooltip: 'Show Index Catalogue (IC) deep-sky objects.' },
+  { filter: 'showCaldwell', label: 'Caldwell', tooltip: 'Show Caldwell catalogue showpiece objects.' },
+  { filter: 'showSharpless', label: 'Sharpless', tooltip: 'Show Sharpless (Sh2) emission-nebula regions.' },
+];
+
+/** Tiles of the Filters panel's "Object types" section, in display order. */
+export const ANNOTATION_TYPE_FILTER_TILES: readonly AnnotationTypeFilterTile[] = [
+  {
+    filter: 'showGalaxies',
+    kind: 'galaxy',
+    label: 'Galaxies',
+    tooltip: 'Show galaxies.',
+    swatchLabel: 'Color for galaxies',
+    swatchTooltip: 'Ring and label color of galaxies.',
+  },
+  {
+    filter: 'showOpenClusters',
+    kind: 'open-cluster',
+    label: 'Open Clusters',
+    tooltip: 'Show open star clusters.',
+    swatchLabel: 'Color for open clusters',
+    swatchTooltip: 'Ring and label color of open clusters.',
+  },
+  {
+    filter: 'showGlobularClusters',
+    kind: 'globular-cluster',
+    label: 'Globular Clusters',
+    tooltip: 'Show globular star clusters.',
+    swatchLabel: 'Color for globular clusters',
+    swatchTooltip: 'Ring and label color of globular clusters.',
+  },
+  {
+    filter: 'showPlanetaryNebulae',
+    kind: 'planetary-nebula',
+    label: 'Planetary Nebulae',
+    tooltip: 'Show planetary nebulae.',
+    swatchLabel: 'Color for planetary nebulae',
+    swatchTooltip: 'Ring and label color of planetary nebulae.',
+  },
+  {
+    filter: 'showNebulae',
+    kind: 'nebula',
+    label: 'Nebulae',
+    tooltip: 'Show emission, reflection and dark nebulae.',
+    swatchLabel: 'Color for nebulae',
+    swatchTooltip: 'Ring and label color of nebulae.',
+  },
+  {
+    filter: 'showSupernovaRemnants',
+    kind: 'supernova-remnant',
+    label: 'Supernova Remnants',
+    tooltip: 'Show supernova remnants, the expanding shells left by exploded stars.',
+    swatchLabel: 'Color for supernova remnants',
+    swatchTooltip: 'Ring and label color of supernova remnants.',
+  },
+  {
+    filter: 'showQuasars',
+    kind: 'quasar',
+    label: 'Quasars',
+    tooltip: 'Show quasars and active galactic nuclei.',
+    swatchLabel: 'Color for quasars',
+    swatchTooltip: 'Ring and label color of quasars.',
+  },
+];
