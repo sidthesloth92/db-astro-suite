@@ -24,7 +24,8 @@ import {
  *   that have no magnitude (most nebulae) after those that do, larger first.
  *   Without the named-first step a star field such as the Pleiades gave its
  *   background survey galaxies the larger labels and left Merope Nebula faint.
- * - **Faint**: everything else, HD and field stars included.
+ * - **Faint**: everything else, HD and field stars included (and any row
+ *   with an HD designation, star type code or not).
  *
  * Uses the catalogued size and ring (`sizeArcmin`, `radiusDb`), never the
  * user's resized ring, so the tiers do not jump while a ring is dragged
@@ -46,8 +47,11 @@ export function resolveAnnotationTiers(
       tiers.set(annotation.id, 'notable');
       continue;
     }
-    if (classifyAnnotationKind(annotation) === 'star') {
-      tiers.set(annotation.id, classifyStar(annotation) === 'named' ? 'notable' : 'faint');
+    // A row with an HD designation is drawn like an HD star (faint) even when
+    // it carries no star type code, as the Stars filter treats it.
+    const starClass = classifyStar(annotation);
+    if (classifyAnnotationKind(annotation) === 'star' || starClass === 'hd') {
+      tiers.set(annotation.id, starClass === 'named' ? 'notable' : 'faint');
       continue;
     }
     deepSky.push(annotation);
