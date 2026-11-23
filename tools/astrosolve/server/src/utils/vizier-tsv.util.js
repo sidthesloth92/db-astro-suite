@@ -24,7 +24,9 @@ export function vizierDataLines(body) {
  * Finds the error VizieR reports inside a response body. The service answers
  * HTTP 200 even when its database is unreachable or the table does not exist,
  * and says so in `#INFO Error=...` lines with `QUERY_STATUS=ERROR`; such a body
- * must be treated as a failed request, not as an empty table.
+ * must be treated as a failed request, not as an empty table. A struggling
+ * mirror can also answer with a resource that names no catalogue and holds no
+ * table (`#RESOURCE=` with nothing after it), which is a failure too.
  *
  * @param {string} body - Response body, or its beginning
  * @returns {string | null} The first error message, or null when the body reports none
@@ -33,5 +35,6 @@ export function vizierQueryError(body) {
   const text = String(body ?? "");
   const error = /^#INFO\tError=([^\t\n]*\S[^\t\n]*)/m.exec(text);
   if (error) return error[1].trim();
-  return /^#INFO\tQUERY_STATUS=ERROR/m.test(text) ? "VizieR reported QUERY_STATUS=ERROR" : null;
+  if (/^#INFO\tQUERY_STATUS=ERROR/m.test(text)) return "VizieR reported QUERY_STATUS=ERROR";
+  return /^#RESOURCE=[ \t]*$/m.test(text) ? "VizieR returned a resource without a catalogue or a table" : null;
 }
