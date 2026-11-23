@@ -3,7 +3,10 @@
  * and in Signal's large card (see `resolveAnnotationSubtitle`).
  */
 
-/** Subtitle of a galaxy whose morphology starts with `S0`. */
+/** Morphology of a lenticular galaxy, barred or not: S0, SA0, SAB0, SB0, S0-a. */
+export const LENTICULAR_MORPHOLOGY = /^S(A|AB|B)?0/;
+
+/** Subtitle of a lenticular galaxy (see `LENTICULAR_MORPHOLOGY`). */
 export const LENTICULAR_GALAXY = 'Lenticular galaxy';
 
 /** Subtitle of a galaxy whose morphology starts with `SB`. */
@@ -31,6 +34,7 @@ export const SUBTITLE_BY_TYPE: Readonly<Record<string, string>> = {
   RFN: 'Reflection nebula',
   RNE: 'Reflection nebula',
   DNE: 'Dark nebula',
+  DARKNEB: 'Dark nebula',
   NEB: 'Nebula',
   'CL+N': 'Cluster with nebula',
   PN: 'Planetary nebula',
@@ -40,8 +44,11 @@ export const SUBTITLE_BY_TYPE: Readonly<Record<string, string>> = {
   GCL: 'Globular cluster',
   GLC: 'Globular cluster',
   GCLUS: 'Galaxy cluster',
+  CLG: 'Galaxy cluster',
   GPAIR: 'Galaxy pair',
   GTRPL: 'Galaxy triplet',
   GGROUP: 'Galaxy group',
   QSO: 'Quasar',
+  BLA: 'Blazar',
+  AGN: 'Active galaxy',
 };

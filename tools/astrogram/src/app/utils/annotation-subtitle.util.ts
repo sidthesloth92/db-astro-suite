@@ -7,19 +7,21 @@ import {
   GALAXY,
   IRREGULAR_GALAXY,
   LENTICULAR_GALAXY,
+  LENTICULAR_MORPHOLOGY,
   SPIRAL_GALAXY,
   SUBTITLE_BY_TYPE,
 } from './annotation-subtitle.constants';
 
 /**
  * A galaxy's kind in words, from the start of its morphology: `S0` is
- * lenticular, `SB` barred spiral, any other `S` spiral, `E` elliptical, `I`
+ * lenticular (barred or not: `SB0`, `SA0`, `SAB0`, `S0-a`), `SB` barred
+ * spiral, any other `S` spiral, `E` elliptical, `I`
  * irregular, a lower-case `d` (dE, dSph and so on) dwarf. Anything else, or
  * no morphology, is just "Galaxy".
  */
 function describeGalaxy(morphType: string | undefined): string {
   const morph = morphType?.trim() ?? '';
-  if (morph.startsWith('S0')) return LENTICULAR_GALAXY;
+  if (LENTICULAR_MORPHOLOGY.test(morph)) return LENTICULAR_GALAXY;
   if (morph.startsWith('SB')) return BARRED_SPIRAL_GALAXY;
   if (morph.startsWith('S')) return SPIRAL_GALAXY;
   if (morph.startsWith('E')) return ELLIPTICAL_GALAXY;
