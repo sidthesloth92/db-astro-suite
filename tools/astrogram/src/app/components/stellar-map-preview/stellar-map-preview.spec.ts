@@ -1021,6 +1021,18 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
     });
   });
 
+  describe('data credits', () => {
+    it('should open the Data credits dialog when Data credits is chosen', () => {
+      const component = mountComponent();
+      const dialog = TestBed.inject(DataCreditsDialogService);
+      expect(dialog.isOpen()).toBeFalse();
+
+      component.openDataCredits();
+
+      expect(dialog.isOpen()).toBeTrue();
+    });
+  });
+
   describe('star magnitude slider (named-only OFF)', () => {
     const star = (id: string, magnitude: number): ImageAnnotation => ({
       id,
@@ -1358,18 +1370,6 @@ describe('StellarMapPreviewComponent rendered markers', () => {
 
       expect(label('ngc')?.textContent?.trim()).toBe('NGC 3031');
       expect(label('pgc')?.textContent?.trim()).toBe('PGC 28630');
-    });
-  });
-
-  describe('data credits', () => {
-    it('should open the Data credits dialog when Data credits is chosen', () => {
-      const component = mountComponent();
-      const dialog = TestBed.inject(DataCreditsDialogService);
-      expect(dialog.isOpen()).toBeFalse();
-
-      component.openDataCredits();
-
-      expect(dialog.isOpen()).toBeTrue();
     });
   });
 });
