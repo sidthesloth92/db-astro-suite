@@ -46,13 +46,16 @@ npm run init-db
 
 This runs both `init-astrometry-db` (populates `data/astrometry/`) and `init-local-catalog-db` (creates `data/local-catalog/celestial.sqlite`).
 
-> **Note:** `init-local-catalog-db` downloads every catalog live, including
+> **Note:** `init-local-catalog-db` downloads its catalogs live, including
 > Gaia DR3 G≤15 (~37M stars, fetched in RA/Dec tiles from the ESA archive in a
-> bounded concurrent pool — expect roughly tens of minutes, not hours). It
-> produces a ~8 GB file plus its R-tree spatial index, so it needs a working
-> network connection and ~15 GB of free disk. A catalog tile that keeps failing
-> is logged and skipped rather than aborting the whole build. The build is
-> resumable — re-running skips already-loaded sources. `celestial.sqlite` is
+> bounded concurrent pool; expect roughly tens of minutes, not hours). The one
+> file it does not fetch is GLADE+ (`gladep.dat.gz`, 1.9 GB): put it in the
+> `glade/` folder of the download cache first (the build names the URL when the
+> file is missing). The build produces a ~12.5 GB file (58M objects with their
+> R-tree spatial indexes), so it needs a working network connection and ~30 GB
+> of free disk. A source that cannot be loaded is reported and left for the
+> next run, the other sources still load, and the build exits non-zero. The
+> build is resumable: re-running skips already-loaded sources. `celestial.sqlite` is
 > **not** committed to git and **not** baked into the Docker image. In
 > production it is built **on the server, out-of-band** via
 > `scripts/deploy/rebuild-catalog.sh` (a detached `docker run … npm run
@@ -135,10 +138,11 @@ swaps the API container; it never builds the catalog.
 
 ## Catalog Builds
 
-The local celestial catalog (`data/local-catalog/celestial.sqlite` — OpenNGC,
-HyperLEDA, Milliquas, faint nebulae/clusters, Gaia DR3 G≤15, plus the R-tree
-spatial index) is built **out-of-band on the server** — never by a deploy and
-never baked into the image. `rebuild-catalog.sh` runs the build **detached**
+The local celestial catalog (`data/local-catalog/celestial.sqlite`: OpenNGC,
+HyperLEDA, GLADE+, Milliquas, the smaller nebula, cluster, planetary nebula,
+supernova remnant, compact group and peculiar galaxy catalogs, Gaia DR3 G≤15,
+plus the R-tree spatial indexes) is built **out-of-band on the server**, never
+by a deploy and never baked into the image. `rebuild-catalog.sh` runs the build **detached**
 (`docker run -d`), so an SSH disconnect can't interrupt it, and the build is
 **resumable**: each loaded source is recorded and skipped next time, and the
 R-tree is rebuilt only when a source actually (re)loaded.
