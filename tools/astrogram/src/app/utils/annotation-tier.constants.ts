@@ -14,5 +14,5 @@ export const TARGET_SIZE_RATIO = 0.7;
 /** Most targets a picture can have. */
 export const MAX_TARGETS = 3;
 
-/** How many of the brightest remaining deep-sky objects are notable. */
+/** How many of the most prominent remaining deep-sky objects are notable. */
 export const NOTABLE_BRIGHTEST_COUNT = 5;

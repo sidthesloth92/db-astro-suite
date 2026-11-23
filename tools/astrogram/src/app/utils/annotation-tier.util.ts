@@ -1,6 +1,7 @@
 import type { AnnotationLabelTier } from '../models/annotation-label-tier.types';
 import type { ImageAnnotation } from '../models/annotation.models';
 import { classifyAnnotationKind } from './annotation-kind.util';
+import { isNamedAnnotation } from './annotation-named.util';
 import { classifyStar } from './annotation-star.util';
 import {
   MAX_TARGETS,
@@ -16,8 +17,13 @@ import {
  *   its catalogued ring spans at least 8% of the image's short side, plus
  *   any other deep-sky object at least 0.7 times that size (M81 and M82 in
  *   one frame). At most three.
- * - **Notable**: the five brightest deep-sky objects that are not targets,
- *   stars with a proper name, and every custom circle.
+ * - **Notable**: the five most prominent deep-sky objects that are not
+ *   targets, stars with a proper name, and every custom circle. Prominent
+ *   means named objects (a catalogue designation or a common name) before
+ *   survey numbers (PGC, 2MASX and so on), then brighter first, with objects
+ *   that have no magnitude (most nebulae) after those that do, larger first.
+ *   Without the named-first step a star field such as the Pleiades gave its
+ *   background survey galaxies the larger labels and left Merope Nebula faint.
  * - **Faint**: everything else, HD and field stars included.
  *
  * Uses the catalogued size and ring (`sizeArcmin`, `radiusDb`), never the
@@ -66,11 +72,20 @@ export function resolveAnnotationTiers(
     }
   }
 
-  const brightest = deepSky
-    .filter((annotation) => !targets.has(annotation.id) && Number.isFinite(annotation.magnitude))
-    .sort((a, b) => (a.magnitude ?? Infinity) - (b.magnitude ?? Infinity))
+  const prominent = deepSky
+    .filter((annotation) => !targets.has(annotation.id))
+    .map((annotation) => ({
+      id: annotation.id,
+      isNamed: isNamedAnnotation(annotation),
+      magnitude: Number.isFinite(annotation.magnitude) ? (annotation.magnitude ?? Infinity) : Infinity,
+      size: annotation.sizeArcmin ?? 0,
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.isNamed) - Number(a.isNamed) || a.magnitude - b.magnitude || b.size - a.size,
+    )
     .slice(0, NOTABLE_BRIGHTEST_COUNT);
-  const notable = new Set(brightest.map((annotation) => annotation.id));
+  const notable = new Set(prominent.map((candidate) => candidate.id));
 
   for (const annotation of deepSky) {
     tiers.set(
