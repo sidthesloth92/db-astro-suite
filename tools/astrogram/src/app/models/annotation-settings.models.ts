@@ -12,10 +12,8 @@
  *  (`StellarMapData.kindStyles`) → per-annotation. See
  *  `resolveAnnotationColor`.
  *
- *  fontFamily is a first-class model field even though the UI picker
- *  is not yet built. The rendering engine already consumes it, so
- *  adding a font-picker later requires ONLY a UI control — no model
- *  or service changes.
+ *  fontFamily is kept in the model but is not drawn: each label style
+ *  sets its own typefaces (see `labelStyle`).
  */
 
 import { DEFAULT_ANNOTATION_LABEL_STYLE } from '../constants/annotation-label-style.constants';
@@ -66,9 +64,8 @@ export interface GlobalAnnotationSettings {
   /** Label opacity (0.0–1.0). Default 0.85. */
   labelOpacity: number;
   /**
-   * Label font family.
-   * Already consumed by the renderer — add a UI picker later without
-   * touching the model or service.
+   * Label font family. Not drawn since the label styles: each style sets its
+   * own typefaces.
    */
   fontFamily: string;
   /** Master visibility for all annotation labels. Default true. */
