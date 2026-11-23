@@ -53,4 +53,46 @@ describe("rankDesignation", () => {
       assert.ok(rankDesignation(named, undefined) > tyc, `${named} > TYC`);
     }
   });
+
+  it("never lets an Arp or a GLADE name outrank an NGC, IC or Messier name", () => {
+    const canonical = [
+      rankDesignation("M 51", "M"),
+      rankDesignation("NGC 5194", "NGC/IC"),
+      rankDesignation("IC 4277", "NGC/IC"),
+      // The same names arriving from another catalogue's row still count.
+      rankDesignation("NGC 2857", "PGC"),
+      rankDesignation("NGC 2857", "Arp"),
+    ];
+    const lesser = [
+      rankDesignation("Arp 85", "Arp"),
+      rankDesignation("2MASX J13295269+4711429", "GLADE"),
+      rankDesignation("WISEA J132952.71+471142.9", "GLADE"),
+    ];
+    assert.ok(Math.min(...canonical) > Math.max(...lesser));
+  });
+
+  it("places the new catalogues: Arp above plain survey numbers, GLADE just above Gaia", () => {
+    assert.ok(rankDesignation("Arp 85", "Arp") > rankDesignation("PGC 47404", "PGC"));
+    assert.ok(rankDesignation("Arp 85", "Arp") > rankDesignation("UGC 8493", "PGC"));
+    assert.ok(rankDesignation("PGC 47404", "PGC") > rankDesignation("2MASX J13295269+4711429", "GLADE"));
+    const wise = rankDesignation("WISEA J132952.71+471142.9", "GLADE");
+    assert.ok(wise > rankDesignation("Gaia DR3 1", "Gaia"));
+    assert.ok(wise < rankDesignation("PGC 47404", "PGC"));
+    assert.ok(wise < rankDesignation("SDSS J000000.15+353104.2", "MILLIQUAS"));
+  });
+
+  it("ranks van den Bergh and Hickson designations with the classic catalogues", () => {
+    assert.ok(rankDesignation("vdB 142", "vdB") > rankDesignation("LBN 451", "LBN"));
+    assert.ok(rankDesignation("vdB 142", "vdB") < rankDesignation("IC 1396", "NGC/IC"));
+    assert.ok(rankDesignation("HCG 92", "HCG") > rankDesignation("PGC 69270", "PGC"));
+    assert.ok(rankDesignation("HCG 92", "HCG") < rankDesignation("NGC 7318", "NGC/IC"));
+  });
+
+  it("ranks a supernova remnant or planetary nebula name by its catalogue, below NGC and Messier", () => {
+    assert.equal(rankDesignation("Cygnus Loop", "SNR"), 58);
+    assert.ok(rankDesignation("Cygnus Loop", "SNR") > rankDesignation("LBN 191", "LBN"));
+    assert.ok(rankDesignation("SNR G74.0-8.5", "SNR") < rankDesignation("NGC 6960", "NGC/IC"));
+    assert.ok(rankDesignation("A 21", "PN") < rankDesignation("M 57", "M"));
+    assert.equal(rankDesignation("Pal 5", "GCL"), 50);
+  });
 });

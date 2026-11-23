@@ -29,7 +29,9 @@ export function rankDesignation(name, catalog) {
   if (catalog === "C" || /^C\s*\d+$/i.test(n)) return 800; // Caldwell
   if (catalog === "Sh2" || /^sh\s*2?\s*-?\s*\d+$/i.test(n)) return 700; // Sharpless
   if (catalog === "Barnard" || /^B\s*\d+$/i.test(n)) return 650; // Barnard
+  if (/^vdB\s*\d+$/i.test(n)) return 640; // van den Bergh reflection nebulae
   if (catalog === "ACO" || /^(ACO|Abell)\s*\d+$/i.test(n)) return 600; // Abell
+  if (/^HCG\s*\d+$/i.test(n)) return 590; // Hickson compact groups
 
   // Transient / survey-coordinate / bracketed designations — push to the
   // bottom. This is a safety net; the same-kind clustering already keeps most
