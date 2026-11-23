@@ -16,6 +16,7 @@ const PALETTE: Record<ColoredAnnotationKind, string> = {
   quasar: '#000006',
   star: '#000007',
   'galaxy-cluster': '#000008',
+  'supernova-remnant': '#000009',
 };
 
 describe('AnnotationStylePanelComponent', () => {

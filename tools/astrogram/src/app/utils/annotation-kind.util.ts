@@ -14,6 +14,7 @@ import {
   PLANETARY_NEBULA_TYPES,
   QUASAR_TYPES,
   STAR_TYPES,
+  SUPERNOVA_REMNANT_TYPES,
 } from './annotation-kind.constants';
 
 /**
@@ -34,6 +35,7 @@ export function classifyAnnotationKind(annotation: ImageAnnotation): AnnotationK
   if (GLOBULAR_CLUSTER_TYPES.has(type)) return 'globular-cluster';
   if (PLANETARY_NEBULA_TYPES.has(type)) return 'planetary-nebula';
   if (NEBULA_TYPES.has(type)) return 'nebula';
+  if (SUPERNOVA_REMNANT_TYPES.has(type)) return 'supernova-remnant';
   if (QUASAR_TYPES.has(type)) return 'quasar';
   if (GALAXY_CLUSTER_TYPES.has(type)) return 'galaxy-cluster';
   return 'other';
@@ -53,6 +55,7 @@ export function buildKindStyles(
     'globular-cluster': styleOf('globular-cluster'),
     'planetary-nebula': styleOf('planetary-nebula'),
     nebula: styleOf('nebula'),
+    'supernova-remnant': styleOf('supernova-remnant'),
     quasar: styleOf('quasar'),
     star: styleOf('star'),
     'galaxy-cluster': styleOf('galaxy-cluster'),

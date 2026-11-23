@@ -40,6 +40,7 @@ const emptyMap: StellarMapData = {
     showGlobularClusters: true,
     showPlanetaryNebulae: true,
     showNebulae: true,
+    showSupernovaRemnants: true,
     showQuasars: true,
     showNamedStars: true,
     showHDStars: true,

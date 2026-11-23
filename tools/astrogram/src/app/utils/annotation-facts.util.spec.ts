@@ -40,6 +40,7 @@ const TYPE_OF_KIND: Readonly<Record<AnnotationKind, string>> = {
   quasar: 'QSO',
   star: 'Star',
   'galaxy-cluster': 'GClus',
+  'supernova-remnant': 'SNR',
   other: 'X',
 };
 

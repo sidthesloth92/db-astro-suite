@@ -23,6 +23,7 @@ export const DEFAULT_ANNOTATION_FILTERS: Readonly<AnnotationFilters> = {
   showGlobularClusters: true,
   showPlanetaryNebulae: true,
   showNebulae: true,
+  showSupernovaRemnants: true,
   // Quasars and anonymous field stars are opt-in: on a wide field they
   // outnumber everything else and bury the deep-sky targets.
   showQuasars: false,

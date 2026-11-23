@@ -17,6 +17,7 @@ const ALL_ON: AnnotationFilters = {
   showGlobularClusters: true,
   showPlanetaryNebulae: true,
   showNebulae: true,
+  showSupernovaRemnants: true,
   showQuasars: true,
   showNamedStars: true,
   showHDStars: true,
@@ -223,7 +224,7 @@ describe('isAnnotationShown', () => {
       [
         'a supernova remnant',
         makeAnnotation({ catalog: 'SNR', type: 'SNR', label: 'Simeis 147', name: 'SNR G180.0-01.7', commonName: 'Simeis 147' }),
-        'showNebulae',
+        'showSupernovaRemnants',
       ],
       [
         'a van den Bergh reflection nebula',

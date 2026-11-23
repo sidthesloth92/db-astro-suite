@@ -10,6 +10,7 @@ export type AnnotationKind =
   | 'globular-cluster'
   | 'planetary-nebula'
   | 'nebula'
+  | 'supernova-remnant'
   | 'quasar'
   | 'star'
   | 'galaxy-cluster'

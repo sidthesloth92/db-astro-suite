@@ -31,9 +31,18 @@ export const MAGNITUDE_BAND_NOTES: ReadonlyMap<string, string> = new Map([
   ['m10', 'tenth brightest galaxy'],
 ]);
 
+/** Why a nebula has no magnitude. */
+const NEBULA_MAGNITUDE_MISSING_REASON =
+  'Nebulae are spread out, so catalogues give no single brightness.';
+
+/** Why a nebula has no distance. */
+const NEBULA_DISTANCE_MISSING_REASON = 'No distance has been measured for this nebula.';
+
 /** Why a magnitude is missing, for the kinds that have a reason of their own. */
 export const MAGNITUDE_MISSING_REASONS: Readonly<Partial<Record<AnnotationKind, string>>> = {
-  nebula: 'Nebulae are spread out, so catalogues give no single brightness.',
+  nebula: NEBULA_MAGNITUDE_MISSING_REASON,
+  // A supernova remnant is an expanding nebula: the same reason holds.
+  'supernova-remnant': NEBULA_MAGNITUDE_MISSING_REASON,
   'open-cluster': 'The cluster catalogue lists no total brightness.',
 };
 
@@ -43,7 +52,8 @@ export const MAGNITUDE_MISSING_REASON_DEFAULT = 'No brightness is listed for thi
 /** Why a distance is missing, for the kinds that have a reason of their own. */
 export const DISTANCE_MISSING_REASONS: Readonly<Partial<Record<AnnotationKind, string>>> = {
   star: 'Gaia could not measure a parallax for this star.',
-  nebula: 'No distance has been measured for this nebula.',
+  nebula: NEBULA_DISTANCE_MISSING_REASON,
+  'supernova-remnant': NEBULA_DISTANCE_MISSING_REASON,
   galaxy: 'No redshift has been measured for this galaxy.',
   quasar: 'No redshift has been measured for this quasar.',
 };

@@ -11,6 +11,7 @@ export const ANNOTATION_KIND_COLOR_TOKENS: Readonly<Record<ColoredAnnotationKind
   'globular-cluster': '--db-color-ann-globular-cluster',
   'planetary-nebula': '--db-color-ann-planetary',
   nebula: '--db-color-ann-nebula',
+  'supernova-remnant': '--db-color-ann-supernova-remnant',
   quasar: '--db-color-ann-quasar',
   star: '--db-color-ann-star',
   'galaxy-cluster': '--db-color-ann-galaxy-cluster',

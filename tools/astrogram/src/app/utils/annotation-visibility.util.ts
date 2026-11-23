@@ -9,6 +9,7 @@ import {
   PLANETARY_NEBULA_TYPES,
   QUASAR_TYPES,
   STAR_TYPES,
+  SUPERNOVA_REMNANT_TYPES,
 } from './annotation-kind.constants';
 import { isNamedAnnotation } from './annotation-named.util';
 import { classifyStar } from './annotation-star.util';
@@ -86,6 +87,9 @@ export function isAnnotationShown(ann: ImageAnnotation, f: AnnotationFilters): b
   if (GLOBULAR_CLUSTER_TYPES.has(type)) show ||= f.showGlobularClusters;
   if (PLANETARY_NEBULA_TYPES.has(type)) show ||= f.showPlanetaryNebulae;
   if (NEBULA_TYPES.has(type)) show ||= f.showNebulae;
+  // Only an explicit `false` hides remnants, so a filter state saved before
+  // they had their own toggle keeps showing them.
+  if (SUPERNOVA_REMNANT_TYPES.has(type)) show ||= f.showSupernovaRemnants !== false;
   if (GALAXY_CLUSTER_TYPES.has(type)) show ||= f.showAbellClusters;
   if (QUASAR_TYPES.has(type)) show ||= f.showQuasars;
 

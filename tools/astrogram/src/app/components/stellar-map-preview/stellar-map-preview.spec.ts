@@ -66,6 +66,7 @@ const KIND_RING: Record<ColoredAnnotationKind, string> = {
   quasar: '#660000',
   star: '#770000',
   'galaxy-cluster': '#880000',
+  'supernova-remnant': '#990000',
 };
 
 /** Test palette: a distinct label colour per kind, different from every ring colour. */
@@ -78,6 +79,7 @@ const KIND_TEXT: Record<ColoredAnnotationKind, string> = {
   quasar: '#006600',
   star: '#007700',
   'galaxy-cluster': '#008800',
+  'supernova-remnant': '#009900',
 };
 
 /** Global ring and label colours used by the colour tests (not palette colours). */
@@ -103,6 +105,7 @@ const MINIMAL_MAP_DATA: StellarMapData = {
     showGlobularClusters: true,
     showPlanetaryNebulae: true,
     showNebulae: true,
+    showSupernovaRemnants: true,
     showQuasars: true,
     showNamedStars: true,
     showHDStars: true,
@@ -884,6 +887,7 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
       quasar: 'QSO',
       star: 'Star',
       'galaxy-cluster': 'GClus',
+      'supernova-remnant': 'SNR',
     };
 
     function seed(annotations: ImageAnnotation[]): void {

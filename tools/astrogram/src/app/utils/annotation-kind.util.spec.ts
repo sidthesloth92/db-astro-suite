@@ -10,6 +10,7 @@ import {
   PLANETARY_NEBULA_TYPES,
   QUASAR_TYPES,
   STAR_TYPES,
+  SUPERNOVA_REMNANT_TYPES,
 } from './annotation-kind.constants';
 import { buildKindStyles, classifyAnnotationKind } from './annotation-kind.util';
 
@@ -41,7 +42,7 @@ describe('classifyAnnotationKind', () => {
     ['GCl', 'globular-cluster'],
     ['PN', 'planetary-nebula'],
     ['HII', 'nebula'],
-    ['SNR', 'nebula'],
+    ['SNR', 'supernova-remnant'],
     ['DarkNeb', 'nebula'],
     ['QSO', 'quasar'],
     ['AGN', 'quasar'],
@@ -60,7 +61,7 @@ describe('classifyAnnotationKind', () => {
       ['GLADE', 'G', 'galaxy'],
       ['HCG', 'GGroup', 'galaxy'],
       ['Arp', 'GPair', 'galaxy'],
-      ['SNR', 'SNR', 'nebula'],
+      ['SNR', 'SNR', 'supernova-remnant'],
       ['vdB', 'RfN', 'nebula'],
       ['PN', 'PN', 'planetary-nebula'],
     ];
@@ -106,6 +107,7 @@ describe('annotation kind type sets', () => {
     ['globular-cluster', GLOBULAR_CLUSTER_TYPES],
     ['planetary-nebula', PLANETARY_NEBULA_TYPES],
     ['nebula', NEBULA_TYPES],
+    ['supernova-remnant', SUPERNOVA_REMNANT_TYPES],
     ['quasar', QUASAR_TYPES],
     ['galaxy-cluster', GALAXY_CLUSTER_TYPES],
   ];
@@ -152,7 +154,7 @@ describe('ANNOTATION_KIND_LABELS', () => {
 });
 
 describe('buildKindStyles', () => {
-  it('should build an entry for each of the eight coloured kinds', () => {
+  it('should build an entry for each of the nine coloured kinds', () => {
     const styles = buildKindStyles((kind) => ({ color: `ring-${kind}`, labelColor: `text-${kind}` }));
     expect(Object.keys(styles).sort()).toEqual(
       [
@@ -164,6 +166,7 @@ describe('buildKindStyles', () => {
         'planetary-nebula',
         'quasar',
         'star',
+        'supernova-remnant',
       ].sort(),
     );
     expect(styles.nebula).toEqual({ color: 'ring-nebula', labelColor: 'text-nebula' });

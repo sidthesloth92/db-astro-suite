@@ -442,6 +442,30 @@
         <button
           type="button"
           class="check"
+          [class.is-on]="filters().showSupernovaRemnants"
+          [attr.aria-pressed]="filters().showSupernovaRemnants"
+          [dbaTooltip]="'Show supernova remnants, the expanding shells left by exploded stars.'"
+          (click)="toggle('showSupernovaRemnants')"
+        >
+          <span class="box">
+            @if (filters().showSupernovaRemnants) {
+              <dba-ui-icon [def]="checkIcon" [size]="9" />
+            }
+          </span>
+          <span class="lbl">Supernova Remnants</span>
+        </button>
+        <dba-ui-color-swatch-input
+          [swatchOnly]="true"
+          [value]="kindStyles()['supernova-remnant'].color"
+          ariaLabel="Color for supernova remnants"
+          [dbaTooltip]="'Ring and label color of supernova remnants.'"
+          (valueChange)="setKindColor('supernova-remnant', $event)"
+        />
+      </div>
+      <div class="check-cell">
+        <button
+          type="button"
+          class="check"
           [class.is-on]="filters().showQuasars"
           [attr.aria-pressed]="filters().showQuasars"
           [dbaTooltip]="'Show quasars and active galactic nuclei.'"

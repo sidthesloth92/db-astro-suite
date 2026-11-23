@@ -15,6 +15,7 @@ const PALETTE: Record<ColoredAnnotationKind, string> = {
   quasar: '#000006',
   star: '#000007',
   'galaxy-cluster': '#000008',
+  'supernova-remnant': '#000009',
 };
 
 /** Accessible name of the swatch of each kind. */
@@ -27,6 +28,7 @@ const SWATCH_LABELS: Record<ColoredAnnotationKind, string> = {
   quasar: 'Color for quasars',
   star: 'Color for stars',
   'galaxy-cluster': 'Color for galaxy clusters',
+  'supernova-remnant': 'Color for supernova remnants',
 };
 
 describe('AnnotationFiltersPanelComponent', () => {
@@ -107,7 +109,7 @@ describe('AnnotationFiltersPanelComponent', () => {
     });
 
     it('should expose the state of every tile through aria-pressed', () => {
-      expect(tiles().length).toBe(20);
+      expect(tiles().length).toBe(21);
       for (const button of tiles()) {
         const label = button.textContent?.trim() ?? '';
         const pressed = button.getAttribute('aria-pressed');

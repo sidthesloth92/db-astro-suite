@@ -73,14 +73,13 @@ export const GLOBULAR_CLUSTER_TYPES: ReadonlySet<string> = new Set(['GCL', 'GLC'
 /** Type codes of planetary nebulae. */
 export const PLANETARY_NEBULA_TYPES: ReadonlySet<string> = new Set(['PN']);
 
-/** Type codes of emission, reflection and dark nebulae, and supernova remnants. */
+/** Type codes of emission, reflection and dark nebulae. */
 export const NEBULA_TYPES: ReadonlySet<string> = new Set([
   'HII',
   'EMN',
   'NEB',
   'RFN',
   'DARKNEB',
-  'SNR',
   'NOVA',
   'RNE',
   'MOC',
@@ -89,6 +88,9 @@ export const NEBULA_TYPES: ReadonlySet<string> = new Set([
   'BUB',
   'HH',
 ]);
+
+/** Type codes of supernova remnants. */
+export const SUPERNOVA_REMNANT_TYPES: ReadonlySet<string> = new Set(['SNR']);
 
 /** Type codes of galaxy clusters. */
 export const GALAXY_CLUSTER_TYPES: ReadonlySet<string> = new Set(['GCLUS', 'CLG']);
@@ -103,6 +105,7 @@ export const ANNOTATION_KIND_LABELS: Readonly<Record<AnnotationKind, AnnotationK
   'globular-cluster': { singular: 'Globular cluster', plural: 'globular clusters' },
   'planetary-nebula': { singular: 'Planetary nebula', plural: 'planetary nebulae' },
   nebula: { singular: 'Nebula', plural: 'nebulae' },
+  'supernova-remnant': { singular: 'Supernova remnant', plural: 'supernova remnants' },
   quasar: { singular: 'Quasar', plural: 'quasars' },
   star: { singular: 'Star', plural: 'stars' },
   'galaxy-cluster': { singular: 'Galaxy cluster', plural: 'galaxy clusters' },

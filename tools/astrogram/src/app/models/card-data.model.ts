@@ -140,6 +140,11 @@ export interface AnnotationFilters {
   showGlobularClusters: boolean;
   showPlanetaryNebulae: boolean;
   showNebulae: boolean;
+  /**
+   * Supernova remnants. A state that lacks the key (one saved before
+   * remnants had their own toggle) counts as on.
+   */
+  showSupernovaRemnants: boolean;
   showQuasars: boolean;
   // Stars (OR logic: star shows if a matching checkbox is on AND mag <= slider)
   showNamedStars: boolean;
