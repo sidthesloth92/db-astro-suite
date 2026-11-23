@@ -41,23 +41,24 @@ import { ARCSEC_PER_DEG, angularSeparationDeg } from "./sky-geometry.util.js";
 export const STAR_FILL_RADIUS_DEG = STAR_FILL.radiusArcsec / ARCSEC_PER_DEG;
 
 /**
- * Picks the row a value is copied from: among the neighbours within the match
+ * Picks the star row a value is copied from: among the neighbours within the
  * radius that have the value, the nearest one of the most trusted catalogue.
  *
- * @param {StarFillTarget} target
+ * @param {{ id?: number, ra: number, dec: number }} target
  * @param {readonly StarNeighbour[]} neighbours - Star rows around the target
  * @param {readonly string[]} catalogs - Catalogues to take from, most trusted first
  * @param {(neighbour: StarNeighbour) => boolean} hasValue
+ * @param {number} [radiusDeg] - Match radius in degrees (defaults to the star fill radius)
  * @returns {StarNeighbour | null}
  */
-function pickDonor(target, neighbours, catalogs, hasValue) {
+export function pickNearestStar(target, neighbours, catalogs, hasValue, radiusDeg = STAR_FILL_RADIUS_DEG) {
   for (const catalog of catalogs) {
     let best = null;
     let bestSeparation = Infinity;
     for (const neighbour of neighbours) {
       if (neighbour.id === target.id || neighbour.catalog !== catalog || !hasValue(neighbour)) continue;
       const separation = angularSeparationDeg(target.ra, target.dec, neighbour.ra, neighbour.dec);
-      if (separation <= STAR_FILL_RADIUS_DEG && separation < bestSeparation) {
+      if (separation <= radiusDeg && separation < bestSeparation) {
         best = neighbour;
         bestSeparation = separation;
       }
@@ -87,7 +88,7 @@ function pickDonor(target, neighbours, catalogs, hasValue) {
 export function planStarFill(target, neighbours, { fillMagnitude = false } = {}) {
   const changes = {};
   if (target.distanceLy == null) {
-    const donor = pickDonor(target, neighbours, STAR_FILL.distanceCatalogs, (n) => n.distanceLy != null);
+    const donor = pickNearestStar(target, neighbours, STAR_FILL.distanceCatalogs, (n) => n.distanceLy != null);
     if (donor !== null) {
       changes.distanceLy = donor.distanceLy;
       changes.distanceMethod = DISTANCE_METHOD.PARALLAX;
@@ -95,7 +96,7 @@ export function planStarFill(target, neighbours, { fillMagnitude = false } = {})
     }
   }
   if (fillMagnitude && target.magnitude == null) {
-    const donor = pickDonor(target, neighbours, STAR_FILL.magnitudeCatalogs, (n) => n.magnitude != null);
+    const donor = pickNearestStar(target, neighbours, STAR_FILL.magnitudeCatalogs, (n) => n.magnitude != null);
     if (donor !== null) {
       changes.magnitude = donor.magnitude;
       changes.magBand = donor.magBand ?? CATALOG_DEFAULT_MAGNITUDE_BAND[donor.catalog] ?? null;

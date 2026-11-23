@@ -44,6 +44,18 @@ export const CATALOG_SOURCE_KEYS = Object.freeze({
   openNgcFill: "openngc_fill_v1",
   /** Deep-sky distances without a recorded method labelled as literature values. */
   distanceMethodBackfill: "distance_method_backfill_v1",
+  /** Green's catalogue of Galactic supernova remnants. */
+  snr: "snr_v1",
+  /** Van den Bergh's reflection nebulae. */
+  vdb: "vdb_v1",
+  /** Hickson's compact groups of galaxies. */
+  hickson: "hcg_v1",
+  /** Arp's peculiar galaxies. */
+  arp: "arp_v1",
+  /** The Strasbourg-ESO planetary nebulae. */
+  planetaryNebulae: "pn_v1",
+  /** Integrated V magnitudes of open clusters (Kharchenko et al. 2009). */
+  clusterMagnitudes: "cluster_magnitudes_v1",
   /** The spatial indexes, rebuilt after any source changed the objects. */
   spatialIndexes: "spatial_indexes_v1",
   /**
@@ -106,6 +118,13 @@ export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   [CATALOG_SOURCE_KEYS.openNgcFill]: 6_000,
   // May legitimately change nothing; listed so a build that never reached it is reported.
   [CATALOG_SOURCE_KEYS.distanceMethodBackfill]: 0,
+  [CATALOG_SOURCE_KEYS.snr]: 280,
+  [CATALOG_SOURCE_KEYS.vdb]: 150,
+  [CATALOG_SOURCE_KEYS.hickson]: 95,
+  [CATALOG_SOURCE_KEYS.arp]: 300,
+  [CATALOG_SOURCE_KEYS.planetaryNebulae]: 1_000,
+  // Counted in clusters read from the table.
+  [CATALOG_SOURCE_KEYS.clusterMagnitudes]: 600,
 });
 
 /** Row minimum of a source that has no entry in {@link CATALOG_SOURCE_MIN_ROWS}. */
@@ -465,4 +484,86 @@ export const OPEN_NGC_SOURCE = Object.freeze({
   nonexistentType: "NonEx",
   /** Socket idle timeout of the download. */
   timeoutMs: 120_000,
+});
+
+/**
+ * The small object catalogues loaded straight from VizieR, one step each.
+ * Every table is asked for the J2000 position VizieR computes (the older
+ * catalogues are in B1950) and kept in the download cache.
+ *
+ * - `tables`: the VizieR tables read, by the name the row mapper knows them under;
+ * - `starDistanceArcsec`: when set, a row takes the parallax distance of the
+ *   nearest catalogue star within that radius (the star that lights a
+ *   reflection nebula);
+ * - `starDistanceCatalogs`: the star catalogues that distance is taken from,
+ *   most trusted first. Gaia leads here: these stars are hundreds to
+ *   thousands of light years away, where a Hipparcos parallax is mostly
+ *   noise (HD 42050 in vdB 70: 8,583 ly from Hipparcos, 2,828 ly from Gaia).
+ */
+export const VIZIER_CATALOGUES = Object.freeze({
+  snr: Object.freeze({
+    source: CATALOG_SOURCE_KEYS.snr,
+    label: "Supernova remnants (Green)",
+    catalog: "SNR",
+    tables: Object.freeze({
+      main: Object.freeze({ table: "VII/297/snrs", columns: "_RAJ2000,_DEJ2000,SNR,MajDiam,Names", cacheFile: "vizier/VII_297_snrs.tsv" }),
+    }),
+  }),
+  vdb: Object.freeze({
+    source: CATALOG_SOURCE_KEYS.vdb,
+    label: "Reflection nebulae (van den Bergh)",
+    catalog: "vdB",
+    starDistanceArcsec: 10,
+    starDistanceCatalogs: Object.freeze(["Gaia", "HIP"]),
+    tables: Object.freeze({
+      main: Object.freeze({ table: "VII/21/catalog", columns: "_RAJ2000,_DEJ2000,VdB,BRadMax,RRadMax", cacheFile: "vizier/VII_21_catalog.tsv" }),
+    }),
+  }),
+  hickson: Object.freeze({
+    source: CATALOG_SOURCE_KEYS.hickson,
+    label: "Compact groups (Hickson)",
+    catalog: "HCG",
+    tables: Object.freeze({
+      groups: Object.freeze({ table: "VII/213/groups", columns: "_RAJ2000,_DEJ2000,HCG,AngSize,Totmag,z", cacheFile: "vizier/VII_213_groups.tsv" }),
+      dynamics: Object.freeze({ table: "VII/213/dynamics", columns: "HCG,z", cacheFile: "vizier/VII_213_dynamics.tsv" }),
+    }),
+  }),
+  arp: Object.freeze({
+    source: CATALOG_SOURCE_KEYS.arp,
+    label: "Peculiar galaxies (Arp)",
+    catalog: "Arp",
+    tables: Object.freeze({
+      views: Object.freeze({ table: "VII/192/arpord", columns: "_RAJ2000,_DEJ2000,Arp,Name", cacheFile: "vizier/VII_192_arpord.tsv" }),
+      galaxies: Object.freeze({ table: "VII/192/arplist", columns: "Arp,VT,dim1", cacheFile: "vizier/VII_192_arplist.tsv" }),
+    }),
+  }),
+  planetaryNebulae: Object.freeze({
+    source: CATALOG_SOURCE_KEYS.planetaryNebulae,
+    label: "Planetary nebulae (Strasbourg-ESO)",
+    catalog: "PN",
+    tables: Object.freeze({
+      main: Object.freeze({ table: "V/84/main", columns: "_RAJ2000,_DEJ2000,PNG,Name", cacheFile: "vizier/V_84_main.tsv" }),
+      diameters: Object.freeze({ table: "V/84/diam", columns: "PNG,oDiam", cacheFile: "vizier/V_84_diam.tsv" }),
+      distances: Object.freeze({ table: "V/84/dist", columns: "PNG,Dist", cacheFile: "vizier/V_84_dist.tsv" }),
+    }),
+  }),
+});
+
+/** Row cap of the small VizieR tables. */
+export const VIZIER_CATALOGUE_MAX_ROWS = 99_999;
+
+/** Lines a VizieR table always starts with besides its data: column names and units. */
+export const VIZIER_TSV_HEADER_LINES = 2;
+
+/**
+ * Integrated magnitudes of open clusters: Kharchenko et al. 2009 (VizieR
+ * J/A+A/504/681). `I(M.V)` is the integrated ABSOLUTE V magnitude and `DM(V)`
+ * the apparent distance modulus, so the apparent integrated magnitude is
+ * their sum.
+ */
+export const CLUSTER_MAGNITUDE_SOURCE = Object.freeze({
+  table: "J/A+A/504/681/catalog",
+  columns: "Name,DM(V),I(M.V)",
+  maxRows: 9_999,
+  cacheFile: "vizier/J_A+A_504_681_catalog.tsv",
 });

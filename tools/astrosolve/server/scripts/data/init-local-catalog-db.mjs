@@ -12,7 +12,10 @@ import {
   formatDesignation,
   normalizeName,
 } from "../../src/utils/designation-key.util.js";
-import { BUILD_PAGE_CACHE_KIB } from "../../src/constants/catalog-build.constants.js";
+import {
+  BUILD_PAGE_CACHE_KIB,
+  VIZIER_CATALOGUES,
+} from "../../src/constants/catalog-build.constants.js";
 import {
   LEGACY_SPATIAL_TABLE,
   SPATIAL_TIER_TABLES,
@@ -23,6 +26,7 @@ import { catalogBuildConfig } from "./catalog-build.config.mjs";
 import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
 import { ensureCatalogSchema } from "./catalog-schema.util.mjs";
 import { fillOpenClusterDistances } from "./cluster-fill.loader.mjs";
+import { loadClusterMagnitudes } from "./cluster-magnitudes.loader.mjs";
 import { backfillDistanceMethods } from "./distance-method.loader.mjs";
 import { crossFillGalaxiesFromHyperLeda } from "./galaxy-crossfill.loader.mjs";
 import { loadGaia, verifyGaia } from "./gaia.loader.mjs";
@@ -33,6 +37,7 @@ import { completeMessier } from "./messier.loader.mjs";
 import { loadMilliquas } from "./milliquas.loader.mjs";
 import { fillFromOpenNgc } from "./openngc-fill.loader.mjs";
 import { buildSpatialIndexes, ensureStarIndex } from "./spatial-index.util.mjs";
+import { loadVizierCatalogue } from "./vizier-catalogues.loader.mjs";
 import { fillStarDistances } from "./star-fill.loader.mjs";
 import {
   loadCatalog,
@@ -486,6 +491,16 @@ async function seed() {
     // that do not exist removed.
     changed =
       (await fillFromOpenNgc(db, { cacheDir: catalogBuildConfig.cacheDir })) || changed;
+
+    // New object catalogues, one step each: supernova remnants, reflection
+    // nebulae, compact groups, peculiar galaxies and planetary nebulae.
+    for (const catalogue of Object.keys(VIZIER_CATALOGUES)) {
+      changed = (await loadVizierCatalogue(db, { fetcher, catalogue })) || changed;
+    }
+
+    // Integrated V magnitudes for the open clusters that have none
+    // (cluster_magnitudes_v1).
+    changed = (await loadClusterMagnitudes(db, { fetcher })) || changed;
 
     // Last data step: a deep-sky distance that still has no method is a
     // literature value (distance_method_backfill_v1).
