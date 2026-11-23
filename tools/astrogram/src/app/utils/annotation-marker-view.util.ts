@@ -132,9 +132,13 @@ export function buildAnnotationMarkerView(input: MarkerViewInput): AnnotationMar
     kind,
     isAnonymousStar: isFieldStar,
     tier,
+    // Centred with negative margins rather than a transform, so the marker
+    // is not a stacking context and its label can rise above other markers.
     markerStyle: {
       width: radius * 2 + 'px',
       height: radius * 2 + 'px',
+      'margin-left': -radius + 'px',
+      'margin-top': -radius + 'px',
       color: input.ringColor,
     },
     mark,
@@ -155,7 +159,7 @@ export function buildAnnotationMarkerView(input: MarkerViewInput): AnnotationMar
           align: placement.align,
         }
       : null,
-    labelClass: placement ? `${placement.className} label-${style}` : '',
+    labelClass: placement ? `${placement.className} label-${style} tier-${tier}` : '',
     labelStyle: placement
       ? {
           color: input.textColor,

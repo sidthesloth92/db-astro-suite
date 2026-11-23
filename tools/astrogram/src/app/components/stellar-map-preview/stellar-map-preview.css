@@ -36,7 +36,6 @@
    `color`. It carries no border, so the label is not dimmed with the ring. */
 .annotation-marker {
   position: absolute;
-  transform: translate(-50%, -50%);
   border-radius: 50%;
   /* Snappy drag — the previous `transition: all 0.25s` animated `left`/`top`,
      so every drag step lagged by 250ms. Only animate the visual properties
@@ -64,6 +63,10 @@
    back inside the image) are set per label. */
 .annotation-label {
   position: absolute;
+  /* Labels sit above every ring and symbol, and more important labels above
+     less important ones, so a big ring never covers a small object's label
+     and the target's label is never covered. */
+  z-index: 1;
   top: calc(100% + var(--ann-gap, 7px));
   left: 50%;
   transform: translateX(calc(-50% + var(--ann-shift-x, 0px)));
@@ -87,6 +90,14 @@
   left: auto;
   right: calc(100% + var(--ann-gap, 7px));
   transform: translateY(-50%);
+}
+
+.annotation-label.tier-notable {
+  z-index: 2;
+}
+
+.annotation-label.tier-target {
+  z-index: 3;
 }
 
 /* Callout: a zero-size anchor at the leader's elbow (left and top are set
