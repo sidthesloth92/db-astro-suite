@@ -19,14 +19,12 @@ import {
   MAX_STAR_MAGNITUDE_LIMIT,
   STAR_MAGNITUDE_LIMIT_STEP,
 } from '../../utils/annotation-visibility.constants';
-import { PictureSummaryComponent } from '../picture-summary/picture-summary.component';
 
 /**
  * Inspector panel that drives annotation filters: which catalogs +
  * object types render, plus the max-magnitude slider for stars.
  * It doubles as the colour legend: each object type carries a swatch
- * showing, and editing, the colour of that type on the map. After a
- * solve it opens with a short summary of the picture.
+ * showing, and editing, the colour of that type on the map.
  * Replaces the filter accordion inside the legacy
  * `AnnotationControlsComponent`.
  */
@@ -39,7 +37,6 @@ import { PictureSummaryComponent } from '../picture-summary/picture-summary.comp
     ColorSwatchInputComponent,
     IconComponent,
     TooltipDirective,
-    PictureSummaryComponent,
   ],
   templateUrl: './annotation-filters-panel.component.html',
   styleUrls: ['./annotation-filters-panel.component.css'],

@@ -206,48 +206,6 @@ describe('AnnotationFiltersPanelComponent', () => {
     });
   });
 
-  describe('picture summary', () => {
-    it('should not show a summary before a solve', () => {
-      const fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector('[data-testid="picture-summary"]')).toBeNull();
-    });
-
-    it('should open with the picture summary, above the Display section, after a solve', () => {
-      svc.stellarMapData.update((d) => ({
-        ...d,
-        annotations: [
-          {
-            id: 'IC 342',
-            xPercent: 50,
-            yPercent: 50,
-            radiusDb: 40,
-            label: 'IC 342',
-            name: 'IC 342',
-            visible: true,
-            source: 'local',
-            catalog: 'NGC/IC',
-            type: 'G',
-            distanceLy: 10_700_000,
-          },
-        ],
-      }));
-      const fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
-      fixture.detectChanges();
-      const root: HTMLElement = fixture.nativeElement;
-
-      const summary = root.querySelector('[data-testid="picture-summary"]');
-      const display = root.querySelector('dba-ui-inspector-section');
-      expect(summary?.textContent).toContain('1 object shown.');
-      expect(summary?.textContent).toContain(
-        'Farthest: IC 342, a galaxy 10.7 million light-years away.',
-      );
-      const position = summary?.compareDocumentPosition(display as Node) ?? 0;
-      expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-  });
-
   describe('"In my image only"', () => {
     let fixture: ComponentFixture<AnnotationFiltersPanelComponent>;
     let root: HTMLElement;
