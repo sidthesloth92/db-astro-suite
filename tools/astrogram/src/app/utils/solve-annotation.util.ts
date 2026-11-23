@@ -11,23 +11,26 @@ import {
  * Ring radius of a solved object in image pixels: half its angular size at the
  * plate scale, kept between the minimum radius and a fraction of the shorter
  * image side. An object of unknown size, or an unknown plate scale, gives the
- * minimum radius.
+ * minimum radius. The comparisons are written so that NaN (a bad scale, size or
+ * image dimension) also lands on the minimum radius instead of "NaNpx".
  */
 function resolveRadius(object: CatalogObject, projection: SolveProjection): number {
   const { arcsecPerPixel, imageWidth, imageHeight } = projection;
-  if (!object.sizeArcmin || object.sizeArcmin <= 0 || arcsecPerPixel <= 0) {
+  if (!object.sizeArcmin || !(object.sizeArcmin > 0) || !(arcsecPerPixel > 0)) {
     return MIN_ANNOTATION_RADIUS_PX;
   }
   const radiusPx = (object.sizeArcmin * 60) / (2 * arcsecPerPixel);
   const maxRadiusPx = Math.min(imageWidth, imageHeight) * MAX_ANNOTATION_RADIUS_IMAGE_FRACTION;
-  return Math.max(MIN_ANNOTATION_RADIUS_PX, Math.min(radiusPx, maxRadiusPx));
+  const radius = Math.max(MIN_ANNOTATION_RADIUS_PX, Math.min(radiusPx, maxRadiusPx));
+  return Number.isFinite(radius) ? radius : MIN_ANNOTATION_RADIUS_PX;
 }
 
 /**
  * Where a solved object sits on the image, as a percentage of its width and
- * height. The server's own `position` wins when it sent one; an older server
- * sends none, and the object is then projected from its sky coordinates.
- * `null` when neither gives a position.
+ * height. The server's own `position` wins when it sent one with two finite
+ * numbers; an older server sends none, and a malformed one (for example
+ * `{ x: NaN, y: 0.5 }`) is ignored. The object is then projected from its sky
+ * coordinates. `null` when neither gives a position.
  */
 function resolvePosition(
   object: CatalogObject,
