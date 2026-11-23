@@ -39,10 +39,12 @@ describe("selectMeasureCandidates", () => {
     const positions = objects.map((_, index) => ({ x: index / 10, y: 0.5 }));
     const { targets, targetIndexes } = selectMeasureCandidates(objects, positions);
     assert.deepEqual(targetIndexes, [1, 3, 4]);
-    assert.deepEqual([...targets.slice(0, 3)], [0.1, 0.5, 0.6]);
-    assert.deepEqual([...targets.slice(3, 5)], [0.3, 0.5]);
-    assert.ok(Number.isNaN(targets[5]), "a quasar has no size");
-    assert.deepEqual([...targets.slice(6, 9)], [0.4, 0.5, 1.1]);
+    // Four numbers per target: x, y, size and the trait bits (1 = quasar).
+    assert.deepEqual([...targets.slice(0, 4)], [0.1, 0.5, 0.6, 0]);
+    assert.deepEqual([...targets.slice(4, 6)], [0.3, 0.5]);
+    assert.ok(Number.isNaN(targets[6]), "a quasar has no size");
+    assert.equal(targets[7], 1);
+    assert.deepEqual([...targets.slice(8, 12)], [0.4, 0.5, 1.1, 0]);
   });
 
   it("leaves nebulae, clusters and unknown types alone", () => {
@@ -60,7 +62,7 @@ describe("selectMeasureCandidates", () => {
     const objects = [objectOf("G", { sizeArcmin: 0 }), objectOf("G", { sizeArcmin: undefined })];
     const { targets } = selectMeasureCandidates(objects, [{ x: 0.5, y: 0.5 }, { x: 0.5, y: 0.5 }]);
     assert.ok(Number.isNaN(targets[2]));
-    assert.ok(Number.isNaN(targets[5]));
+    assert.ok(Number.isNaN(targets[6]));
   });
 
   it("skips an object without a position", () => {

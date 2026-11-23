@@ -198,6 +198,7 @@ export async function measureObjectsInImage({ filePath, wcs, objects, positions,
             arcsecPerPixel,
             stars: candidates.stars,
             targets: candidates.targets,
+            globulars: candidates.globulars,
             seed: EMPTY_SKY.SEED,
           }),
         remainingMs(),
@@ -229,6 +230,14 @@ export async function measureObjectsInImage({ filePath, wcs, objects, positions,
       }));
       if (Number.isFinite(result.compactThreshold)) {
         diagnostics.compact_threshold = Number(result.compactThreshold.toFixed(SNR_DECIMALS));
+      }
+      if (result.pointSource) {
+        diagnostics.stellar_locus_reliable = result.pointSource.locusReliable;
+        diagnostics.stellar_locus_scatter = Number.isFinite(result.pointSource.locusRelativeScatter)
+          ? Number(result.pointSource.locusRelativeScatter.toFixed(3))
+          : null;
+        diagnostics.stellar_locus_sources = result.pointSource.locusSources;
+        diagnostics.held_back_as_possible_stars = result.pointSource.heldBack;
       }
     }
 

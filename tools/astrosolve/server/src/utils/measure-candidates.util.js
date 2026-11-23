@@ -1,13 +1,17 @@
 /**
  * Decides what the image measurement does with each object of a solve: stars
- * with a magnitude are masked, galaxies and quasars are measured, and
- * everything else is left alone.
+ * with a magnitude are masked, galaxies and quasars are measured, globular
+ * clusters are passed on (a galaxy candidate inside one is held to extended
+ * light), and everything else is left alone.
  */
 
 import {
+  GLOBULAR_CLUSTER,
   MASKED_KIND,
   MEASURED_KINDS,
+  TARGET_TRAIT,
 } from "../constants/image-measure.constants.js";
+import { CATALOG_FLAG } from "../constants/catalog.constants.js";
 import { classifyType } from "./object-classifier.util.js";
 
 /** @typedef {import("../models/solve.model.js").CatalogObject} CatalogObject */
@@ -20,9 +24,11 @@ import { classifyType } from "./object-classifier.util.js";
  * @typedef {Object} MeasureCandidates
  * @property {Float64Array} stars - x fraction, y fraction, magnitude per star
  * @property {Float64Array} targets - x fraction, y fraction, size in arcminutes
- *   (NaN when unknown) per object to measure
+ *   (NaN when unknown) and TARGET_TRAIT bits per object to measure
  * @property {number[]} targetIndexes - For each target, the index of its
  *   object in the list that was handed in
+ * @property {Float64Array} globulars - x fraction, y fraction, size in
+ *   arcminutes per globular cluster with a known size
  */
 
 /**
@@ -38,9 +44,14 @@ export function selectMeasureCandidates(objects, positions) {
   const stars = [];
   const targets = [];
   const targetIndexes = [];
+  const globulars = [];
   objects.forEach((object, index) => {
     const position = positions[index];
     if (!position) return;
+    const hasSize = Number.isFinite(object.sizeArcmin) && object.sizeArcmin > 0;
+    if (GLOBULAR_CLUSTER.TYPES.includes(object.type) && hasSize) {
+      globulars.push(position.x, position.y, object.sizeArcmin);
+    }
     const kind = classifyType(object.type);
     if (kind === MASKED_KIND) {
       if (Number.isFinite(object.magnitude)) {
@@ -49,8 +60,10 @@ export function selectMeasureCandidates(objects, positions) {
       return;
     }
     if (MEASURED_KINDS.includes(kind)) {
-      const hasSize = Number.isFinite(object.sizeArcmin) && object.sizeArcmin > 0;
-      targets.push(position.x, position.y, hasSize ? object.sizeArcmin : NaN);
+      let traits = 0;
+      if (kind === "quasars") traits |= TARGET_TRAIT.QUASAR;
+      if ((object.flags ?? 0) & CATALOG_FLAG.UNVERIFIED) traits |= TARGET_TRAIT.UNVERIFIED;
+      targets.push(position.x, position.y, hasSize ? object.sizeArcmin : NaN, traits);
       targetIndexes.push(index);
     }
   });
@@ -58,5 +71,6 @@ export function selectMeasureCandidates(objects, positions) {
     stars: Float64Array.from(stars),
     targets: Float64Array.from(targets),
     targetIndexes,
+    globulars: Float64Array.from(globulars),
   };
 }

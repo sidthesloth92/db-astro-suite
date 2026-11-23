@@ -492,7 +492,7 @@ describe("runMeasureJob", () => {
   const fraction = (pixel, size) => (pixel + 0.5) / size;
 
   it("places targets given as fractions of the picture and measures them", () => {
-    const targets = BLOB_POSITIONS.flatMap(({ x, y }) => [fraction(x, 600), fraction(y, 600), 0.4]);
+    const targets = BLOB_POSITIONS.flatMap(({ x, y }) => [fraction(x, 600), fraction(y, 600), 0.4, 0]);
     const result = runMeasureJob({
       pixels,
       width: 600,
@@ -519,15 +519,20 @@ describe("runMeasureJob", () => {
       arcsecPerPixel: ARCSEC_PER_PIXEL,
       stars: Float64Array.from([fraction(hidden.x, 600), fraction(hidden.y, 600), 10]),
       targets: Float64Array.from([
+        // A quasar: an unsized galaxy would be held to extended light, which
+        // a picture made only of such blobs cannot show.
         fraction(BLOB_POSITIONS[0].x, 600),
         fraction(BLOB_POSITIONS[0].y, 600),
         NaN,
+        1,
         fraction(hidden.x, 600),
         fraction(hidden.y, 600),
         0.4,
+        0,
         0.5,
         0.5,
         20,
+        0,
       ]),
       seed: EMPTY_SKY.SEED,
     });

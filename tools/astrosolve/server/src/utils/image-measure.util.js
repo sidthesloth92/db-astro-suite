@@ -22,11 +22,16 @@ import {
   APERTURE_ESTIMATOR,
   COMPACT_SOURCE,
   EMPTY_SKY,
+  GLOBULAR_CLUSTER,
+  JOB_STRIDE,
+  POINT_SOURCE,
   STAR_MASK,
   STAR_ON_OBJECT,
+  TARGET_TRAIT,
 } from "../constants/image-measure.constants.js";
 import { medianInPlace, percentile } from "./order-statistics.util.js";
 import { createSeededRandom } from "./seeded-random.util.js";
+import { buildStellarLocus, lightExtentSigma } from "./stellar-locus.util.js";
 
 /** @typedef {import("../models/image-measure.model.js").MaskStar} MaskStar */
 /** @typedef {import("../models/image-measure.model.js").MeasureImage} MeasureImage */
@@ -35,6 +40,7 @@ import { createSeededRandom } from "./seeded-random.util.js";
 /** @typedef {import("../models/image-measure.model.js").MeasureTarget} MeasureTarget */
 /** @typedef {import("../models/image-measure.model.js").ObjectVisibility} ObjectVisibility */
 /** @typedef {import("../models/image-measure.model.js").SkyThreshold} SkyThreshold */
+/** @typedef {import("../models/image-measure.model.js").GlobularCluster} GlobularCluster */
 
 /**
  * Measures the statistic at one position.
@@ -394,15 +400,26 @@ export function isUnderStar(image, stars, x, y, radiusPx) {
 /**
  * Measures a set of objects on a greyscale picture.
  *
- * Each object is put to three tests at its catalogued position, and is
- * confirmed when one of them exceeds its empty-sky threshold:
- *  - the median of its own aperture (half its angular size, at most 16 px)
- *    against sky taken outside the object;
- *  - the median of the 3 px core against its immediate surroundings;
- *  - the mean of that core, which only counts when the light is centred on
- *    the position (for star-like objects narrower than the core).
- * The reported `snr` is the statistic that stands out most against its
- * threshold.
+ * Each object is put to three tests at its catalogued position:
+ *  - A: the median of its own aperture (half its angular size, at most
+ *    16 px) against sky taken outside the object;
+ *  - B: the median of the 3 px core against its immediate surroundings;
+ *  - the compact test: the mean of that core, which only counts when the
+ *    light is centred on the position (for star-like objects narrower than
+ *    the core).
+ * A quasar is confirmed when one of them exceeds its empty-sky threshold.
+ *
+ * A galaxy is held to more, because a galaxy catalogue holds many faint stars
+ * and a star passes B and the compact test. A galaxy whose light could be a
+ * star is confirmed only by extended light, that is by A on an aperture
+ * larger than the core. Its light could be a star when the catalogue row is
+ * unverified, when it lies inside a globular cluster, or when the light at
+ * its position is no broader than a star of the same peak height (see
+ * stellar-locus.util.js; only when the picture's stellar locus is reliable).
+ * Any other galaxy is confirmed like a quasar.
+ *
+ * The reported `snr` is the counting statistic that stands out most against
+ * its threshold.
  *
  * An object is not measured (its entry is null, so it is neither confirmed
  * nor rejected) when it is more than 120 px across, when a catalogued star
@@ -415,10 +432,14 @@ export function isUnderStar(image, stars, x, y, radiusPx) {
  * @param {ReadonlyArray<MeasureTarget>} request.targets - Objects to measure
  * @param {number} request.arcsecPerPixel - Pixel scale of the working image
  * @param {number} [request.seed] - Seed of the random empty-sky positions
+ * @param {ReadonlyArray<GlobularCluster>} [request.globulars] - Globular clusters of the picture
  * @returns {MeasureJobResult} One visibility per target, in order; null for a
  *   target that was not measured
  */
-export function measureTargets(picture, { stars, targets, arcsecPerPixel, seed = EMPTY_SKY.SEED }) {
+export function measureTargets(
+  picture,
+  { stars, targets, arcsecPerPixel, seed = EMPTY_SKY.SEED, globulars = [] },
+) {
   const mask = buildStarMask(picture.width, picture.height, stars, arcsecPerPixel);
   const image = { data: picture.data, mask, width: picture.width, height: picture.height };
   const medianAt = createApertureMeter(image, APERTURE_ESTIMATOR.MEDIAN);
@@ -432,6 +453,13 @@ export function measureTargets(picture, { stars, targets, arcsecPerPixel, seed =
     COMPACT_SOURCE.MAX_PEAK_OFFSET_PX,
     COMPACT_SOURCE.MAX_PEAK_OFFSET_ARCSEC / arcsecPerPixel,
   );
+  // Built on first use: a picture without galaxy candidates does not need it.
+  let locus = null;
+  const stellarLocus = () => {
+    locus ??= buildStellarLocus(picture);
+    return locus;
+  };
+  let heldBack = 0;
 
   const visibilities = targets.map((target) => {
     const objectRadius = apertureRadiusPx(target.sizeArcmin, arcsecPerPixel);
@@ -446,22 +474,40 @@ export function measureTargets(picture, { stars, targets, arcsecPerPixel, seed =
     const core = radius > coreRadius ? medianAt(target.x, target.y, coreRadius) : whole;
     if (whole === null && core === null) return null;
 
-    const tests = [];
-    if (whole !== null) tests.push({ snr: whole, threshold: thresholdForRadius(thresholds, radius) });
-    if (core !== null) tests.push({ snr: core, threshold: coreThreshold });
+    // Tests a star cannot pass (A on an aperture larger than the core) and
+    // tests it can (A on the core itself, B and the compact test).
+    const extendedTests = [];
+    const pointTests = [];
+    if (whole !== null) {
+      const test = { snr: whole, threshold: thresholdForRadius(thresholds, radius) };
+      (radius > coreRadius ? extendedTests : pointTests).push(test);
+    }
+    if (core !== null && radius > coreRadius) pointTests.push({ snr: core, threshold: coreThreshold });
     const compact = meanAt(target.x, target.y, coreRadius);
     if (
       compact !== null &&
       compact > compactThreshold &&
       brightestSpotOffsetPx(image, target.x, target.y, coreRadius) <= centringTolerance
     ) {
-      tests.push({ snr: compact, threshold: compactThreshold });
+      pointTests.push({ snr: compact, threshold: compactThreshold });
     }
 
-    const best = tests.reduce((leading, test) =>
+    const passes = (test) => test.snr > test.threshold;
+    let counted = [...extendedTests, ...pointTests];
+    if (
+      !target.quasar &&
+      !extendedTests.some(passes) &&
+      pointTests.some(passes) &&
+      couldBeStar(picture, stellarLocus, globulars, target)
+    ) {
+      counted = extendedTests;
+      heldBack += 1;
+    }
+    if (counted.length === 0) return { snr: whole ?? core, confirmed: false };
+    const best = counted.reduce((leading, test) =>
       test.snr / test.threshold > leading.snr / leading.threshold ? test : leading,
     );
-    return { snr: best.snr, confirmed: best.snr > best.threshold };
+    return { snr: best.snr, confirmed: passes(best) };
   });
 
   let masked = 0;
@@ -471,14 +517,44 @@ export function measureTargets(picture, { stars, targets, arcsecPerPixel, seed =
     thresholds,
     compactThreshold,
     maskedFraction: mask.length === 0 ? 0 : masked / mask.length,
+    pointSource: {
+      locusReliable: locus?.reliable ?? false,
+      locusRelativeScatter: locus?.relativeScatter ?? Number.POSITIVE_INFINITY,
+      locusSources: locus?.sources ?? 0,
+      heldBack,
+    },
   };
 }
 
 /**
+ * Whether the light at a galaxy candidate's position could be a star: its
+ * catalogue row is unverified, it lies inside a globular cluster, or the
+ * light is no broader than a star of the same peak height (only judged when
+ * the picture's stellar locus is reliable).
+ *
+ * @param {{ data: Float32Array, width: number, height: number }} picture
+ * @param {() => import("../models/image-measure.model.js").StellarLocus} stellarLocus - Locus of the picture
+ * @param {ReadonlyArray<GlobularCluster>} globulars
+ * @param {MeasureTarget} target
+ * @returns {boolean}
+ */
+function couldBeStar(picture, stellarLocus, globulars, target) {
+  if (target.unverified) return true;
+  const inGlobular = globulars.some(
+    (g) => Math.hypot(g.x - target.x, g.y - target.y) <= GLOBULAR_CLUSTER.REACH_RADII * g.radiusPx,
+  );
+  if (inGlobular) return true;
+  const locus = stellarLocus();
+  if (!locus.reliable) return false;
+  const extent = lightExtentSigma(picture, locus, target.x, target.y, APERTURE.CORE_RADIUS_PX);
+  return !(extent > POINT_SOURCE.MIN_EXTENT_SIGMA);
+}
+
+/**
  * Runs one measurement job: turns the decoded pixels into a greyscale picture,
- * places the stars and the objects on it (the job carries positions as
- * fractions of the picture) and measures the objects. This is what the worker
- * thread executes.
+ * places the stars, the objects and the globular clusters on it (the job
+ * carries positions as fractions of the picture) and measures the objects.
+ * This is what the worker thread executes.
  *
  * @param {MeasureJob} job
  * @returns {MeasureJobResult}
@@ -489,26 +565,37 @@ export function runMeasureJob(job) {
 
   // A fraction of the picture to a pixel index: the centre of the first
   // pixel sits half a pixel into the picture.
+  const toX = (fraction) => fraction * width - 0.5;
+  const toY = (fraction) => fraction * height - 0.5;
+
   const stars = [];
-  for (let i = 0; i + 2 < job.stars.length; i += 3) {
-    stars.push({
-      x: job.stars[i] * width - 0.5,
-      y: job.stars[i + 1] * height - 0.5,
-      magnitude: job.stars[i + 2],
-    });
+  for (let i = 0; i + JOB_STRIDE.STARS <= job.stars.length; i += JOB_STRIDE.STARS) {
+    stars.push({ x: toX(job.stars[i]), y: toY(job.stars[i + 1]), magnitude: job.stars[i + 2] });
   }
   const targets = [];
-  for (let i = 0; i + 2 < job.targets.length; i += 3) {
+  for (let i = 0; i + JOB_STRIDE.TARGETS <= job.targets.length; i += JOB_STRIDE.TARGETS) {
     const sizeArcmin = job.targets[i + 2];
+    const traits = job.targets[i + 3];
     targets.push({
-      x: job.targets[i] * width - 0.5,
-      y: job.targets[i + 1] * height - 0.5,
+      x: toX(job.targets[i]),
+      y: toY(job.targets[i + 1]),
       sizeArcmin: Number.isFinite(sizeArcmin) ? sizeArcmin : null,
+      quasar: (traits & TARGET_TRAIT.QUASAR) !== 0,
+      unverified: (traits & TARGET_TRAIT.UNVERIFIED) !== 0,
+    });
+  }
+  const globulars = [];
+  const packed = job.globulars ?? new Float64Array(0);
+  for (let i = 0; i + JOB_STRIDE.GLOBULARS <= packed.length; i += JOB_STRIDE.GLOBULARS) {
+    globulars.push({
+      x: toX(packed[i]),
+      y: toY(packed[i + 1]),
+      radiusPx: (packed[i + 2] * 60) / 2 / job.arcsecPerPixel,
     });
   }
 
   return measureTargets(
     { data, width, height },
-    { stars, targets, arcsecPerPixel: job.arcsecPerPixel, seed: job.seed },
+    { stars, targets, arcsecPerPixel: job.arcsecPerPixel, seed: job.seed, globulars },
   );
 }
