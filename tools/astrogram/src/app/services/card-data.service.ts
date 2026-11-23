@@ -18,14 +18,12 @@ import {
 } from '../models/card-data.model';
 import type { CardThemeAccents, CardThemeId } from '../models/card-theme.model';
 import { buildKindStyles } from '../utils/annotation-kind.util';
-import { AnnotationPaletteService } from './annotation-palette.service';
 import { AnnotationStyleColorsService } from './annotation-style-colors.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class CardDataService {
-  private readonly annotationPalette = inject(AnnotationPaletteService);
   private readonly styleColors = inject(AnnotationStyleColorsService);
 
   readonly cardData = signal<CardData>({
@@ -190,13 +188,19 @@ export class CardDataService {
   }
 
   /**
-   * Restores every annotation kind to its default palette colour. A kind whose
-   * theme token cannot be read falls back to the current global colours.
+   * Restores every annotation kind to the starting colours of the current
+   * label style: one colour for every type in Minimal, Atlas and Callout, the
+   * type palette in Signal and Tag. A colour whose theme token cannot be read
+   * falls back to the current global colours. The global colours and any
+   * colour an object has of its own are left as they are.
    */
   resetKindColors(): void {
     this.stellarMapData.update((d) => ({
       ...d,
-      kindStyles: this.annotationPalette.kindStyles(d.globalAnnotationSettings),
+      kindStyles: this.styleColors.startingColors(
+        d.globalAnnotationSettings.labelStyle,
+        d.globalAnnotationSettings,
+      ).kindStyles,
     }));
   }
 

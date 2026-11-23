@@ -87,7 +87,7 @@ export class AnnotationFiltersPanelComponent {
     this.dataService.updateKindColor(kind, hex);
   }
 
-  /** Restores the default colour of every object type. */
+  /** Restores every object type to the starting colours of the current label style. */
   resetKindColors(): void {
     this.dataService.resetKindColors();
   }
