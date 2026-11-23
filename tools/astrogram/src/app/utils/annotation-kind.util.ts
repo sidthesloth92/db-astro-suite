@@ -43,21 +43,31 @@ export function classifyAnnotationKind(annotation: ImageAnnotation): AnnotationK
 
 /**
  * Builds the per-kind colour record by asking `styleOf` for each coloured
- * kind. Spelling the keys out keeps the record complete (the compiler rejects
- * a missing kind) without any cast.
+ * kind (see `buildKindRecord`).
  */
 export function buildKindStyles(
   styleOf: (kind: ColoredAnnotationKind) => AnnotationKindStyle,
 ): AnnotationKindStyles {
+  return buildKindRecord(styleOf);
+}
+
+/**
+ * Builds a record with one value per coloured kind by asking `valueOf` for
+ * each. Spelling the keys out keeps the record complete (the compiler rejects
+ * a missing kind) without any cast.
+ */
+export function buildKindRecord<T>(
+  valueOf: (kind: ColoredAnnotationKind) => T,
+): Record<ColoredAnnotationKind, T> {
   return {
-    galaxy: styleOf('galaxy'),
-    'open-cluster': styleOf('open-cluster'),
-    'globular-cluster': styleOf('globular-cluster'),
-    'planetary-nebula': styleOf('planetary-nebula'),
-    nebula: styleOf('nebula'),
-    'supernova-remnant': styleOf('supernova-remnant'),
-    quasar: styleOf('quasar'),
-    star: styleOf('star'),
-    'galaxy-cluster': styleOf('galaxy-cluster'),
+    galaxy: valueOf('galaxy'),
+    'open-cluster': valueOf('open-cluster'),
+    'globular-cluster': valueOf('globular-cluster'),
+    'planetary-nebula': valueOf('planetary-nebula'),
+    nebula: valueOf('nebula'),
+    'supernova-remnant': valueOf('supernova-remnant'),
+    quasar: valueOf('quasar'),
+    star: valueOf('star'),
+    'galaxy-cluster': valueOf('galaxy-cluster'),
   };
 }

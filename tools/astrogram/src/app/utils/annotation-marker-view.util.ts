@@ -5,8 +5,7 @@ import type { AnnotationLabelIcon } from '../models/annotation-label-view.model'
 import type { MarkerViewInput } from '../models/annotation-marker-view-input.model';
 import type { AnnotationMarkerView } from '../models/annotation-marker-view.model';
 import type { GlobalAnnotationSettings } from '../models/annotation-settings.models';
-import { LABEL_ICON_GLYPH_RADIUS, LABEL_ICON_HALF } from './annotation-glyph.constants';
-import { buildKindGlyph } from './annotation-glyph.util';
+import { LABEL_ICONS } from './annotation-label-icon.constants';
 import {
   CALLOUT_SHELF_ALPHA,
   FAINT_LABEL_OPACITY_SCALE,
@@ -37,11 +36,7 @@ function resolveLabelIcon(style: AnnotationLabelStyle, kind: AnnotationKind): An
   if ((style !== 'signal' && style !== 'tag') || kind === 'other') {
     return null;
   }
-  const half = LABEL_ICON_HALF;
-  return {
-    viewBox: `${-half} ${-half} ${half * 2} ${half * 2}`,
-    paths: buildKindGlyph(kind, LABEL_ICON_GLYPH_RADIUS),
-  };
+  return LABEL_ICONS[kind];
 }
 
 /**

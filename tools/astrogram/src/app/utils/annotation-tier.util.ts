@@ -8,6 +8,7 @@ import {
   NOTABLE_BRIGHTEST_COUNT,
   TARGET_MIN_DIAMETER_FRACTION,
   TARGET_SIZE_RATIO,
+  TIER_INPUT_FIELDS,
 } from './annotation-tier.constants';
 
 /**
@@ -98,4 +99,24 @@ export function resolveAnnotationTiers(
     );
   }
   return tiers;
+}
+
+/**
+ * Whether two lists of drawn annotations give the same tiers: same objects in
+ * the same order, with the same fields the tier rule reads. Moving an object
+ * (dragging it) changes none of them, so the tiers are not ranked again on
+ * every drag frame.
+ *
+ * @param a The previous list.
+ * @param b The new list.
+ */
+export function haveSameTierInputs(
+  a: readonly ImageAnnotation[],
+  b: readonly ImageAnnotation[],
+): boolean {
+  return (
+    a === b ||
+    (a.length === b.length &&
+      a.every((x, i) => x === b[i] || TIER_INPUT_FIELDS.every((field) => x[field] === b[i][field])))
+  );
 }

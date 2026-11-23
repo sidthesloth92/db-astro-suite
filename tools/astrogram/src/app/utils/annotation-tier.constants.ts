@@ -1,3 +1,5 @@
+import type { ImageAnnotation } from '../models/annotation.models';
+
 /**
  * The rule that sizes labels by importance (see `resolveAnnotationTiers`).
  */
@@ -16,3 +18,18 @@ export const MAX_TARGETS = 3;
 
 /** How many of the most prominent remaining deep-sky objects are notable. */
 export const NOTABLE_BRIGHTEST_COUNT = 5;
+
+/** The annotation fields the tier rule reads; an object whose fields are all unchanged keeps its tier. */
+export const TIER_INPUT_FIELDS: readonly (keyof ImageAnnotation)[] = [
+  'id',
+  'source',
+  'type',
+  'catalog',
+  'name',
+  'label',
+  'commonName',
+  'aliases',
+  'sizeArcmin',
+  'radiusDb',
+  'magnitude',
+];

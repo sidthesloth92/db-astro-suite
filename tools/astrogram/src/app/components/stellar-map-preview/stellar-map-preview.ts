@@ -44,7 +44,8 @@ import {
   formatDistanceSubline,
   formatMagnitudeSubline,
 } from '../../utils/annotation-subline.util';
-import { resolveAnnotationTiers } from '../../utils/annotation-tier.util';
+import { haveSameTierInputs, resolveAnnotationTiers } from '../../utils/annotation-tier.util';
+import { createAnnotationViewMemo } from '../../utils/annotation-view-memo.util';
 import { filterShownAnnotations } from '../../utils/annotation-visibility.util';
 import {
   clampZoom,
@@ -655,54 +656,90 @@ export class StellarMapPreviewComponent implements OnInit {
     filterShownAnnotations(this.mapData().annotations, this.mapData().filters),
   );
 
-  /**
-   * How important each drawn annotation is, which sizes its label (see
-   * `resolveAnnotationTiers`), or null while "Size labels by importance" is
-   * off and every label is the normal size. Recomputed only when the drawn
-   * annotations or the image change, not on a selection.
-   */
-  private readonly labelTiers = computed<ReadonlyMap<string, AnnotationLabelTier> | null>(() => {
+  /** Whether labels are sized by importance (a state that lacks the setting counts as on). */
+  private readonly isSizedByImportance = computed(
+    () => this.mapData().globalAnnotationSettings.sizeLabelsByImportance !== false,
+  );
+
+  /** The shorter side of the image in px (0 while unknown), which decides the target. */
+  private readonly imageShortSide = computed(() => {
     const d = this.mapData();
-    if (d.globalAnnotationSettings.sizeLabelsByImportance === false) {
-      return null;
-    }
-    const shortSide = Math.min(d.naturalWidth ?? 0, d.naturalHeight ?? 0);
-    return resolveAnnotationTiers(this.visibleAnnotations(), shortSide);
+    return Math.min(d.naturalWidth ?? 0, d.naturalHeight ?? 0);
   });
 
   /**
-   * Render-ready markers, one per visible annotation. Each object is
-   * classified, coloured, sized and laid out here, in the chosen label style,
-   * once per change of the map document or the selection, so a wide field
-   * (several thousand objects) is not re-classified on every change-detection
-   * pass (pan, zoom, hover). The drawing rules live in
-   * `buildAnnotationMarkerView`.
+   * The drawn annotations, as far as the tiers are concerned: a new list that
+   * only moves an object (a drag) counts as unchanged, so the tiers are not
+   * ranked again on every drag frame.
+   */
+  private readonly tierAnnotations = computed(() => this.visibleAnnotations(), {
+    equal: haveSameTierInputs,
+  });
+
+  /**
+   * How important each drawn annotation is, which sizes its label (see
+   * `resolveAnnotationTiers`), or null while "Size labels by importance" is
+   * off and every label is the normal size.
+   */
+  private readonly labelTiers = computed<ReadonlyMap<string, AnnotationLabelTier> | null>(() =>
+    this.isSizedByImportance()
+      ? resolveAnnotationTiers(this.tierAnnotations(), this.imageShortSide())
+      : null,
+  );
+
+  /** Reuses the view of an annotation whose object and inputs are unchanged. */
+  private readonly markerViewMemo = createAnnotationViewMemo<AnnotationMarkerView>();
+
+  /**
+   * Render-ready markers, one per visible annotation, in the chosen label
+   * style. The drawing rules live in `buildAnnotationMarkerView`. A view is
+   * rebuilt only when its annotation object (they are replaced, never
+   * changed) or one of its inputs changes, so dragging one object of a wide
+   * field (thousands of objects) rebuilds one view, and change detection
+   * passes (pan, zoom, hover) rebuild none.
    */
   readonly markerViews = computed<AnnotationMarkerView[]>(() => {
     const d = this.mapData();
+    const g = d.globalAnnotationSettings;
     const tiers = this.labelTiers();
+    const imageWidth = d.naturalWidth ?? 0;
+    const imageHeight = d.naturalHeight ?? 0;
+    // Everything every view depends on besides its own annotation.
+    const sharedKey = [
+      g.labelStyle,
+      g.fontSize,
+      g.thickness,
+      g.circleOpacity,
+      g.labelOpacity,
+      imageWidth,
+      imageHeight,
+    ].join('|');
     return this.visibleAnnotations().map((annotation) => {
       const kind = classifyAnnotationKind(annotation);
       const showLabel = this.effectiveShowLabel(annotation, kind);
-      return buildAnnotationMarkerView({
-        annotation,
-        kind,
-        tier: tiers?.get(annotation.id) ?? 'notable',
-        showLabel,
-        label: resolveAnnotationMapLabel(annotation),
-        dataLine: showLabel
-          ? buildAnnotationDataLine(
-              annotation,
-              this.effectiveShowDistance(annotation),
-              this.effectiveShowMagnitude(annotation),
-            )
-          : null,
-        ringColor: resolveAnnotationColor('color', annotation.style, kind, d),
-        textColor: resolveAnnotationColor('labelColor', annotation.style, kind, d),
-        settings: d.globalAnnotationSettings,
-        imageWidth: d.naturalWidth ?? 0,
-        imageHeight: d.naturalHeight ?? 0,
-      });
+      const tier = tiers?.get(annotation.id) ?? 'notable';
+      const isDistanceShown = showLabel && this.effectiveShowDistance(annotation);
+      const isMagnitudeShown = showLabel && this.effectiveShowMagnitude(annotation);
+      const ringColor = resolveAnnotationColor('color', annotation.style, kind, d);
+      const textColor = resolveAnnotationColor('labelColor', annotation.style, kind, d);
+      const key = `${sharedKey}|${tier}|${+showLabel}|${+isDistanceShown}|${+isMagnitudeShown}|${ringColor}|${textColor}`;
+      return this.markerViewMemo(annotation, key, () =>
+        buildAnnotationMarkerView({
+          annotation,
+          kind,
+          tier,
+          showLabel,
+          label: resolveAnnotationMapLabel(annotation),
+          dataLine: showLabel
+            ? buildAnnotationDataLine(annotation, isDistanceShown, isMagnitudeShown)
+            : null,
+          ringColor,
+          textColor,
+          settings: g,
+          imageWidth,
+          imageHeight,
+        }),
+      );
     });
   });
 }
