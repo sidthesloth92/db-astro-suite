@@ -365,7 +365,7 @@ describe('buildPictureSummary', () => {
 
   describe('faint-object check', () => {
     const NOTICE =
-      'The faint-object check did not run for this picture, so every catalogued object is shown.';
+      'The faint-object check did not run for this picture, so nothing is hidden for being too faint.';
 
     it('should say nothing when the check ran', () => {
       expect(summarise([galaxy('PGC 1')]).checkNotice).toBeNull();

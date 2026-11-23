@@ -606,7 +606,7 @@ describe('AnnotationSelectedPanelComponent', () => {
       expect(list?.tagName).toBe('DL');
       expect(rows()).toEqual([
         ['Magnitude', '14.2 (B band)'],
-        ['Distance', '23.1 million light-years from its redshift'],
+        ['Distance', '23.1 million light-years (from its redshift)'],
         ['Size', '2.2 arcminutes'],
         ['Morphology', 'SABc'],
         ['Redshift', 'z = 0.0123'],
@@ -671,7 +671,7 @@ describe('AnnotationSelectedPanelComponent', () => {
     it('should say an estimated distance is about that far and how it was estimated', () => {
       mount({ ...galaxy, distanceLy: 2_100_000_000, distanceMethod: 'photometric-redshift' });
 
-      expect(row('Distance')).toBe('about 2.1 billion light-years estimated from its colours');
+      expect(row('Distance')).toBe('about 2.1 billion light-years (estimated from its colours)');
     });
 
     it('should show a distance with no recorded method on its own', () => {

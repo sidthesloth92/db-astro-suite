@@ -22,7 +22,7 @@ export const FARTHEST_TEXT = 'Farthest: {label}, {kind} {distance} away.';
 
 /** Shown when the server did not check which faint objects show in the picture. */
 export const CHECK_DID_NOT_RUN_TEXT =
-  'The faint-object check did not run for this picture, so every catalogued object is shown.';
+  'The faint-object check did not run for this picture, so nothing is hidden for being too faint.';
 
 /** Each kind as it reads mid-sentence, with its article. */
 export const KIND_PHRASES: Readonly<Record<ColoredAnnotationKind, string>> = {

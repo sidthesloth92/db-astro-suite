@@ -18,7 +18,7 @@ export interface AnnotationFact {
   label: string;
   /** The value, or the wording used when it is missing ("Not available"). */
   value: string;
-  /** Short qualifier read after the value: how a distance is known. */
+  /** Short qualifier shown in brackets after the value: how a distance is known. */
   note?: string;
   /** Why the value is missing, in one sentence. Set only when it is missing. */
   reason?: string;
