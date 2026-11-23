@@ -140,15 +140,17 @@ function withToggleOn(
  * the object is changed:
  *
  * 1. "In my image only" is switched off for an object not found in the picture,
- * 2. "Named objects only" is switched off for a deep-sky object without a
- *    recognised designation,
- * 3. if the object is still hidden, its own type toggle is switched on (for a
+ * 2. if the object is still hidden, its own type toggle is switched on (for a
  *    star, the toggle of its class),
- * 4. for a star fainter than the magnitude limit, the limit is raised to it.
+ * 3. for a star fainter than the magnitude limit, the limit is raised to it.
+ *
+ * "Named objects only" is a choice the user made about clutter, so it is never
+ * switched off: an object it hides cannot be revealed.
  *
  * Returns the same object when the annotation is already drawn, and when no
- * change of the panel can draw it (a custom circle the user hid, a star
- * fainter than the slider reaches, an object of an unrecognised type).
+ * allowed change of the panel can draw it (an object "Named objects only"
+ * hides, a custom circle the user hid, a star of unknown magnitude or fainter
+ * than the slider reaches, an object of an unrecognised type).
  *
  * @param annotation The annotation to bring onto the map.
  * @param filters The current filter panel state.
@@ -167,9 +169,6 @@ export function revealAnnotationFilters(
   if (annotation.isDetected === false && next.onlyDetected !== false) {
     next = { ...next, onlyDetected: false };
   }
-  if (!isStar && next.onlyNamed && !isNamedAnnotation(annotation)) {
-    next = { ...next, onlyNamed: false };
-  }
   if (!isAnnotationShown(annotation, next)) {
     const typeToggle = isStar
       ? STAR_CLASS_FILTER_KEYS[classifyStar(annotation)]
@@ -186,4 +185,18 @@ export function revealAnnotationFilters(
     };
   }
   return isAnnotationShown(annotation, next) ? next : filters;
+}
+
+/**
+ * Whether "Find" can bring an annotation onto the map: it is drawn already, or
+ * the changes `revealAnnotationFilters` is allowed to make would draw it.
+ *
+ * @param annotation The annotation to bring onto the map.
+ * @param filters The current filter panel state.
+ */
+export function canRevealAnnotation(
+  annotation: ImageAnnotation,
+  filters: AnnotationFilters,
+): boolean {
+  return isAnnotationShown(annotation, revealAnnotationFilters(annotation, filters));
 }

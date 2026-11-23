@@ -18,7 +18,7 @@ import {
 } from '../models/card-data.model';
 import type { CardThemeAccents, CardThemeId } from '../models/card-theme.model';
 import { buildKindStyles } from '../utils/annotation-kind.util';
-import { revealAnnotationFilters } from '../utils/annotation-visibility.util';
+import { isAnnotationShown, revealAnnotationFilters } from '../utils/annotation-visibility.util';
 import { AnnotationPaletteService } from './annotation-palette.service';
 
 @Injectable({
@@ -145,7 +145,9 @@ export class CardDataService {
    * Points the user at one annotation: selects it, changes the filters just
    * enough for it to be drawn when they hide it (see
    * `revealAnnotationFilters`), and publishes a reveal request so the map
-   * brings it into view. Does nothing for an id that is not on the map.
+   * brings it into view. Does nothing at all (no filter change, no selection,
+   * no request) for an id that is not on the map, or for an annotation the
+   * allowed filter changes still cannot draw.
    */
   revealAnnotation(id: string): void {
     const data = this.stellarMapData();
@@ -154,6 +156,9 @@ export class CardDataService {
       return;
     }
     const filters = revealAnnotationFilters(annotation, data.filters);
+    if (!isAnnotationShown(annotation, filters)) {
+      return;
+    }
     if (filters !== data.filters) {
       this.stellarMapData.update((d) => ({ ...d, filters }));
     }

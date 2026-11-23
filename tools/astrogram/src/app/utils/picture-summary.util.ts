@@ -1,10 +1,10 @@
 import type { ColoredAnnotationKind } from '../models/annotation-kind.model';
 import type { ImageAnnotation } from '../models/annotation.models';
-import type { StellarMapData } from '../models/card-data.model';
+import type { AnnotationFilters, StellarMapData } from '../models/card-data.model';
 import type { FarthestObject, PictureSummary } from '../models/picture-summary.model';
 import { classifyAnnotationKind } from './annotation-kind.util';
 import { isAnonymousStar } from './annotation-star.util';
-import { isAnnotationShown } from './annotation-visibility.util';
+import { canRevealAnnotation, isAnnotationShown } from './annotation-visibility.util';
 import { describeDistance } from './distance-method.util';
 import {
   CHECK_DID_NOT_RUN_TEXT,
@@ -55,13 +55,27 @@ function farthestCandidateKind(annotation: ImageAnnotation): ColoredAnnotationKi
   return kind;
 }
 
-/** The farthest object that can be named, or `null` when no eligible object has a distance. */
-function findFarthest(annotations: readonly ImageAnnotation[]): FarthestObject | null {
+/**
+ * The farthest object that can be named, or `null` when no eligible object has
+ * a distance. Beyond `farthestCandidateKind`, an object must be one "Find" can
+ * bring onto the map with the current filters (see `canRevealAnnotation`): so
+ * never one "Named objects only" hides, and never a star of unknown magnitude
+ * or one fainter than the magnitude slider reaches. That check runs only for an
+ * object farther than the best so far, so a wide field stays cheap.
+ */
+function findFarthest(
+  annotations: readonly ImageAnnotation[],
+  filters: AnnotationFilters,
+): FarthestObject | null {
   let farthest: ImageAnnotation | null = null;
   let farthestKind: ColoredAnnotationKind | null = null;
   for (const annotation of annotations) {
     const kind = farthestCandidateKind(annotation);
-    if (kind && (!farthest || (annotation.distanceLy ?? 0) > (farthest.distanceLy ?? 0))) {
+    if (
+      kind &&
+      (!farthest || (annotation.distanceLy ?? 0) > (farthest.distanceLy ?? 0)) &&
+      canRevealAnnotation(annotation, filters)
+    ) {
       farthest = annotation;
       farthestKind = kind;
     }
@@ -85,7 +99,8 @@ function findFarthest(annotations: readonly ImageAnnotation[]): FarthestObject |
  * - how many objects are drawn now, by the same rule as the map,
  * - how many more "In my image only" alone keeps off the map (the number that
  *   switching it off would add),
- * - the farthest object that shows in the picture,
+ * - the farthest object that shows in the picture and that "Find" can bring
+ *   onto the map,
  * - a notice when the server's faint-object check did not run, in which case
  *   nothing was hidden for being too faint.
  *
@@ -119,7 +134,7 @@ export function buildPictureSummary(
     shownText: countText(shownCount, SHOWN_ONE_TEXT, SHOWN_MANY_TEXT),
     hiddenCount,
     hiddenText: hiddenCount > 0 ? countText(hiddenCount, HIDDEN_ONE_TEXT, HIDDEN_MANY_TEXT) : null,
-    farthest: findFarthest(annotations),
+    farthest: findFarthest(annotations, filters),
     checkNotice: data.measurement?.status === 'measured' ? null : CHECK_DID_NOT_RUN_TEXT,
   };
 }

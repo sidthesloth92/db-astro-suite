@@ -372,13 +372,12 @@ describe('revealAnnotationFilters', () => {
     expect(DEFAULTS).toEqual(before);
   });
 
-  it('should switch "Named objects only" off for a survey-number galaxy it hides', () => {
+  it('should never switch "Named objects only" off, so a survey-number galaxy it hides stays hidden', () => {
     const hidden = withFilters({ onlyNamed: true });
 
     const next = revealAnnotationFilters(makeAnnotation(), hidden);
 
-    expect(changedKeys(hidden, next)).toEqual(['onlyNamed']);
-    expect(next.onlyNamed).toBeFalse();
+    expect(next).toBe(hidden);
   });
 
   it('should leave "Named objects only" on for a named galaxy hidden by its type toggle', () => {
@@ -390,13 +389,12 @@ describe('revealAnnotationFilters', () => {
     expect(changedKeys(hidden, next)).toEqual(['showGalaxies']);
   });
 
-  it('should change both when both hide a survey-number galaxy', () => {
+  it('should change nothing when "Named objects only" and a type toggle both hide a survey-number galaxy', () => {
     const hidden = withFilters({ onlyNamed: true, showGalaxies: false });
 
     const next = revealAnnotationFilters(makeAnnotation(), hidden);
 
-    expect(changedKeys(hidden, next)).toEqual(['onlyNamed', 'showGalaxies']);
-    expect(isAnnotationShown(makeAnnotation(), next)).toBeTrue();
+    expect(next).toBe(hidden);
   });
 
   it('should switch "In my image only" off for an object not found in the picture, and nothing else', () => {
