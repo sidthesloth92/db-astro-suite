@@ -114,6 +114,11 @@ function isStarIndexCurrent(db) {
  * steps that look stars up by position (the star distance fill and the GLADE+
  * star veto); the final index build then reuses it.
  *
+ * The single R-tree of the old layout is dropped in the same transaction: by
+ * this point of a build it no longer matches the objects, and the star tier
+ * can reuse its pages instead of growing the file by 1.5 GB. Until the final
+ * index build the catalogue is read without a spatial index.
+ *
  * @param {Database} db
  * @returns {boolean} True when the star tier was built, false when it was current
  * @throws {CatalogBuildError} When the built tier does not hold every star
@@ -129,6 +134,7 @@ export function ensureStarIndex(db) {
   console.log(`Building the star index over ${stars} stars...`);
   const startedAt = Date.now();
   db.transaction(() => {
+    db.exec(`DROP TABLE IF EXISTS ${LEGACY_SPATIAL_TABLE}`);
     recreateTiers(db, [SPATIAL_TIER.STARS]);
     fillTier(db, SPATIAL_TIER.STARS);
     const indexed = tierCount(db, SPATIAL_TIER.STARS);

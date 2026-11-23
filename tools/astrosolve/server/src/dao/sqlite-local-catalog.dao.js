@@ -34,9 +34,9 @@ import {
  *
  * Two catalogue layouts are supported, detected once when the DAO is created:
  *
- * - **tiered** (`rtree_stars` exists): three R-trees, one for the stars, one
- *   for the bright deep-sky rows and one for the faint survey galaxies and
- *   quasars. The faint tier is only read for narrow fields.
+ * - **tiered** (all three tier tables exist): three R-trees, one for the
+ *   stars, one for the bright deep-sky rows and one for the faint survey
+ *   galaxies and quasars. The faint tier is only read for narrow fields.
  * - **legacy** (anything else): the single `objects_rtree` over every row, or
  *   a bounded range scan when the file has no spatial index at all. A legacy
  *   catalogue is queried exactly as it was before the tiers existed.
@@ -62,7 +62,9 @@ export class SqliteLocalCatalogDao extends SqliteBaseDao {
    */
   constructor(db) {
     super(db);
-    this.#isTiered = this.#hasTable(SPATIAL_TIER_TABLES[SPATIAL_TIER.STARS]);
+    // All three tiers or none: a build that was interrupted after the star tier
+    // leaves a catalogue that is still read the legacy way.
+    this.#isTiered = Object.values(SPATIAL_TIER_TABLES).every((table) => this.#hasTable(table));
     this.#hasLegacyRtree = this.#hasTable(LEGACY_SPATIAL_TABLE);
     this.#selectList = this.#buildSelectList();
   }

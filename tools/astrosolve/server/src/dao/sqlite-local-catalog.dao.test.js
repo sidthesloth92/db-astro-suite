@@ -718,6 +718,16 @@ describe("SqliteLocalCatalogDao.queryObjectsInRegion (tiered layout only)", () =
     );
   });
 
+  it("reads a catalogue whose build stopped after the star tier the legacy way", () => {
+    const dao = makeDao(TIERED_FIELD, "tiered", { extended: true });
+    // Only the star tier is left, as between the star index and the final index build.
+    dao.db.exec("DROP TABLE rtree_dso_bright; DROP TABLE rtree_dso_faint;");
+    const again = new SqliteLocalCatalogDao(dao.db);
+    const names = again.queryObjectsInRegion({ ra: 10, dec: 0, radiusDeg: 18 }).map((r) => r.name).sort();
+    // The range-scan fallback knows no tiers: every row comes back.
+    assert.deepEqual(names, TIERED_FIELD.map((r) => r.name).sort());
+  });
+
   it("prefers the tiered indexes when a leftover legacy index is still in the file", () => {
     const dao = makeDao(TIERED_FIELD, "tiered", { extended: true });
     // An empty leftover index: if the DAO read it, nothing would come back.

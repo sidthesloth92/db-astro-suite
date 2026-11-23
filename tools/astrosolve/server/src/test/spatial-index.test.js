@@ -199,9 +199,10 @@ describe("ensureStarIndex", () => {
     assert.equal(ensureStarIndex(db), true);
     assert.deepEqual(namesIn(db, "stars"), ["Alkaid", "Gaia DR3 1"]);
     assert.equal(hasProgress(db, "star_index_v1"), true);
-    // The deep-sky tiers and the legacy index are not its business.
+    // The deep-sky tiers are not its business; the stale legacy index goes,
+    // so the star tier can reuse its pages.
     assert.equal(tableExists(db, "rtree_dso_bright"), false);
-    assert.equal(tableExists(db, "objects_rtree"), true);
+    assert.equal(tableExists(db, "objects_rtree"), false);
     assert.equal(hasProgress(db, "spatial_indexes_v1"), false);
   });
 

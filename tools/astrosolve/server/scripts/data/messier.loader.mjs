@@ -62,22 +62,25 @@ export function completeMessier(
         ...CATALOG_EXTENSION_COLUMNS.map((column) => column.name),
       ];
       const insert = prepareCatalogRowInsert(db);
-      const hasMessier = db.prepare("SELECT 1 FROM objects WHERE catalog = ? AND name = ?");
+      // One pass over the named rows answers every lookup below; the objects
+      // table has no index on names.
+      const existing = indexNamedRows(db, allColumns.filter((column) => !["catalog", "name", "commonName", "type", "ra", "dec"].includes(column)));
+      const hasMessier = (name) => existing.rowsFor(name).some((row) => row.catalog === MESSIER_CATALOG);
       const blank = Object.fromEntries(allColumns.map((column) => [column, null]));
       const added = [];
       for (const row of MISSING_MESSIER_ROWS) {
-        if (hasMessier.get(MESSIER_CATALOG, row.name)) continue;
+        if (hasMessier(row.name)) continue;
         insert.run({ ...blank, ...row, catalog: MESSIER_CATALOG });
         added.push(row.name);
       }
-      if (!hasMessier.get(MESSIER_CATALOG, MESSIER_102.name)) {
+      if (!hasMessier(MESSIER_102.name)) {
         // Like every Messier row, M 102 is a copy of the NGC row it stands for.
-        const parent = db
-          .prepare(`SELECT ${allColumns.join(", ")} FROM objects WHERE catalog = ? AND name = ?`)
-          .get(OPEN_NGC_CATALOG, MESSIER_102.parent);
+        const parent = existing
+          .rowsFor(MESSIER_102.parent)
+          .find((row) => row.catalog === OPEN_NGC_CATALOG);
         if (parent) {
           insert.run({
-            ...parent,
+            ...Object.fromEntries(allColumns.map((column) => [column, parent[column] ?? null])),
             catalog: MESSIER_CATALOG,
             entryId: MESSIER_102.entryId,
             name: MESSIER_102.name,
@@ -120,13 +123,9 @@ export function completeMessier(
         filled.push(row.name);
       }
 
-      const without = db
-        .prepare("SELECT name FROM objects WHERE catalog = ? AND distanceLy IS NULL ORDER BY name")
-        .all(MESSIER_CATALOG)
-        .map((row) => row.name);
-      const withDistance = db
-        .prepare("SELECT COUNT(DISTINCT name) n FROM objects WHERE catalog = ? AND distanceLy IS NOT NULL")
-        .get(MESSIER_CATALOG).n;
+      const messier = indexNamedRows(db, ["distanceLy"]).rows.filter((row) => row.catalog === MESSIER_CATALOG);
+      const without = messier.filter((row) => row.distanceLy == null).map((row) => row.name).sort();
+      const withDistance = new Set(messier.filter((row) => row.distanceLy != null).map((row) => row.name)).size;
       console.log(
         `  Messier: added ${added.length === 0 ? "nothing" : added.join(", ")}; ` +
           `${filled.length} rows gained a distance${filled.length > 0 ? ` (${filled.join(", ")})` : ""}; ` +
