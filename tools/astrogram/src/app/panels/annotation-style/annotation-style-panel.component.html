@@ -1,4 +1,31 @@
 <div class="panel-root">
+  <dba-ui-inspector-section title="Label style" sub="Look of every label on the map">
+    <dba-ui-icon slot="icon" [def]="paletteIcon" [size]="14" />
+    <div class="section-body">
+      <dba-ui-select
+        ariaLabel="Label style"
+        [options]="labelStyleOptions"
+        [value]="settings().labelStyle"
+        (valueChange)="setLabelStyle($event)"
+      />
+      <p class="field-hint">{{ labelStyleDescription() }}</p>
+    </div>
+    <dba-ui-inspector-field
+      label="Size by importance"
+      [dbaTooltip]="
+        'Draw the main object of the picture with the largest label and faint objects with smaller ones. Off, every label is the same size.'
+      "
+    >
+      <dba-ui-switch
+        [checked]="settings().sizeLabelsByImportance"
+        ariaLabel="Size labels by importance"
+        (checkedChange)="update({ sizeLabelsByImportance: $event })"
+      />
+    </dba-ui-inspector-field>
+  </dba-ui-inspector-section>
+
+  <hr class="divider" aria-hidden="true" />
+
   <dba-ui-inspector-section title="Circle" sub="Annotation circle parameters">
     <dba-ui-icon slot="icon" [def]="targetIcon" [size]="14" />
     <dba-ui-inspector-field

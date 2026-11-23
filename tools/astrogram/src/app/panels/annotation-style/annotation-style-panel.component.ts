@@ -5,18 +5,23 @@ import {
   InspectorFieldComponent,
   InspectorSectionComponent,
   MicroSliderComponent,
+  SelectComponent,
   SwitchComponent,
   TooltipDirective,
+  paletteIcon,
   tagIcon,
   targetIcon,
 } from '@db-astro-suite/ui';
+import { ANNOTATION_LABEL_STYLE_OPTIONS } from '../../constants/annotation-label-style.constants';
 import type { GlobalAnnotationSettings } from '../../models/annotation-settings.models';
 import { CardDataService } from '../../services/card-data.service';
+import { isAnnotationLabelStyle } from '../../utils/annotation-label-style.util';
 
 /**
- * Inspector panel that drives the global annotation style: circle
- * colour / thickness / opacity, plus label colour / size / opacity and
- * the show-magnitude toggle. Its two colour pickers also overwrite the
+ * Inspector panel that drives the global annotation style: the label style
+ * (Minimal, Atlas, Callout, Signal, Tag) and whether labels are sized by
+ * importance, then circle colour / thickness / opacity, plus label colour /
+ * size / opacity and the show-magnitude toggle. Its two colour pickers also overwrite the
  * colour of every object type, so one pick recolours the whole map.
  * Replaces `AnnotationSettingsComponent`.
  */
@@ -28,6 +33,7 @@ import { CardDataService } from '../../services/card-data.service';
     InspectorFieldComponent,
     ColorSwatchInputComponent,
     MicroSliderComponent,
+    SelectComponent,
     SwitchComponent,
     IconComponent,
     TooltipDirective,
@@ -42,14 +48,35 @@ export class AnnotationStylePanelComponent {
   /** Current global annotation settings. */
   readonly settings = computed(() => this.dataService.stellarMapData().globalAnnotationSettings);
 
-  /** Glyphs rendered next to the Circle and Label section titles. */
+  /** Glyphs rendered next to the Label style, Circle and Label section titles. */
+  protected readonly paletteIcon = paletteIcon;
   protected readonly targetIcon = targetIcon;
   protected readonly tagIcon = tagIcon;
+
+  /** Entries of the "Label style" dropdown. */
+  protected readonly labelStyleOptions = ANNOTATION_LABEL_STYLE_OPTIONS;
+
+  /** One-line description of the chosen label style, shown under the dropdown. */
+  readonly labelStyleDescription = computed(
+    () =>
+      ANNOTATION_LABEL_STYLE_OPTIONS.find((option) => option.value === this.settings().labelStyle)
+        ?.description ?? '',
+  );
 
   /** Circle opacity as 0–100 for the slider readout. */
   readonly circleOpacityPercent = computed(() => Math.round(this.settings().circleOpacity * 100));
   /** Label opacity as 0–100 for the slider readout. */
   readonly labelOpacityPercent = computed(() => Math.round(this.settings().labelOpacity * 100));
+
+  /**
+   * Switches every label on the map to another style. A value the dropdown
+   * should never send (not a known style) is ignored.
+   */
+  setLabelStyle(value: string | number | boolean): void {
+    if (isAnnotationLabelStyle(value)) {
+      this.dataService.setLabelStyle(value);
+    }
+  }
 
   /** Generic patcher over the GlobalAnnotationSettings. */
   update(patch: Partial<GlobalAnnotationSettings>): void {

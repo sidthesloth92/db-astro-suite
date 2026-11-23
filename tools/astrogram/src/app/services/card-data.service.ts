@@ -7,6 +7,7 @@ import {
   type PreviewSizeKey,
 } from '../constants/preview-sizes.constants';
 import type { AnnotationColorField, ColoredAnnotationKind } from '../models/annotation-kind.model';
+import type { AnnotationLabelStyle } from '../models/annotation-label-style.types';
 import { AnnotationStyle, GlobalAnnotationSettings } from '../models/annotation-settings.models';
 import { ImageAnnotation } from '../models/annotation.models';
 import {
@@ -114,6 +115,11 @@ export class CardDataService {
       // starts on the global annotation colour instead.
       kindStyles: this.annotationPalette.kindStyles(DEFAULT_GLOBAL_ANNOTATION_SETTINGS),
     };
+  }
+
+  /** Switches every label on the map to another label style. */
+  setLabelStyle(style: AnnotationLabelStyle): void {
+    this.updateGlobalAnnotationSettings({ labelStyle: style });
   }
 
   updateGlobalAnnotationSettings(patch: Partial<GlobalAnnotationSettings>) {

@@ -18,6 +18,9 @@
  *  or service changes.
  */
 
+import { DEFAULT_ANNOTATION_LABEL_STYLE } from '../constants/annotation-label-style.constants';
+import type { AnnotationLabelStyle } from './annotation-label-style.types';
+
 /**
  * Per-annotation style overrides. Every field is optional.
  * Absent (undefined) means "inherit from GlobalAnnotationSettings".
@@ -80,6 +83,14 @@ export interface GlobalAnnotationSettings {
   showMagnitude: boolean;
   /** Show distance (light-years) below the label text. Default false. */
   showDistance: boolean;
+  /** Look of every label on the map (the "Label style" dropdown). Default `'minimal'`. */
+  labelStyle: AnnotationLabelStyle;
+  /**
+   * Whether labels are drawn in three sizes by importance (the main target
+   * largest, faint objects smallest). Off, every label is the normal size.
+   * Default true.
+   */
+  sizeLabelsByImportance: boolean;
 }
 
 export const DEFAULT_GLOBAL_ANNOTATION_SETTINGS: GlobalAnnotationSettings = {
@@ -94,4 +105,6 @@ export const DEFAULT_GLOBAL_ANNOTATION_SETTINGS: GlobalAnnotationSettings = {
   showFieldStarLabels: false,
   showMagnitude: false,
   showDistance: false,
+  labelStyle: DEFAULT_ANNOTATION_LABEL_STYLE,
+  sizeLabelsByImportance: true,
 };
