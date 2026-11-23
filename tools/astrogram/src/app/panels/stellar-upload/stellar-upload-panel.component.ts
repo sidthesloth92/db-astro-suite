@@ -216,11 +216,7 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
         arcsecPerPixel: this.wcsService.getArcsecPerPixel(),
       });
 
-      this.dataService.stellarMapData.update((d: StellarMapData) => ({
-        ...d,
-        annotations,
-        measurement: result.measurement,
-      }));
+      this.dataService.stellarMapData.update((d: StellarMapData) => ({ ...d, annotations }));
       this.solveStatus.set(`Success! Identified ${annotations.length} objects.`);
 
       const toolsUsed = `plate-solve,wcs-projection,${annotations.length}-objects`;
@@ -249,14 +245,13 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Clears the uploaded image, file, annotations and the faint-object check of the last solve. */
+  /** Clears the uploaded image, file, and annotations. */
   resetMap(): void {
     this.dataService.stellarMapData.update((d) => ({
       ...d,
       backgroundImage: null,
       rawFile: null,
       annotations: [],
-      measurement: undefined,
       isSolving: false,
       naturalWidth: undefined,
       naturalHeight: undefined,

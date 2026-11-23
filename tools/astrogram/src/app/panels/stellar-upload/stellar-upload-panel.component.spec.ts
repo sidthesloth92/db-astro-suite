@@ -205,16 +205,6 @@ describe('StellarUploadPanelComponent', () => {
       }));
     });
 
-    it('should keep the measurement summary of the solve with the map', async () => {
-      solveStub.solveImage.and.resolveTo(response);
-      const fixture = TestBed.createComponent(StellarUploadPanelComponent);
-      fixture.detectChanges();
-
-      await fixture.componentInstance.triggerPlateSolve('test-key');
-
-      expect(dataStub.stellarMapData().measurement).toEqual(response.measurement);
-    });
-
     it('should place a solved object where the server says it is and record its verdict', async () => {
       solveStub.solveImage.and.resolveTo(response);
       const fixture = TestBed.createComponent(StellarUploadPanelComponent);
@@ -226,43 +216,6 @@ describe('StellarUploadPanelComponent', () => {
       expect(annotation.xPercent).toBe(25);
       expect(annotation.yPercent).toBe(75);
       expect(annotation.isDetected).toBeFalse();
-    });
-
-    it('should leave the measurement summary undefined when the server sends none', async () => {
-      solveStub.solveImage.and.resolveTo({ ...response, measurement: undefined });
-      const fixture = TestBed.createComponent(StellarUploadPanelComponent);
-      fixture.detectChanges();
-
-      await fixture.componentInstance.triggerPlateSolve('test-key');
-
-      expect(dataStub.stellarMapData().measurement).toBeUndefined();
-    });
-
-    it('should replace the measurement summary of an earlier solve', async () => {
-      dataStub.stellarMapData.update((d) => ({
-        ...d,
-        measurement: { status: 'measured', durationMs: 5, measured: 9, confirmed: 9 },
-      }));
-      solveStub.solveImage.and.resolveTo({
-        ...response,
-        measurement: { status: 'timeout', durationMs: 4000, measured: 0, confirmed: 0 },
-      });
-      const fixture = TestBed.createComponent(StellarUploadPanelComponent);
-      fixture.detectChanges();
-
-      await fixture.componentInstance.triggerPlateSolve('test-key');
-
-      expect(dataStub.stellarMapData().measurement?.status).toBe('timeout');
-    });
-
-    it('should drop the measurement summary when the map is cleared', () => {
-      dataStub.stellarMapData.update((d) => ({ ...d, measurement: response.measurement }));
-      const fixture = TestBed.createComponent(StellarUploadPanelComponent);
-      fixture.detectChanges();
-
-      fixture.componentInstance.resetMap();
-
-      expect(dataStub.stellarMapData().measurement).toBeUndefined();
     });
   });
 

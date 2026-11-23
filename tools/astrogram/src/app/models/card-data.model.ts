@@ -8,7 +8,6 @@ import {
 } from './annotation-settings.models';
 import { ImageAnnotation } from './annotation.models';
 import type { CardThemeId } from './card-theme.model';
-import type { MeasurementSummary } from './measurement-summary.model';
 
 export { DEFAULT_GLOBAL_ANNOTATION_SETTINGS };
 
@@ -105,11 +104,6 @@ export interface StellarMapData {
    * colour override and the global colour: see `resolveAnnotationColor`.
    */
   kindStyles: AnnotationKindStyles;
-  /**
-   * Outcome of the faint-object check of the last solve. Undefined before the
-   * first solve and when the server sent none (an older server).
-   */
-  measurement?: MeasurementSummary;
 }
 
 export interface AnnotationFilters {
