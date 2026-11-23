@@ -53,6 +53,7 @@ const emptyMap: StellarMapData = {
 describe('StellarUploadPanelComponent', () => {
   let dataStub: {
     stellarMapData: ReturnType<typeof signal<StellarMapData>>;
+    resetStellarMap: jasmine.Spy;
   };
   let wcsStub: {
     initialize: jasmine.Spy;
@@ -72,8 +73,13 @@ describe('StellarUploadPanelComponent', () => {
   };
 
   beforeEach(async () => {
+    const stellarMapData = signal<StellarMapData>({ ...emptyMap });
     dataStub = {
-      stellarMapData: signal<StellarMapData>({ ...emptyMap }),
+      stellarMapData,
+      // The store's reset: back to the starting document.
+      resetStellarMap: jasmine
+        .createSpy('resetStellarMap')
+        .and.callFake(() => stellarMapData.set({ ...emptyMap })),
     };
     solveStub = {
       loadLimits: jasmine.createSpy('loadLimits').and.resolveTo({}),
@@ -237,17 +243,20 @@ describe('StellarUploadPanelComponent', () => {
       }));
     });
 
-    it('should keep the chosen type colours, global style and filters when the map is cleared', () => {
+    it('should return type colours, global style, filters and field of view to their defaults when the map is cleared', () => {
       const fixture = TestBed.createComponent(StellarUploadPanelComponent);
       fixture.detectChanges();
+      fixture.componentInstance.onFovPresetChange('wide');
 
       fixture.componentInstance.resetMap();
 
       const data = dataStub.stellarMapData();
+      expect(dataStub.resetStellarMap).toHaveBeenCalledTimes(1);
       expect(data.annotations).toEqual([]);
-      expect(data.kindStyles).toEqual(chosenKindStyles);
-      expect(data.globalAnnotationSettings.color).toBe('#00bb00');
-      expect(data.filters.showQuasars).toBeFalse();
+      expect(data.kindStyles).toEqual(emptyMap.kindStyles);
+      expect(data.globalAnnotationSettings.color).toBe(DEFAULT_GLOBAL_ANNOTATION_SETTINGS.color);
+      expect(data.filters).toEqual(emptyMap.filters);
+      expect(fixture.componentInstance.fovPreset()).toBe('auto');
     });
 
     it('should keep the chosen type colours, global style and filters after a new solve', async () => {

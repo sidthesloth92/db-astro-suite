@@ -245,18 +245,16 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Clears the uploaded image, file, and annotations. */
+  /**
+   * Clears the uploaded image and its objects and returns every Stellar map
+   * option (filters, display, style, type colours, field of view) to its
+   * default, as on a fresh start.
+   */
   resetMap(): void {
-    this.dataService.stellarMapData.update((d) => ({
-      ...d,
-      backgroundImage: null,
-      rawFile: null,
-      annotations: [],
-      isSolving: false,
-      naturalWidth: undefined,
-      naturalHeight: undefined,
-    }));
+    this.dataService.resetStellarMap();
+    this.fovPreset.set(FovPreset.Auto);
     this.solveStatus.set('');
+    this.uploadError.set('');
     const input = this.fileInput()?.nativeElement;
     if (input) {
       input.value = '';

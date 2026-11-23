@@ -1,0 +1,33 @@
+import type { AnnotationFilters } from '../models/card-data.model';
+
+/**
+ * Filters of a fresh Stellar map: the state when the app starts and after
+ * "Clear image & data". One source for both, so the two can never drift.
+ */
+export const DEFAULT_ANNOTATION_FILTERS: Readonly<AnnotationFilters> = {
+  // Off by default: most galaxies in a frame only have a survey number
+  // (PGC), and hiding them left users unable to find them.
+  onlyNamed: false,
+  // On by default: a catalogued galaxy or quasar that left no light in
+  // the picture is clutter. It never hides an object the server did not
+  // measure.
+  onlyDetected: true,
+  showMessier: true,
+  showNGC: true,
+  showIC: true,
+  showCaldwell: true,
+  showSharpless: true,
+  showAbellClusters: true,
+  showGalaxies: true,
+  showOpenClusters: true,
+  showGlobularClusters: true,
+  showPlanetaryNebulae: true,
+  showNebulae: true,
+  // Quasars and anonymous field stars are opt-in: on a wide field they
+  // outnumber everything else and bury the deep-sky targets.
+  showQuasars: false,
+  showNamedStars: true,
+  showHDStars: true,
+  showFieldStars: false,
+  maxStarMagnitude: 7,
+};

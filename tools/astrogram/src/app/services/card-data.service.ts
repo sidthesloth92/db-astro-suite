@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { DEFAULT_DARK_THEME_OPACITY } from '../constants/theme-canvas.constants';
+import { DEFAULT_ANNOTATION_FILTERS } from '../constants/stellar-map.constants';
 import {
   DEFAULT_PREVIEW_SIZE_KEY,
   PREVIEW_SIZES,
@@ -74,47 +75,7 @@ export class CardDataService {
    */
   readonly exportFormat = signal<'jpeg' | 'png' | 'webp'>('jpeg');
 
-  readonly stellarMapData = signal<StellarMapData>({
-    backgroundImage: null,
-    rawFile: null,
-    // Default to source-image dimensions so the uploaded stellar image is
-    // shown at its natural aspect — and exported at its native size — out
-    // of the box. Users can switch to a fixed preset (1:1, 4:5, etc.) via
-    // the Layout panel if they want a social-media crop.
-    aspectRatio: 'auto',
-    annotations: [],
-    filters: {
-      // Off by default: most galaxies in a frame only have a survey number
-      // (PGC), and hiding them left users unable to find them.
-      onlyNamed: false,
-      // On by default: a catalogued galaxy or quasar that left no light in
-      // the picture is clutter. It never hides an object the server did not
-      // measure.
-      onlyDetected: true,
-      showMessier: true,
-      showNGC: true,
-      showIC: true,
-      showCaldwell: true,
-      showSharpless: true,
-      showAbellClusters: true,
-      showGalaxies: true,
-      showOpenClusters: true,
-      showGlobularClusters: true,
-      showPlanetaryNebulae: true,
-      showNebulae: true,
-      // Quasars and anonymous field stars are opt-in: on a wide field they
-      // outnumber everything else and bury the deep-sky targets.
-      showQuasars: false,
-      showNamedStars: true,
-      showHDStars: true,
-      showFieldStars: false,
-      maxStarMagnitude: 7,
-    },
-    globalAnnotationSettings: { ...DEFAULT_GLOBAL_ANNOTATION_SETTINGS },
-    // Seeded from the theme palette. Any kind whose token cannot be read
-    // starts on the global annotation colour instead.
-    kindStyles: this.annotationPalette.kindStyles(DEFAULT_GLOBAL_ANNOTATION_SETTINGS),
-  });
+  readonly stellarMapData = signal<StellarMapData>(this.createStellarMapDefaults());
 
   /**
    * Transient UI selection — lives outside StellarMapData because selection
@@ -124,6 +85,35 @@ export class CardDataService {
 
   selectAnnotation(id: string | null) {
     this.selectedAnnotationId.set(id);
+  }
+
+  /**
+   * Returns the Stellar map to its starting state: no image or objects, and
+   * the default filters, display and style settings and type colours, with
+   * nothing selected. Settings shared with the Infographics card (preview
+   * size, export format) are left as they are.
+   */
+  resetStellarMap(): void {
+    this.selectedAnnotationId.set(null);
+    this.stellarMapData.set(this.createStellarMapDefaults());
+  }
+
+  /** A fresh Stellar map document with every option at its default (new objects each call). */
+  private createStellarMapDefaults(): StellarMapData {
+    return {
+      backgroundImage: null,
+      rawFile: null,
+      // Default to source-image dimensions so the uploaded stellar image is
+      // shown at its natural aspect, and exported at its native size, out
+      // of the box.
+      aspectRatio: 'auto',
+      annotations: [],
+      filters: { ...DEFAULT_ANNOTATION_FILTERS },
+      globalAnnotationSettings: { ...DEFAULT_GLOBAL_ANNOTATION_SETTINGS },
+      // Seeded from the theme palette. Any kind whose token cannot be read
+      // starts on the global annotation colour instead.
+      kindStyles: this.annotationPalette.kindStyles(DEFAULT_GLOBAL_ANNOTATION_SETTINGS),
+    };
   }
 
   updateGlobalAnnotationSettings(patch: Partial<GlobalAnnotationSettings>) {
