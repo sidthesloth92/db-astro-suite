@@ -13,6 +13,7 @@ import { ImageAnnotation } from '../../models/annotation.models';
 import { AnnotationFilters, StellarMapData } from '../../models/card-data.model';
 import { AstrosolveService } from '../../services/astrosolve.service';
 import { CardDataService } from '../../services/card-data.service';
+import { DataCreditsDialogService } from '../../services/data-credits-dialog.service';
 import { WcsService } from '../../services/wcs.service';
 import { buildKindStyles } from '../../utils/annotation-kind.util';
 import { ANONYMOUS_STAR_RADIUS_SCALE } from '../../utils/annotation-star.constants';
@@ -1357,6 +1358,18 @@ describe('StellarMapPreviewComponent rendered markers', () => {
 
       expect(label('ngc')?.textContent?.trim()).toBe('NGC 3031');
       expect(label('pgc')?.textContent?.trim()).toBe('PGC 28630');
+    });
+  });
+
+  describe('data credits', () => {
+    it('should open the Data credits dialog when Data credits is chosen', () => {
+      const component = mountComponent();
+      const dialog = TestBed.inject(DataCreditsDialogService);
+      expect(dialog.isOpen()).toBeFalse();
+
+      component.openDataCredits();
+
+      expect(dialog.isOpen()).toBeTrue();
     });
   });
 });
