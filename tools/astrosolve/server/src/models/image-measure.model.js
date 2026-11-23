@@ -5,12 +5,15 @@
  */
 
 /**
- * What the picture says about one measured object.
+ * What the picture says about one measured object. An object that could not
+ * be measured (too large, under a catalogued star, at the edge) has no
+ * visibility at all, so it is neither confirmed nor rejected.
  *
  * @typedef {Object} ObjectVisibility
- * @property {number | null} snr - Excess brightness over the local sky in units of the
- *   local noise; null when no measurement was possible (for example the object
- *   sits under a masked star)
+ * @property {number | null} snr - Excess of the median brightness over the local sky in
+ *   units of its noise, for whichever of the two apertures (the catalogued
+ *   one or the core) stands out most. The type allows null for compatibility;
+ *   every measured object has a number
  * @property {boolean} confirmed - Whether the excess is above the empty-sky
  *   threshold of this picture
  */
@@ -76,7 +79,7 @@
  *
  * @typedef {Object} MeasureJobResult
  * @property {(ObjectVisibility | null)[]} visibilities - One entry per target, in
- *   job order; null for a target too large to measure
+ *   job order; null for a target that was not measured
  * @property {SkyThreshold[]} thresholds - Empty-sky threshold per aperture radius
  * @property {number} maskedFraction - Share of the picture covered by the star mask
  */

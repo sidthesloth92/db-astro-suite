@@ -1,9 +1,10 @@
 /**
  * Constants of the image measurement step ("is this catalogued galaxy really
- * in the uploaded picture?"). The values come from a prototype that confirmed
- * ten of ten known small galaxies on a real frame while keeping fewer than
- * one in a hundred random empty positions. Change them only with a new check
- * on real frames.
+ * in the uploaded picture?"). The values were settled on real frames, against
+ * the verdicts of a prototype that could mask stars far fainter than the
+ * local catalogue holds: the rule below confirms the galaxies that prototype
+ * confirmed while passing fewer than two in a hundred positions of truly
+ * empty sky. Change them only with a new check on real frames.
  */
 
 /**
@@ -37,17 +38,33 @@ export const STAR_MASK = Object.freeze({
 });
 
 /**
- * Aperture statistic: mean brightness inside the aperture against the median
- * of a surrounding annulus, in units of the annulus noise.
+ * Aperture statistic: median brightness inside the aperture against the
+ * median of a surrounding annulus, in units of the noise of that median.
+ * A faint star covers a minority of an aperture, so it barely moves the
+ * median; the light of a galaxy does.
  */
 export const APERTURE = Object.freeze({
   /** Smallest aperture radius (working pixels); also used when the size is unknown. */
   MIN_RADIUS_PX: 3,
   /**
-   * Largest aperture radius (working pixels). An object that needs a larger
-   * one (more than 32 px across) is not measured.
+   * Largest aperture radius (working pixels). A larger object is measured
+   * with this aperture on its centre and the annulus outside its own radius.
    */
   MAX_RADIUS_PX: 16,
+  /**
+   * Largest catalogued radius (working pixels) that is still measured, that
+   * is objects up to 120 px across. Anything larger (the main galaxy of a
+   * frame) is not measured.
+   */
+  MAX_OBJECT_RADIUS_PX: 60,
+  /**
+   * Radius (working pixels) of the core aperture. Every object is measured a
+   * second time with this small aperture on its catalogued position: the
+   * visible part of a faint galaxy is usually much smaller than its
+   * catalogued size, and a star that happens to lie elsewhere in the
+   * catalogued aperture does not reach the core.
+   */
+  CORE_RADIUS_PX: 3,
   /** Unmasked aperture pixels needed for a measurement. */
   MIN_PIXELS: 6,
   /** Inner annulus radius is `INNER_SCALE * r + INNER_OFFSET_PX`. */
@@ -64,26 +81,53 @@ export const APERTURE = Object.freeze({
   SIGMA_FLOOR: 0.6,
   /**
    * Pixels that carry one independent noise sample. Stretched, denoised JPEGs
-   * have correlated noise, so the aperture mean does not improve with the
+   * have correlated noise, so the aperture estimate does not improve with the
    * full square root of its pixel count.
    */
   PIXELS_PER_INDEPENDENT_SAMPLE: 9,
+  /**
+   * Noise of a median relative to the noise of a mean of the same sample
+   * (the square root of pi over 2, for normally distributed noise).
+   */
+  MEDIAN_NOISE_FACTOR: 1.2533,
+});
+
+/**
+ * A catalogued star on top of an object makes its aperture unusable: the
+ * object is then not measured at all (it is neither confirmed nor rejected).
+ * That is the case when the centre of the object is masked, or when a masked
+ * star lies within `max(MIN_DISTANCE_PX, APERTURE_FRACTION * aperture radius)`
+ * of it. A bright quasar or a compact galaxy that the star catalogue also
+ * lists must not be reported as missing from the picture.
+ */
+export const STAR_ON_OBJECT = Object.freeze({
+  MIN_DISTANCE_PX: 2,
+  APERTURE_FRACTION: 0.5,
 });
 
 /**
  * Empty-sky threshold: the same statistic at random positions of the picture
- * itself. An object is confirmed when it exceeds the given percentile of that
- * distribution for the aperture radius nearest to its own.
+ * itself. The threshold of an aperture radius is taken from the bulk of that
+ * distribution, its median plus a multiple of its robust spread, so the
+ * random positions that happen to hold a star or a piece of nebula (the tail)
+ * do not raise it. An object is confirmed when it exceeds the threshold of
+ * the radius nearest to its own.
  */
 export const EMPTY_SKY = Object.freeze({
-  /** Aperture radii (working pixels) a threshold is derived for. */
-  RADII_PX: Object.freeze([4, 8, 14]),
+  /**
+   * Aperture radii (working pixels) a threshold is derived for. The first is
+   * the core aperture.
+   */
+  RADII_PX: Object.freeze([3, 4, 8, 14]),
   /** Random positions evaluated per radius. */
   POSITIONS_PER_RADIUS: 2000,
   /** Distance the random positions keep from the picture edges (working pixels). */
   EDGE_MARGIN_PX: 30,
-  /** Percentile of the empty-sky distribution used as the threshold. */
-  PERCENTILE: 99,
+  /**
+   * How many robust standard deviations (scaled median absolute deviations)
+   * above the median of the empty-sky distribution the threshold lies.
+   */
+  SIGMA_MULTIPLIER: 4,
   /** Lower bound of the threshold. */
   THRESHOLD_FLOOR: 3.0,
   /** Seed of the random positions, fixed so a picture always gives the same result. */

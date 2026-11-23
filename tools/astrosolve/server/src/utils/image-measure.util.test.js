@@ -130,7 +130,7 @@ describe("buildStarMask", () => {
 });
 
 describe("createApertureMeter", () => {
-  it("returns the excess over the sky in units of the noise of the mean", () => {
+  it("returns the excess over the sky in units of the noise of the median", () => {
     // A flat sky has no scatter, so the noise floor (0.6) applies.
     const picture = flatPicture(120, 120, 50);
     let aperturePixels = 0;
@@ -143,7 +143,8 @@ describe("createApertureMeter", () => {
       }
     }
     const snr = createApertureMeter(unmasked(picture))(60, 60, 5);
-    const expected = 3 / (APERTURE.SIGMA_FLOOR / Math.sqrt(aperturePixels / 9));
+    const expected =
+      3 / ((APERTURE.MEDIAN_NOISE_FACTOR * APERTURE.SIGMA_FLOOR) / Math.sqrt(aperturePixels / 9));
     assert.ok(Math.abs(snr - expected) < 1e-6, `${snr} vs ${expected}`);
   });
 
@@ -232,7 +233,7 @@ describe("createApertureMeter", () => {
 });
 
 describe("emptySkyThresholds", () => {
-  it("evaluates 2,000 positions for each of the radii 4, 8 and 14 px, 30 px from the edges", () => {
+  it("evaluates 2,000 positions for each of the radii 3, 4, 8 and 14 px, 30 px from the edges", () => {
     const calls = [];
     const image = unmasked(flatPicture(400, 300, 50));
     const thresholds = emptySkyThresholds(
@@ -243,9 +244,9 @@ describe("emptySkyThresholds", () => {
       },
       createSeededRandom(1),
     );
-    assert.deepEqual(thresholds.map((t) => t.radiusPx), [4, 8, 14]);
-    assert.equal(calls.length, 6000);
-    for (const radius of [4, 8, 14]) {
+    assert.deepEqual(thresholds.map((t) => t.radiusPx), [3, 4, 8, 14]);
+    assert.equal(calls.length, 8000);
+    for (const radius of [3, 4, 8, 14]) {
       assert.equal(calls.filter((call) => call.radius === radius).length, 2000);
     }
     assert.ok(calls.every((call) => call.x >= 30 && call.x <= 370 && call.y >= 30 && call.y <= 270));
@@ -254,8 +255,9 @@ describe("emptySkyThresholds", () => {
     assert.ok(Math.max(...calls.map((call) => call.y)) > 260);
   });
 
-  it("takes the 99th percentile of the values, with linear interpolation", () => {
-    // Values 0, 1, 2, ... 1999 for each radius: the 99th percentile is 1979.01.
+  it("takes the median of the values plus four times their robust spread", () => {
+    // Values 0, 1, 2, ... 1999 for each radius: the median is 999.5 and the
+    // median absolute deviation 500, so the threshold is 999.5 + 4 * 1.4826 * 500.
     let next = 0;
     const thresholds = emptySkyThresholds(
       unmasked(flatPicture(200, 200, 50)),
@@ -267,7 +269,7 @@ describe("emptySkyThresholds", () => {
       createSeededRandom(1),
     );
     for (const { threshold, samples } of thresholds) {
-      assert.ok(Math.abs(threshold - 1979.01) < 1e-9, String(threshold));
+      assert.ok(Math.abs(threshold - (999.5 + 4 * 1.4826 * 500)) < 1e-9, String(threshold));
       assert.equal(samples, 2000);
     }
   });
@@ -277,7 +279,9 @@ describe("emptySkyThresholds", () => {
     const image = unmasked(picture);
     const thresholds = emptySkyThresholds(image, createApertureMeter(image), createSeededRandom(1));
     for (const { threshold } of thresholds) assert.ok(threshold >= EMPTY_SKY.THRESHOLD_FLOOR);
-    assert.equal(thresholds[0].threshold, 3.0, "quiet sky stays at the floor");
+    const flat = unmasked(flatPicture(300, 300, 50));
+    const flatThresholds = emptySkyThresholds(flat, createApertureMeter(flat), createSeededRandom(1));
+    assert.equal(flatThresholds[0].threshold, 3.0, "a sky without any scatter stays at the floor");
   });
 
   it("leaves out positions without a measurement and falls back to the floor when none is left", () => {
@@ -290,12 +294,12 @@ describe("emptySkyThresholds", () => {
       },
       createSeededRandom(1),
     );
-    assert.deepEqual(half.map((t) => t.samples), [1000, 1000, 1000]);
-    assert.deepEqual(half.map((t) => t.threshold), [10, 10, 10]);
+    assert.deepEqual(half.map((t) => t.samples), [1000, 1000, 1000, 1000]);
+    assert.deepEqual(half.map((t) => t.threshold), [10, 10, 10, 10]);
 
     const none = emptySkyThresholds(unmasked(flatPicture(200, 200, 50)), () => null, createSeededRandom(1));
-    assert.deepEqual(none.map((t) => t.samples), [0, 0, 0]);
-    assert.deepEqual(none.map((t) => t.threshold), [3, 3, 3]);
+    assert.deepEqual(none.map((t) => t.samples), [0, 0, 0, 0]);
+    assert.deepEqual(none.map((t) => t.threshold), [3, 3, 3, 3]);
   });
 });
 
@@ -383,7 +387,7 @@ describe("measureTargets on a synthetic sky", () => {
     assert.ok(confirmed < 10, `${confirmed} of 500 empty positions were confirmed`);
   });
 
-  it("does not confirm a galaxy that sits under a masked star", () => {
+  it("does not measure a galaxy that sits under a masked star", () => {
     const hidden = BLOB_POSITIONS[7];
     // Magnitude 10 at 2 arcsec per pixel: the mask disc (14 px) covers the whole aperture.
     const { visibilities, maskedFraction } = measureTargets(picture, {
@@ -391,7 +395,7 @@ describe("measureTargets on a synthetic sky", () => {
       targets: galaxies,
       arcsecPerPixel: ARCSEC_PER_PIXEL,
     });
-    assert.deepEqual(visibilities[7], { snr: null, confirmed: false });
+    assert.equal(visibilities[7], null, "neither confirmed nor rejected");
     assert.ok(visibilities[6].confirmed && visibilities[8].confirmed, "neighbours are unaffected");
     assert.ok(maskedFraction > 0 && maskedFraction < 0.01, String(maskedFraction));
   });
@@ -407,7 +411,7 @@ describe("measureTargets on a synthetic sky", () => {
       targets: target,
       arcsecPerPixel: ARCSEC_PER_PIXEL,
     });
-    assert.equal(maskedRun.visibilities[0].confirmed, false);
+    assert.equal(maskedRun.visibilities[0], null, "a position under a masked star is not measured");
   });
 
   it("does not confirm positions on a brightness gradient without a source", () => {
@@ -422,12 +426,12 @@ describe("measureTargets on a synthetic sky", () => {
     assert.ok(visibilities.every((visibility) => visibility.snr !== null));
   });
 
-  it("does not measure an object larger than 32 px across", () => {
+  it("does not measure an object larger than 120 px across", () => {
     const { visibilities } = measureTargets(picture, {
       stars: [],
       targets: [
-        { x: 300, y: 300, sizeArcmin: 1.2 }, // radius 18 px
-        { x: 300, y: 300, sizeArcmin: 16 / 15 }, // radius 16 px, the largest measured
+        { x: 300, y: 300, sizeArcmin: 4.2 }, // radius 63 px
+        { x: 300, y: 300, sizeArcmin: 4 }, // radius 60 px, the largest measured
         { x: 300, y: 300, sizeArcmin: 30 }, // the main galaxy of a frame
       ],
       arcsecPerPixel: ARCSEC_PER_PIXEL,
@@ -437,13 +441,13 @@ describe("measureTargets on a synthetic sky", () => {
     assert.equal(visibilities[2], null);
   });
 
-  it("reports a galaxy outside the picture as measured but not confirmed", () => {
+  it("does not measure a galaxy outside the picture", () => {
     const { visibilities } = measureTargets(picture, {
       stars: [],
       targets: [{ x: -80, y: 300, sizeArcmin: 0.4 }],
       arcsecPerPixel: ARCSEC_PER_PIXEL,
     });
-    assert.deepEqual(visibilities[0], { snr: null, confirmed: false });
+    assert.equal(visibilities[0], null);
   });
 
   it("gives the same result on every run for a fixed seed", () => {
@@ -458,7 +462,7 @@ describe("measureTargets on a synthetic sky", () => {
     const first = measureTargets(busy, { ...request, seed: 7 });
     const second = measureTargets(busy, { ...request, seed: 7 });
     assert.deepEqual(second, first);
-    assert.ok(first.thresholds[0].threshold > EMPTY_SKY.THRESHOLD_FLOOR);
+    assert.ok(first.thresholds.some((entry) => entry.threshold > EMPTY_SKY.THRESHOLD_FLOOR));
 
     const otherSeed = measureTargets(busy, { ...request, seed: 8 });
     assert.notDeepEqual(otherSeed.thresholds, first.thresholds);
@@ -502,7 +506,7 @@ describe("runMeasureJob", () => {
     assert.equal(result.visibilities.length, 20);
     assert.ok(result.visibilities.every((visibility) => visibility.confirmed));
     assert.equal(result.maskedFraction, 0);
-    assert.deepEqual(result.thresholds.map((t) => t.radiusPx), [4, 8, 14]);
+    assert.deepEqual(result.thresholds.map((t) => t.radiusPx), [3, 4, 8, 14]);
   });
 
   it("treats a size that is not a number as unknown and masks stars given as fractions", () => {
@@ -528,7 +532,7 @@ describe("runMeasureJob", () => {
       seed: EMPTY_SKY.SEED,
     });
     assert.ok(result.visibilities[0].confirmed, "unknown size is measured with the smallest aperture");
-    assert.deepEqual(result.visibilities[1], { snr: null, confirmed: false });
+    assert.equal(result.visibilities[1], null, "under a masked star");
     assert.equal(result.visibilities[2], null, "too large to measure");
     assert.ok(result.maskedFraction > 0);
   });

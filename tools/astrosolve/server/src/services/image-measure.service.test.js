@@ -167,7 +167,7 @@ describe("image measurement service", () => {
       }
       assert.equal(outcome.visibilities[1], null, "a star is not measured");
       assert.equal(outcome.visibilities[3], null, "a nebula is not measured");
-      assert.equal(outcome.visibilities[7], null, "an object over 32 px across is not measured");
+      assert.equal(outcome.visibilities[7], null, "an object over 120 px across is not measured");
       assert.equal(outcome.visibilities[5].confirmed, false, "empty sky is not confirmed");
       assert.equal(typeof outcome.visibilities[5].snr, "number");
 
@@ -190,7 +190,7 @@ describe("image measurement service", () => {
       assert.ok(Math.abs(diagnostics.arcsec_per_working_pixel - 2) < 1e-9);
       assert.equal(diagnostics.candidates, 6);
       assert.equal(diagnostics.stars_masked, 1);
-      assert.deepEqual(diagnostics.thresholds.map((entry) => entry.radius_px), [4, 8, 14]);
+      assert.deepEqual(diagnostics.thresholds.map((entry) => entry.radius_px), [3, 4, 8, 14]);
       assert.ok(diagnostics.thresholds.every((entry) => entry.threshold >= 3));
       assert.ok(diagnostics.masked_fraction > 0);
       assert.equal(typeof diagnostics.decode_ms, "number");
