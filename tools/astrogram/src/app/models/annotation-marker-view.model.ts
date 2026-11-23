@@ -1,20 +1,33 @@
+import type { AnnotationDataLine } from './annotation-data-line.model';
 import type { AnnotationKind } from './annotation-kind.model';
+import type { AnnotationLabelTier } from './annotation-label-tier.types';
+import type { AnnotationLabelView } from './annotation-label-view.model';
+import type { AnnotationMarkView } from './annotation-mark-view.model';
 import type { ImageAnnotation } from './annotation.models';
 
 /**
  * Render-ready view of one visible annotation on the stellar map: the
- * annotation plus everything derived from its kind, computed once per data
- * change instead of on every change-detection pass.
+ * annotation plus everything derived from its kind, its importance and the
+ * label style, computed once per data change instead of on every
+ * change-detection pass.
  */
 export interface AnnotationMarkerView {
   /** The annotation being drawn. */
   annotation: ImageAnnotation;
-  /** Its astronomical kind, which picks its colour. */
+  /** Its astronomical kind, which picks its colour and its symbol. */
   kind: AnnotationKind;
-  /** True for an anonymous field star, which is drawn as a small unlabelled mark. */
+  /** True for an anonymous field star, which is drawn as a small mark. */
   isAnonymousStar: boolean;
-  /** Inline ring style: size, stroke and colour as plain hex. */
+  /** Its importance, which sizes its label. */
+  tier: AnnotationLabelTier;
+  /**
+   * Inline style of the marker element, which is also the circular hit area:
+   * its size (the ring's diameter) and the marker colour as plain hex
+   * (`color`, drawn by the SVG as `currentColor`).
+   */
   markerStyle: Record<string, string>;
+  /** The SVG drawing of the marker: ring, symbol or brackets, and any leader. */
+  mark: AnnotationMarkView;
   /** Whether the text label is drawn. */
   showLabel: boolean;
   /**
@@ -22,16 +35,15 @@ export interface AnnotationMarkerView {
    * the catalogue label with a coordinate-style survey name shortened.
    */
   label: string;
+  /** Distance and magnitude under the name, or null when neither is drawn (or no label is). */
+  dataLine: AnnotationDataLine | null;
+  /** Content of the label, or `null` when the label is not drawn. */
+  labelView: AnnotationLabelView | null;
+  /** Position class of the label element. */
+  labelClass: string;
   /**
-   * Magnitude drawn under the label ("14.2 B"), or null when it is not drawn:
-   * the label is hidden, magnitudes are off, or the magnitude is unknown.
+   * Inline style of the label element (text colour, opacity, font size and
+   * position, colours as plain hex), or `null` when the label is not drawn.
    */
-  magnitudeSubline: string | null;
-  /**
-   * Distance drawn under the label ("~2.1 Bly"), or null when it is not drawn:
-   * the label is hidden, distances are off, or the distance is unknown.
-   */
-  distanceSubline: string | null;
-  /** Inline label style, or `null` when the label is not drawn. */
   labelStyle: Record<string, string> | null;
 }

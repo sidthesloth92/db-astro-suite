@@ -1,0 +1,29 @@
+/* A zero-size anchor at the centre of the marker element; the SVG is centred
+   on it and may reach past the marker box (brackets, leader lines). */
+:host {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  overflow: visible;
+  transform: translate(-50%, -50%);
+}
+
+.under {
+  fill: none;
+  stroke: var(--db-color-ann-understroke);
+}
+
+.ink {
+  fill: none;
+  stroke: currentColor;
+}

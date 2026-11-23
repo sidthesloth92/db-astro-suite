@@ -74,30 +74,18 @@
         [attr.data-annotation-id]="ann.id"
         [attr.data-kind]="marker.kind"
         [attr.data-anonymous-star]="marker.isAnonymousStar ? 'true' : null"
+        [attr.data-tier]="marker.tier"
         [title]="ann.label"
       >
-        @if (marker.showLabel) {
-          <span
+        <dba-ag-annotation-mark [mark]="marker.mark" />
+        @if (marker.labelView; as labelView) {
+          <dba-ag-annotation-label
             class="annotation-label"
             data-testid="annotation-label"
-            [ngClass]="getLabelPosition(ann.xPercent, ann.yPercent)"
+            [ngClass]="marker.labelClass"
             [ngStyle]="marker.labelStyle"
-          >
-            {{ marker.label }}
-            @if (marker.magnitudeSubline || marker.distanceSubline) {
-              <span style="display: block; font-size: 0.85em; opacity: 0.8">
-                @if (marker.magnitudeSubline) {
-                  <span>{{ marker.magnitudeSubline }}</span>
-                }
-                @if (marker.magnitudeSubline && marker.distanceSubline) {
-                  <span style="opacity: 0.6">&nbsp;·&nbsp;</span>
-                }
-                @if (marker.distanceSubline) {
-                  <span>{{ marker.distanceSubline }}</span>
-                }
-              </span>
-            }
-          </span>
+            [label]="labelView"
+          />
         }
       </div>
     }

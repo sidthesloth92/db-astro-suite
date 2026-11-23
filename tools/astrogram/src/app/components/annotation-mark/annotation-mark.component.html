@@ -1,0 +1,32 @@
+<svg
+  class="mark"
+  [attr.viewBox]="mark().viewBox"
+  [attr.width]="mark().size"
+  [attr.height]="mark().size"
+  [style.opacity]="mark().opacity"
+  aria-hidden="true"
+  focusable="false"
+>
+  <g class="under" [attr.stroke-width]="mark().underStrokeWidth">
+    @for (path of mark().paths; track $index) {
+      <path
+        [attr.d]="path.d"
+        [attr.stroke-dasharray]="path.dash ?? null"
+        [attr.stroke-linecap]="path.cap ?? null"
+        [attr.stroke-linejoin]="path.join ?? null"
+        [attr.stroke-width]="path.underWidth ?? null"
+      />
+    }
+  </g>
+  <g class="ink" [attr.stroke-width]="mark().strokeWidth">
+    @for (path of mark().paths; track $index) {
+      <path
+        [attr.d]="path.d"
+        [attr.stroke-dasharray]="path.dash ?? null"
+        [attr.stroke-linecap]="path.cap ?? null"
+        [attr.stroke-linejoin]="path.join ?? null"
+        [attr.stroke-width]="path.width ?? null"
+      />
+    }
+  </g>
+</svg>

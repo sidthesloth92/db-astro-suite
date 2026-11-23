@@ -17,6 +17,8 @@ import { DataCreditsDialogService } from '../../services/data-credits-dialog.ser
 import { WcsService } from '../../services/wcs.service';
 import { buildKindStyles } from '../../utils/annotation-kind.util';
 import { ANONYMOUS_STAR_RADIUS_SCALE } from '../../utils/annotation-star.constants';
+import { AnnotationLabelComponent } from '../annotation-label/annotation-label.component';
+import { AnnotationMarkComponent } from '../annotation-mark/annotation-mark.component';
 import { StellarMapPreviewComponent } from './stellar-map-preview';
 
 /** Minimal stub for the upload panel so viewChild.required('upload') resolves. */
@@ -908,7 +910,7 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
 
       const marker = view(component, 'ngc');
       expect(marker.kind).toBe('galaxy');
-      expect(marker.markerStyle['border-color']).toBe(KIND_RING.galaxy);
+      expect(marker.markerStyle['color']).toBe(KIND_RING.galaxy);
       expect(marker.labelStyle?.['color']).toBe(KIND_TEXT.galaxy);
     });
 
@@ -931,7 +933,7 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
       for (const kind of kinds) {
         const marker = view(component, kind);
         expect(marker.kind).withContext(kind).toBe(kind);
-        expect(marker.markerStyle['border-color']).withContext(kind).toBe(KIND_RING[kind]);
+        expect(marker.markerStyle['color']).withContext(kind).toBe(KIND_RING[kind]);
         expect(marker.labelStyle?.['color']).withContext(kind).toBe(KIND_TEXT[kind]);
       }
     });
@@ -941,7 +943,7 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
       seed([{ ...NAMED_GALAXY, style: { color: '#abcdef', labelColor: '#fedcba' } }]);
 
       const marker = view(component, 'ngc');
-      expect(marker.markerStyle['border-color']).toBe('#abcdef');
+      expect(marker.markerStyle['color']).toBe('#abcdef');
       expect(marker.labelStyle?.['color']).toBe('#fedcba');
     });
 
@@ -950,7 +952,7 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
       seed([{ ...NAMED_GALAXY, style: { color: '#abcdef' } }]);
 
       const marker = view(component, 'ngc');
-      expect(marker.markerStyle['border-color']).toBe('#abcdef');
+      expect(marker.markerStyle['color']).toBe('#abcdef');
       expect(marker.labelStyle?.['color']).toBe(KIND_TEXT.galaxy);
     });
 
@@ -960,7 +962,7 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
 
       const marker = view(component, 'custom-1');
       expect(marker.kind).toBe('other');
-      expect(marker.markerStyle['border-color']).toBe(GLOBAL_RING);
+      expect(marker.markerStyle['color']).toBe(GLOBAL_RING);
       expect(marker.labelStyle?.['color']).toBe(GLOBAL_TEXT);
     });
 
@@ -970,14 +972,14 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
 
       const marker = view(component, 'ngc');
       expect(marker.kind).toBe('other');
-      expect(marker.markerStyle['border-color']).toBe(GLOBAL_RING);
+      expect(marker.markerStyle['color']).toBe(GLOBAL_RING);
     });
 
     it("should let a custom circle's own colour win over the global colour", () => {
       const component = mountComponent();
       seed([{ ...makeAnnotation('custom-1'), style: { color: '#abcdef' } }]);
 
-      expect(view(component, 'custom-1').markerStyle['border-color']).toBe('#abcdef');
+      expect(view(component, 'custom-1').markerStyle['color']).toBe('#abcdef');
     });
 
     it('should recolour every object of a kind when the kind colour changes', () => {
@@ -989,10 +991,10 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
         kindStyles: { ...d.kindStyles, galaxy: { color: '#123456', labelColor: '#654321' } },
       }));
 
-      expect(view(component, 'ngc').markerStyle['border-color']).toBe('#123456');
-      expect(view(component, 'pgc').markerStyle['border-color']).toBe('#123456');
+      expect(view(component, 'ngc').markerStyle['color']).toBe('#123456');
+      expect(view(component, 'pgc').markerStyle['color']).toBe('#123456');
       expect(view(component, 'ngc').labelStyle?.['color']).toBe('#654321');
-      expect(view(component, 'vega').markerStyle['border-color']).toBe(KIND_RING.star);
+      expect(view(component, 'vega').markerStyle['color']).toBe(KIND_RING.star);
     });
 
     it('should not recolour kinded objects when only the global colour changes', () => {
@@ -1004,24 +1006,25 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
         globalAnnotationSettings: { ...d.globalAnnotationSettings, color: '#123456' },
       }));
 
-      expect(view(component, 'ngc').markerStyle['border-color']).toBe(KIND_RING.galaxy);
-      expect(view(component, 'custom-1').markerStyle['border-color']).toBe('#123456');
+      expect(view(component, 'ngc').markerStyle['color']).toBe(KIND_RING.galaxy);
+      expect(view(component, 'custom-1').markerStyle['color']).toBe('#123456');
     });
 
     it('should colour an anonymous star mark with the star colour', () => {
       const component = mountComponent();
       seed([FIELD_STAR]);
 
-      expect(view(component, 'gaia').markerStyle['border-color']).toBe(KIND_RING.star);
+      expect(view(component, 'gaia').markerStyle['color']).toBe(KIND_RING.star);
     });
 
-    it('should emit plain hex with alpha suffixes, the form the image exporter captures', () => {
+    it('should emit plain hex and no glow, the form the image exporter captures', () => {
       const component = mountComponent();
       seed([NAMED_GALAXY]);
 
       const marker = view(component, 'ngc');
-      expect(marker.markerStyle['box-shadow']).toMatch(new RegExp(`${KIND_RING.galaxy}66$`));
-      expect(marker.labelStyle?.['border']).toBe(`1px solid ${KIND_TEXT.galaxy}4d`);
+      expect(marker.markerStyle['color']).toBe(KIND_RING.galaxy);
+      expect(marker.markerStyle['box-shadow']).toBeUndefined();
+      expect(marker.labelStyle?.['color']).toBe(KIND_TEXT.galaxy);
     });
   });
 
@@ -1120,10 +1123,9 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
       expect(component.formatDistance(2_100_000_000, 'redshift')).toBe('2.1 Bly');
     });
 
-    it('appends the band to the magnitude when it is known', () => {
+    it('prefixes the magnitude with "mag" and leaves the band to the detail pane', () => {
       const component = mountComponent();
-      expect(component.formatMagnitude(14.2, 'B')).toBe('14.2 B');
-      expect(component.formatMagnitude(14.2)).toBe('14.2');
+      expect(component.formatMagnitude(14.2)).toBe('mag 14.2');
     });
   });
 });
@@ -1191,6 +1193,8 @@ describe('StellarMapPreviewComponent rendered markers', () => {
           imports: [
             NgClass,
             NgStyle,
+            AnnotationLabelComponent,
+            AnnotationMarkComponent,
             BaseCardPreviewStub,
             StellarUploadPanelStub,
             IconButtonComponent,
@@ -1217,21 +1221,21 @@ describe('StellarMapPreviewComponent rendered markers', () => {
   it('should paint the ring and the label in the kind colour as inline styles', () => {
     render([NAMED_GALAXY]);
 
-    expect(marker('ngc').style.borderColor).toBe(cssColor(KIND_RING.galaxy));
+    expect(marker('ngc').style.color).toBe(cssColor(KIND_RING.galaxy));
     expect(label('ngc')?.style.color).toBe(cssColor(KIND_TEXT.galaxy));
   });
 
   it("should paint an object's own colour over its kind colour", () => {
     render([{ ...NAMED_GALAXY, style: { color: '#abcdef', labelColor: '#fedcba' } }]);
 
-    expect(marker('ngc').style.borderColor).toBe(cssColor('#abcdef'));
+    expect(marker('ngc').style.color).toBe(cssColor('#abcdef'));
     expect(label('ngc')?.style.color).toBe(cssColor('#fedcba'));
   });
 
   it('should paint a custom circle in the global colour', () => {
     render([makeAnnotation('custom-1')]);
 
-    expect(marker('custom-1').style.borderColor).toBe(cssColor(GLOBAL_RING));
+    expect(marker('custom-1').style.color).toBe(cssColor(GLOBAL_RING));
     expect(label('custom-1')?.style.color).toBe(cssColor(GLOBAL_TEXT));
   });
 
@@ -1242,7 +1246,7 @@ describe('StellarMapPreviewComponent rendered markers', () => {
     expect(mark.dataset['anonymousStar']).toBe('true');
     expect(label('gaia')).toBeNull();
     expect(mark.style.width).toBe(`${FIELD_STAR.radiusDb * 2 * ANONYMOUS_STAR_RADIUS_SCALE}px`);
-    expect(mark.style.borderColor).toBe(cssColor(KIND_RING.star));
+    expect(mark.style.color).toBe(cssColor(KIND_RING.star));
   });
 
   it('should label named stars and leave them unmarked as anonymous', () => {
@@ -1293,18 +1297,18 @@ describe('StellarMapPreviewComponent rendered markers', () => {
       }));
     }
 
-    it('should draw the band after the magnitude when the catalogue gives one', () => {
+    it('should draw the magnitude after "mag" and leave its band to the detail pane', () => {
       showSublines();
       render([{ ...NAMED_GALAXY, magnitude: 14.2, magnitudeBand: 'B' }]);
 
-      expect(labelText('ngc')).toBe('NGC 3031 14.2 B');
+      expect(labelText('ngc')).toBe('NGC 3031 mag 14.2');
     });
 
-    it('should draw the magnitude alone when the band is unknown', () => {
+    it('should draw the magnitude alone when the distance is unknown', () => {
       showSublines();
       render([NAMED_GALAXY]);
 
-      expect(labelText('ngc')).toBe('NGC 3031 7.0');
+      expect(labelText('ngc')).toBe('NGC 3031 mag 7.0');
     });
 
     it('should mark an estimated distance with a tilde', () => {
@@ -1318,14 +1322,14 @@ describe('StellarMapPreviewComponent rendered markers', () => {
         },
       ]);
 
-      expect(labelText('glade')).toBe('2MASX J1403+5414 15.4 K · ~2.1 Bly');
+      expect(labelText('glade')).toBe('2MASX J1403+5414 ~2.1 Bly · mag 15.4');
     });
 
     it('should draw a measured distance without a tilde', () => {
       showSublines();
       render([{ ...NAMED_GALAXY, distanceLy: 11_500_000, distanceMethod: 'standard-candle' }]);
 
-      expect(labelText('ngc')).toBe('NGC 3031 7.0 · 11.5 Mly');
+      expect(labelText('ngc')).toBe('NGC 3031 11.5 Mly · mag 7.0');
     });
 
     it('should draw neither while magnitudes and distances are switched off', () => {

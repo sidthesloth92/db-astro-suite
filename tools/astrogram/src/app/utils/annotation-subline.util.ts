@@ -1,18 +1,28 @@
 import { formatNumber } from '@angular/common';
 import type { DistanceMethod } from '../models/annotation.models';
 import { isEstimatedDistance } from './distance-method.util';
+import { MAGNITUDE_PREFIX } from './annotation-label.constants';
 import { formatLightYears } from './format-distance.util';
 
 /**
- * Magnitude as drawn under a map label: one decimal place, followed by its
- * photometric band when the catalogue gives one ("14.2 B").
+ * A magnitude alone, with one decimal place ("14.2"), for a place that names
+ * it already (the Magnitude stat of a Signal card).
  *
  * @param magnitude The apparent magnitude.
- * @param band The band it was measured in, when known.
  */
-export function formatMagnitudeSubline(magnitude: number, band?: string): string {
-  const value = formatNumber(magnitude, 'en-US', '1.1-1');
-  return band ? `${value} ${band}` : value;
+export function formatMagnitudeValue(magnitude: number): string {
+  return formatNumber(magnitude, 'en-US', '1.1-1');
+}
+
+/**
+ * Magnitude as drawn under a map label: one decimal place after a `mag `
+ * prefix, so it never reads as a second distance ("mag 14.2"). The band is
+ * left to the detail pane.
+ *
+ * @param magnitude The apparent magnitude.
+ */
+export function formatMagnitudeSubline(magnitude: number): string {
+  return `${MAGNITUDE_PREFIX}${formatMagnitudeValue(magnitude)}`;
 }
 
 /**

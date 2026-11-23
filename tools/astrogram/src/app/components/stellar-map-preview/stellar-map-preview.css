@@ -31,10 +31,12 @@
   cursor: grabbing;
 }
 
+/* The marker element is the circular hit area (the ring's diameter); what is
+   drawn (ring, symbol, brackets) is the SVG inside it, coloured by its
+   `color`. It carries no border, so the label is not dimmed with the ring. */
 .annotation-marker {
   position: absolute;
   transform: translate(-50%, -50%);
-  border-style: solid;
   border-radius: 50%;
   /* Snappy drag — the previous `transition: all 0.25s` animated `left`/`top`,
      so every drag step lagged by 250ms. Only animate the visual properties
@@ -57,40 +59,42 @@
   cursor: grab;
 }
 
+/* Where a label sits around its marker. Its look is the label component's;
+   `--ann-gap` (distance from the marker edge) and `--ann-shift-x` (slide
+   back inside the image) are set per label. */
 .annotation-label {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + var(--ann-gap, 7px));
   left: 50%;
-  transform: translateX(-50%);
-  background: rgba(0, 0, 0, 0.6);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-weight: bold;
+  transform: translateX(calc(-50% + var(--ann-shift-x, 0px)));
   white-space: nowrap;
-  text-align: center;
-  text-transform: uppercase;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 1);
   cursor: pointer;
 }
 
 .annotation-label.label-top {
   top: auto;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: calc(100% + var(--ann-gap, 7px));
 }
 
 .annotation-label.label-right {
   top: 50%;
-  left: calc(100% + 6px);
+  left: calc(100% + var(--ann-gap, 7px));
   transform: translateY(-50%);
 }
 
 .annotation-label.label-left {
   top: 50%;
   left: auto;
-  right: calc(100% + 6px);
+  right: calc(100% + var(--ann-gap, 7px));
   transform: translateY(-50%);
+}
+
+/* Callout: a zero-size anchor at the leader's elbow (left and top are set
+   per label); the name's shelf and the data hang off it. */
+.annotation-label.label-callout {
+  width: 0;
+  height: 0;
+  transform: none;
 }
 
 .toolbar {

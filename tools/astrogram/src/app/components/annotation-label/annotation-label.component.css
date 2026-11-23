@@ -1,0 +1,250 @@
+/*
+ * Annotation label styles (unscoped: every class is prefixed `ann-`). Every size is in em of the font size the map sets
+ * on this element (the label font size times its importance), converted from
+ * the design's 13 px base, so a whole label grows and shrinks as one.
+ * Colours that are not the user's come from the `--db-color-ann-*` tokens.
+ */
+dba-ag-annotation-label {
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  display: block;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ann-name,
+.ann-data,
+.ann-subtitle {
+  display: block;
+}
+
+/* ── Minimal, Atlas, Callout: text straight on the picture, with a halo ── */
+.ann-text {
+  display: block;
+  text-shadow: var(--db-shadow-ann-halo);
+}
+
+.ann-text[data-align='center'] {
+  text-align: center;
+}
+
+.ann-text[data-align='end'] {
+  text-align: right;
+}
+
+.ann-text[data-style='minimal'] .ann-name {
+  font: 500 1em/1.1 var(--db-font-ui);
+  letter-spacing: 0.01em;
+}
+
+.ann-text[data-style='minimal'][data-tier='target'] .ann-name {
+  font-weight: 600;
+}
+
+.ann-text[data-style='minimal'] .ann-data {
+  margin-top: 0.19em;
+  font: 400 0.82em/1.2 var(--db-font-ui);
+  opacity: 0.9;
+}
+
+.ann-text[data-style='atlas'] .ann-name {
+  font: italic 500 1.3em/1.05 'EB Garamond', Georgia, serif;
+  letter-spacing: 0.01em;
+}
+
+.ann-text[data-style='atlas'] .ann-subtitle {
+  margin-top: 0.6em;
+  font: 500 0.5em/1 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.ann-text[data-style='atlas'] .ann-data {
+  margin-top: 0.29em;
+  font: 500 0.8em/1.2 var(--mono);
+  opacity: 0.92;
+}
+
+.ann-text[data-style='atlas'][data-tier='target'] .ann-data {
+  margin-top: 0.55em;
+}
+
+/* Callout: the host is a zero-size anchor at the leader's elbow. The name
+   sits on a shelf line running along it, the data hangs under it. */
+.ann-text[data-style='callout'],
+.ann-text[data-style='callout'] .ann-name,
+.ann-text[data-style='callout'] .ann-data {
+  position: absolute;
+  left: 0;
+}
+
+.ann-text[data-style='callout'] {
+  top: 0;
+}
+
+.ann-text[data-style='callout'] .ann-name {
+  bottom: 0;
+  padding: 0 0.17em 0.26em;
+  border-bottom: 1px solid;
+  box-shadow: 0 1px 0 var(--db-color-ann-understroke);
+  font: 600 0.88em/1.3 var(--db-font-ui);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.ann-text[data-style='callout'] .ann-data {
+  left: 0.2em;
+  top: 0.31em;
+  font: 500 0.77em/1.2 var(--mono);
+  opacity: 0.9;
+}
+
+.ann-text[data-style='callout'][data-align='end'] .ann-name,
+.ann-text[data-style='callout'][data-align='end'] .ann-data {
+  left: auto;
+  right: 0;
+}
+
+/* ── Signal: a flat dark card (no backdrop blur, the exporter cannot draw it) ── */
+.ann-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.54em 0.77em 0.62em;
+  border: 1px solid var(--db-color-ann-card-border);
+  border-radius: 0.62em;
+  background: var(--db-color-ann-card-fill);
+  box-shadow: var(--db-shadow-ann-card);
+  color: var(--db-color-ann-card-text);
+}
+
+.ann-card[data-tier='faint'] {
+  background: var(--db-color-ann-card-fill-faint);
+}
+
+.ann-row {
+  display: flex;
+  align-items: center;
+  gap: 0.46em;
+}
+
+.ann-card .ann-name {
+  font: 600 1em/1 var(--db-font-ui);
+  letter-spacing: 0.01em;
+}
+
+.ann-card[data-tier='faint'] .ann-name {
+  font-weight: 500;
+}
+
+.ann-card .ann-data {
+  margin-top: 0.57em;
+  font: 500 0.81em/1 var(--mono);
+  color: var(--db-color-ann-card-text-secondary);
+}
+
+/* The target's large card: icon, name and kind, then Distance and Magnitude. */
+.ann-is-target {
+  padding: 0.58em 0.77em 0.67em;
+  border-top-width: 2px;
+  border-radius: 0.48em;
+}
+
+.ann-is-target .ann-row {
+  gap: 0.38em;
+}
+
+.ann-is-target .ann-icon {
+  width: 0.87em;
+  height: 0.87em;
+}
+
+.ann-is-target .ann-name {
+  font-size: 0.91em;
+}
+
+.ann-card .ann-subtitle {
+  margin-left: 0.67em;
+  font: 500 0.43em/1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ann-stats {
+  display: flex;
+  gap: 1.25em;
+  margin-top: 0.58em;
+}
+
+.ann-stat-label,
+.ann-stat-value {
+  display: block;
+  font: 600 0.77em/1 var(--mono);
+}
+
+.ann-stat-label {
+  margin-bottom: 0.6em;
+  font-size: 0.41em;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--db-color-ann-card-text-dim);
+}
+
+/* ── Tag: a one-line pill, the name on a solid colour block ──────────── */
+.ann-pill {
+  display: inline-flex;
+  height: 1.7em;
+  overflow: hidden;
+  border-radius: 0.85em;
+  background: var(--db-color-ann-card-fill);
+  box-shadow:
+    0 0 0 1px var(--db-color-ann-pill-outline),
+    var(--db-shadow-ann-card);
+}
+
+.ann-seg {
+  display: flex;
+  align-items: center;
+  padding: 0 0.62em;
+}
+
+.ann-seg-name {
+  gap: 0.38em;
+  padding-left: 0.69em;
+  color: var(--db-color-ann-ink-on-color);
+}
+
+.ann-is-light-ink {
+  color: var(--db-color-ann-ink-on-dark);
+}
+
+.ann-pill .ann-name {
+  font: 700 0.88em/1 var(--db-font-ui);
+}
+
+.ann-pill .ann-data {
+  font: 500 0.77em/1 var(--mono);
+  color: var(--db-color-ann-pill-text);
+}
+
+.ann-is-divided {
+  border-left: 1px solid var(--db-color-ann-pill-divider);
+}
+
+/* Type icons are stroked only, in the colour of the text around them. */
+.ann-icon {
+  display: block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+.ann-pill .ann-icon {
+  width: 0.96em;
+  height: 0.96em;
+  stroke-width: 1.5;
+}

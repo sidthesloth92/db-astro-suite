@@ -35,3 +35,20 @@ export function normalizeHexColor(raw: string): string | null {
   }
   return `#${bytes.map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 }
+
+/**
+ * A colour at the given opacity, as `#rrggbbaa`: the plain-hex form the image
+ * exporter captures reliably (it does not resolve `color-mix()`). A colour
+ * that is not hex or `rgb()` is returned unchanged.
+ *
+ * @param color The colour, e.g. `#9be8f5`.
+ * @param alpha Opacity from 0 to 1.
+ */
+export function withHexAlpha(color: string, alpha: number): string {
+  const hex = normalizeHexColor(color);
+  if (!hex) {
+    return color;
+  }
+  const byte = Math.round(Math.min(1, Math.max(0, alpha)) * 255);
+  return `${hex}${byte.toString(16).padStart(2, '0')}`;
+}

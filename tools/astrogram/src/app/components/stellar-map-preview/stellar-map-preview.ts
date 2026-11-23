@@ -23,6 +23,7 @@ import {
   trashIcon,
 } from '@db-astro-suite/ui';
 import type { AnnotationKind } from '../../models/annotation-kind.model';
+import type { AnnotationLabelTier } from '../../models/annotation-label-tier.types';
 import type { AnnotationMarkerView } from '../../models/annotation-marker-view.model';
 import { DistanceMethod, ImageAnnotation } from '../../models/annotation.models';
 import { ViewState } from '../../models/stellar-view.model';
@@ -31,17 +32,19 @@ import { CardDataService } from '../../services/card-data.service';
 import { DataCreditsDialogService } from '../../services/data-credits-dialog.service';
 import { ExportCoordinatorService } from '../../services/export-coordinator.service';
 import { resolveAnnotationColor } from '../../utils/annotation-color.util';
+import { buildAnnotationDataLine } from '../../utils/annotation-data-line.util';
 import { findHitAnnotationId } from '../../utils/annotation-hit-test.util';
 import { classifyAnnotationKind } from '../../utils/annotation-kind.util';
 import {
   resolveAnnotationMapLabel,
   resolveAnnotationShowLabel,
 } from '../../utils/annotation-label.util';
-import { isAnonymousStar, resolveAnnotationRadius } from '../../utils/annotation-star.util';
+import { buildAnnotationMarkerView } from '../../utils/annotation-marker-view.util';
 import {
   formatDistanceSubline,
   formatMagnitudeSubline,
 } from '../../utils/annotation-subline.util';
+import { resolveAnnotationTiers } from '../../utils/annotation-tier.util';
 import { filterShownAnnotations } from '../../utils/annotation-visibility.util';
 import {
   clampZoom,
@@ -49,6 +52,8 @@ import {
   panByScreenDelta,
   zoomAtPoint,
 } from '../../utils/stellar-view.util';
+import { AnnotationLabelComponent } from '../annotation-label/annotation-label.component';
+import { AnnotationMarkComponent } from '../annotation-mark/annotation-mark.component';
 import { BaseCardPreviewComponent } from '../base-card-preview/base-card-preview';
 import { WHEEL_ZOOM_SENSITIVITY, ZOOM_BUTTON_FACTOR } from './stellar-view.constants';
 
@@ -66,6 +71,8 @@ import { WHEEL_ZOOM_SENSITIVITY, ZOOM_BUTTON_FACTOR } from './stellar-view.const
   imports: [
     NgClass,
     NgStyle,
+    AnnotationLabelComponent,
+    AnnotationMarkComponent,
     BaseCardPreviewComponent,
     StellarUploadPanelComponent,
     IconButtonComponent,
@@ -574,65 +581,6 @@ export class StellarMapPreviewComponent implements OnInit {
     this.dataService.selectAnnotation(current === id ? null : id);
   }
 
-  // TODO(stellar-annotation-color-mix): the `66` / `4d` alpha-hex suffixes
-  // below assume the bound colour is a 6-character hex string. The cleaner
-  // approach is `color-mix(in srgb, <color> 40%, transparent)`, but that
-  // requires the colour to come in as a CSS token rather than a hex
-  // literal — pre-existing pattern carried into this PR untouched.
-  /**
-   * Inline ring style of an annotation. The colour is resolved object, then
-   * kind, then global, and emitted as plain hex because the image exporter
-   * captures these inline styles. Anonymous field stars get a smaller ring.
-   *
-   * @param ann The annotation to style.
-   * @param kind Its kind, when the caller has already classified it.
-   */
-  markerStyle(
-    ann: ImageAnnotation,
-    kind: AnnotationKind = classifyAnnotationKind(ann),
-  ): Record<string, string> {
-    const d = this.mapData();
-    const g = d.globalAnnotationSettings;
-    const s = ann.style ?? {};
-    const color = resolveAnnotationColor('color', ann.style, kind, d);
-    const thickness = s.thickness ?? g.thickness;
-    const opacity = s.opacity ?? g.circleOpacity;
-    const radius = resolveAnnotationRadius(ann, kind) * 2;
-    return {
-      width: radius + 'px',
-      height: radius + 'px',
-      'border-width': thickness + 'px',
-      'border-color': color,
-      'box-shadow': `0 0 ${thickness * 4}px ${color}66`,
-      opacity: String(opacity),
-    };
-  }
-
-  /**
-   * Inline label style of an annotation. The colour is resolved object, then
-   * kind, then global, and emitted as plain hex for the image exporter.
-   *
-   * @param ann The annotation to style.
-   * @param kind Its kind, when the caller has already classified it.
-   */
-  labelStyle(
-    ann: ImageAnnotation,
-    kind: AnnotationKind = classifyAnnotationKind(ann),
-  ): Record<string, string> {
-    const d = this.mapData();
-    const g = d.globalAnnotationSettings;
-    const s = ann.style ?? {};
-    const color = resolveAnnotationColor('labelColor', ann.style, kind, d);
-    const opacity = s.labelOpacity ?? g.labelOpacity;
-    return {
-      color,
-      opacity: String(opacity),
-      'font-size': (s.fontSize ?? g.fontSize) + 'rem',
-      'font-family': g.fontFamily,
-      border: `1px solid ${color}4d`,
-    };
-  }
-
   /**
    * Full label of an annotation (the user's own, else the catalogue label),
    * shown in the toolbar while it is selected. The label drawn on the map can
@@ -684,11 +632,11 @@ export class StellarMapPreviewComponent implements OnInit {
   }
 
   /**
-   * Magnitude drawn under a label: one decimal place, followed by its band
-   * when the catalogue gives one ("14.2 B").
+   * Magnitude drawn under a label: one decimal place after a `mag ` prefix
+   * ("mag 14.2"). The band is left to the detail pane.
    */
-  formatMagnitude(magnitude: number, band?: string): string {
-    return formatMagnitudeSubline(magnitude, band);
+  formatMagnitude(magnitude: number): string {
+    return formatMagnitudeSubline(magnitude);
   }
 
   /**
@@ -700,44 +648,6 @@ export class StellarMapPreviewComponent implements OnInit {
   }
 
   /**
-   * The magnitude and distance drawn under an annotation's label, each null
-   * when it is not drawn. Built once per marker in `markerViews`, so the
-   * template only reads strings and change detection formats nothing.
-   *
-   * @param ann The annotation to describe.
-   * @param showLabel Whether its label is drawn at all.
-   */
-  private labelSublines(
-    ann: ImageAnnotation,
-    showLabel: boolean,
-  ): Pick<AnnotationMarkerView, 'magnitudeSubline' | 'distanceSubline'> {
-    if (!showLabel) {
-      return { magnitudeSubline: null, distanceSubline: null };
-    }
-    const magnitudeSubline =
-      this.effectiveShowMagnitude(ann) && ann.magnitude !== undefined
-        ? this.formatMagnitude(ann.magnitude, ann.magnitudeBand)
-        : null;
-    const distanceSubline = this.effectiveShowDistance(ann)
-      ? this.formatDistance(ann.distanceLy, ann.distanceMethod) || null
-      : null;
-    return { magnitudeSubline, distanceSubline };
-  }
-
-  getLabelPosition(xPercent: number, yPercent: number): string {
-    if (yPercent > 90) {
-      return 'label-top';
-    }
-    if (xPercent < 10) {
-      return 'label-right';
-    }
-    if (xPercent > 90) {
-      return 'label-left';
-    }
-    return '';
-  }
-
-  /**
    * Annotations that pass the filter panel and are drawn on the map. The rule
    * itself lives in `isAnnotationShown`.
    */
@@ -746,25 +656,53 @@ export class StellarMapPreviewComponent implements OnInit {
   );
 
   /**
-   * Render-ready markers, one per visible annotation. Each object is
-   * classified and styled here once per change of the map document or the
-   * selection, so a wide field (several thousand objects) is not re-classified
-   * on every change-detection pass (pan, zoom, hover).
+   * How important each drawn annotation is, which sizes its label (see
+   * `resolveAnnotationTiers`), or null while "Size labels by importance" is
+   * off and every label is the normal size. Recomputed only when the drawn
+   * annotations or the image change, not on a selection.
    */
-  readonly markerViews = computed<AnnotationMarkerView[]>(() =>
-    this.visibleAnnotations().map((annotation) => {
+  private readonly labelTiers = computed<ReadonlyMap<string, AnnotationLabelTier> | null>(() => {
+    const d = this.mapData();
+    if (d.globalAnnotationSettings.sizeLabelsByImportance === false) {
+      return null;
+    }
+    const shortSide = Math.min(d.naturalWidth ?? 0, d.naturalHeight ?? 0);
+    return resolveAnnotationTiers(this.visibleAnnotations(), shortSide);
+  });
+
+  /**
+   * Render-ready markers, one per visible annotation. Each object is
+   * classified, coloured, sized and laid out here, in the chosen label style,
+   * once per change of the map document or the selection, so a wide field
+   * (several thousand objects) is not re-classified on every change-detection
+   * pass (pan, zoom, hover). The drawing rules live in
+   * `buildAnnotationMarkerView`.
+   */
+  readonly markerViews = computed<AnnotationMarkerView[]>(() => {
+    const d = this.mapData();
+    const tiers = this.labelTiers();
+    return this.visibleAnnotations().map((annotation) => {
       const kind = classifyAnnotationKind(annotation);
       const showLabel = this.effectiveShowLabel(annotation, kind);
-      return {
+      return buildAnnotationMarkerView({
         annotation,
         kind,
-        isAnonymousStar: isAnonymousStar(annotation, kind),
-        markerStyle: this.markerStyle(annotation, kind),
+        tier: tiers?.get(annotation.id) ?? 'notable',
         showLabel,
         label: resolveAnnotationMapLabel(annotation),
-        ...this.labelSublines(annotation, showLabel),
-        labelStyle: showLabel ? this.labelStyle(annotation, kind) : null,
-      };
-    }),
-  );
+        dataLine: showLabel
+          ? buildAnnotationDataLine(
+              annotation,
+              this.effectiveShowDistance(annotation),
+              this.effectiveShowMagnitude(annotation),
+            )
+          : null,
+        ringColor: resolveAnnotationColor('color', annotation.style, kind, d),
+        textColor: resolveAnnotationColor('labelColor', annotation.style, kind, d),
+        settings: d.globalAnnotationSettings,
+        imageWidth: d.naturalWidth ?? 0,
+        imageHeight: d.naturalHeight ?? 0,
+      });
+    });
+  });
 }

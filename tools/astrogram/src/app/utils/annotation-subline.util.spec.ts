@@ -1,26 +1,19 @@
 import { formatDistanceSubline, formatMagnitudeSubline } from './annotation-subline.util';
 
 describe('formatMagnitudeSubline', () => {
-  it('should append the band to the magnitude when it is known', () => {
-    expect(formatMagnitudeSubline(14.2, 'B')).toBe('14.2 B');
-    expect(formatMagnitudeSubline(8.334799, 'G')).toBe('8.3 G');
-    expect(formatMagnitudeSubline(12.61, 'W1')).toBe('12.6 W1');
-    expect(formatMagnitudeSubline(17.2, 'm10')).toBe('17.2 m10');
-  });
-
-  it('should show the magnitude alone when the band is unknown', () => {
-    expect(formatMagnitudeSubline(9.68)).toBe('9.7');
-    expect(formatMagnitudeSubline(9.68, undefined)).toBe('9.7');
-    expect(formatMagnitudeSubline(9.68, '')).toBe('9.7');
+  it('should prefix the magnitude with "mag" and leave the band to the detail pane', () => {
+    expect(formatMagnitudeSubline(14.2)).toBe('mag 14.2');
+    expect(formatMagnitudeSubline(8.334799)).toBe('mag 8.3');
+    expect(formatMagnitudeSubline(9.68)).toBe('mag 9.7');
   });
 
   it('should always show one decimal place', () => {
-    expect(formatMagnitudeSubline(7, 'V')).toBe('7.0 V');
-    expect(formatMagnitudeSubline(0)).toBe('0.0');
+    expect(formatMagnitudeSubline(7)).toBe('mag 7.0');
+    expect(formatMagnitudeSubline(0)).toBe('mag 0.0');
   });
 
   it('should keep the sign of a very bright object', () => {
-    expect(formatMagnitudeSubline(-1.46, 'V')).toBe('-1.5 V');
+    expect(formatMagnitudeSubline(-1.46)).toBe('mag -1.5');
   });
 });
 
