@@ -15,3 +15,12 @@ export const ANNOTATION_LABEL_STYLE_OPTIONS: readonly AnnotationLabelStyleOption
   { value: 'signal', label: 'Signal', description: 'Corner brackets, data card' },
   { value: 'tag', label: 'Tag', description: 'Solid colour pill, one line' },
 ];
+
+/** Label styles that draw their text in colours of their own, on a fill, ignoring the label colour. */
+export const LABEL_STYLES_WITH_OWN_TEXT_COLOR: ReadonlySet<AnnotationLabelStyle> = new Set([
+  'signal',
+  'tag',
+]);
+
+/** Shown under the label colour picker while such a style is chosen. */
+export const OWN_TEXT_COLOR_NOTE = 'Signal and Tag set their own text color.';

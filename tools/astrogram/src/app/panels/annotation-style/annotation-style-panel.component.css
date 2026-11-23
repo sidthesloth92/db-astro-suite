@@ -29,3 +29,9 @@
   color: var(--db-color-text-faint);
   letter-spacing: 0.02em;
 }
+
+.color-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

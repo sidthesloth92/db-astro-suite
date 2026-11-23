@@ -11,7 +11,7 @@
       <p class="field-hint">{{ labelStyleDescription() }}</p>
     </div>
     <dba-ui-inspector-field
-      label="Size by importance"
+      label="Size labels by importance"
       [dbaTooltip]="
         'Draw the main object of the picture with the largest label and faint objects with smaller ones. Off, every label is the same size.'
       "
@@ -71,11 +71,16 @@
         'Text color of every annotation label. Picking one here replaces the label color of every object type. Objects with their own color keep it.'
       "
     >
-      <dba-ui-color-swatch-input
-        [value]="settings().labelColor"
-        ariaLabel="Label color"
-        (valueChange)="setLabelColor($event)"
-      />
+      <div class="color-stack">
+        <dba-ui-color-swatch-input
+          [value]="settings().labelColor"
+          ariaLabel="Label color"
+          (valueChange)="setLabelColor($event)"
+        />
+        @if (hasOwnTextColor()) {
+          <p class="field-hint">{{ ownTextColorNote }}</p>
+        }
+      </div>
     </dba-ui-inspector-field>
     <dba-ui-inspector-field label="Font size" [dbaTooltip]="'Text size of annotation labels.'">
       <dba-ui-micro-slider

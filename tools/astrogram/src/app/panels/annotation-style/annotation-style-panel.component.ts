@@ -12,7 +12,11 @@ import {
   tagIcon,
   targetIcon,
 } from '@db-astro-suite/ui';
-import { ANNOTATION_LABEL_STYLE_OPTIONS } from '../../constants/annotation-label-style.constants';
+import {
+  ANNOTATION_LABEL_STYLE_OPTIONS,
+  LABEL_STYLES_WITH_OWN_TEXT_COLOR,
+  OWN_TEXT_COLOR_NOTE,
+} from '../../constants/annotation-label-style.constants';
 import type { GlobalAnnotationSettings } from '../../models/annotation-settings.models';
 import { CardDataService } from '../../services/card-data.service';
 import { isAnnotationLabelStyle } from '../../utils/annotation-label-style.util';
@@ -55,6 +59,14 @@ export class AnnotationStylePanelComponent {
 
   /** Entries of the "Label style" dropdown. */
   protected readonly labelStyleOptions = ANNOTATION_LABEL_STYLE_OPTIONS;
+
+  /** True while the chosen style draws its own text colour, so the label colour has no effect. */
+  readonly hasOwnTextColor = computed(() =>
+    LABEL_STYLES_WITH_OWN_TEXT_COLOR.has(this.settings().labelStyle),
+  );
+
+  /** Note shown under the label colour picker while `hasOwnTextColor` is true. */
+  protected readonly ownTextColorNote = OWN_TEXT_COLOR_NOTE;
 
   /** One-line description of the chosen label style, shown under the dropdown. */
   readonly labelStyleDescription = computed(
