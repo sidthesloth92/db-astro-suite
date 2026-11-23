@@ -20,9 +20,23 @@ import { buildPictureSummary } from '../../utils/picture-summary.util';
 export class PictureSummaryComponent {
   private readonly dataService = inject(CardDataService);
 
+  /**
+   * The three parts of the map document the summary depends on, each its own
+   * `computed()`. They keep their identity through colour and style edits
+   * (which replace other parts of the document), so those edits do not
+   * recount every object of a wide field.
+   */
+  private readonly annotations = computed(() => this.dataService.stellarMapData().annotations);
+  private readonly filters = computed(() => this.dataService.stellarMapData().filters);
+  private readonly measurement = computed(() => this.dataService.stellarMapData().measurement);
+
   /** The summary of the solved picture, or null while there is nothing to summarise. */
   readonly summary = computed<PictureSummary | null>(() =>
-    buildPictureSummary(this.dataService.stellarMapData()),
+    buildPictureSummary({
+      annotations: this.annotations(),
+      filters: this.filters(),
+      measurement: this.measurement(),
+    }),
   );
 
   /** Switches "In my image only" off, so the objects it holds back are drawn. */
