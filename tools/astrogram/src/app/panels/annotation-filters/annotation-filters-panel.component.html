@@ -101,53 +101,23 @@
       (valueChange)="setKindColor('star', $event)"
     />
     <div class="check-grid">
-      <button
-        type="button"
-        class="check"
-        [class.is-on]="filters().showNamedStars"
-        [attr.aria-pressed]="filters().showNamedStars"
-        [dbaTooltip]="'Show stars that have a proper name (e.g. Vega, Polaris).'"
-        (click)="toggle('showNamedStars')"
-      >
-        <span class="box">
-          @if (filters().showNamedStars) {
-            <dba-ui-icon [def]="checkIcon" [size]="9" />
-          }
-        </span>
-        <span class="lbl">Named Stars</span>
-      </button>
-      <button
-        type="button"
-        class="check"
-        [class.is-on]="filters().showHDStars"
-        [attr.aria-pressed]="filters().showHDStars"
-        [dbaTooltip]="'Show Henry Draper (HD) catalogue stars, limited by the magnitude slider.'"
-        (click)="toggle('showHDStars')"
-      >
-        <span class="box">
-          @if (filters().showHDStars) {
-            <dba-ui-icon [def]="checkIcon" [size]="9" />
-          }
-        </span>
-        <span class="lbl">HD Stars</span>
-      </button>
-      <button
-        type="button"
-        class="check"
-        [class.is-on]="filters().showFieldStars"
-        [attr.aria-pressed]="filters().showFieldStars"
-        [dbaTooltip]="
-          'Show anonymous survey stars (for example Gaia), limited by the magnitude slider. They appear as small marks. Use Show labels beside this option to add their catalogue numbers.'
-        "
-        (click)="toggle('showFieldStars')"
-      >
-        <span class="box">
-          @if (filters().showFieldStars) {
-            <dba-ui-icon [def]="checkIcon" [size]="9" />
-          }
-        </span>
-        <span class="lbl">Field Stars</span>
-      </button>
+      @for (tile of starTiles; track tile.filter) {
+        <button
+          type="button"
+          class="check"
+          [class.is-on]="filters()[tile.filter]"
+          [attr.aria-pressed]="filters()[tile.filter]"
+          [dbaTooltip]="tile.tooltip"
+          (click)="toggle(tile.filter)"
+        >
+          <span class="box">
+            @if (filters()[tile.filter]) {
+              <dba-ui-icon [def]="checkIcon" [size]="9" />
+            }
+          </span>
+          <span class="lbl">{{ tile.label }}</span>
+        </button>
+      }
       <!-- Only offered while field stars are on the map. Its accessible name
            says which labels it means, since Display has its own "Show labels". -->
       @if (filters().showFieldStars) {

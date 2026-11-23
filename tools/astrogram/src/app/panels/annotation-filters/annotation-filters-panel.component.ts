@@ -14,6 +14,7 @@ import {
 } from '@db-astro-suite/ui';
 import {
   ANNOTATION_CATALOG_FILTER_TILES,
+  ANNOTATION_STAR_FILTER_TILES,
   ANNOTATION_TYPE_FILTER_TILES,
 } from '../../constants/annotation-filter-tiles.constants';
 import type { ColoredAnnotationKind } from '../../models/annotation-kind.model';
@@ -56,6 +57,9 @@ export class AnnotationFiltersPanelComponent {
   protected readonly starsIcon = starsIcon;
   /** Counter-clockwise rotate glyph rendered on the reset-colours button. */
   protected readonly rotateCcwIcon = rotateCcwIcon;
+
+  /** The star class tiles of the "Stars" section (the field star labels button follows them). */
+  protected readonly starTiles = ANNOTATION_STAR_FILTER_TILES;
 
   /** The plain catalogue tiles of the "Catalogs" section (Abell, with its swatch, follows them). */
   protected readonly catalogTiles = ANNOTATION_CATALOG_FILTER_TILES;

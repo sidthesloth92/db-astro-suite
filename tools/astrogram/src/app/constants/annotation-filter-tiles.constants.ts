@@ -3,6 +3,26 @@ import type {
   AnnotationTypeFilterTile,
 } from '../models/annotation-filter-tile.model';
 
+/** The star class tiles of the Filters panel's "Stars" section, in display order. */
+export const ANNOTATION_STAR_FILTER_TILES: readonly AnnotationFilterTile[] = [
+  {
+    filter: 'showNamedStars',
+    label: 'Named Stars',
+    tooltip: 'Show stars that have a proper name (e.g. Vega, Polaris).',
+  },
+  {
+    filter: 'showHDStars',
+    label: 'HD Stars',
+    tooltip: 'Show Henry Draper (HD) catalogue stars, limited by the magnitude slider.',
+  },
+  {
+    filter: 'showFieldStars',
+    label: 'Field Stars',
+    tooltip:
+      'Show anonymous survey stars (for example Gaia), limited by the magnitude slider. They appear as small marks. Use Show labels beside this option to add their catalogue numbers.',
+  },
+];
+
 /** The plain catalogue tiles of the Filters panel's "Catalogs" section, in display order. */
 export const ANNOTATION_CATALOG_FILTER_TILES: readonly AnnotationFilterTile[] = [
   { filter: 'showMessier', label: 'Messier', tooltip: 'Show Messier catalogue objects (M 1 to M 110).' },
