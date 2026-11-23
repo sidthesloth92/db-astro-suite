@@ -47,14 +47,15 @@ How it works:
 1. The upload is decoded with `sharp` to a greyscale working image (long side at most 2,500 px, never enlarged).
 2. A disc is masked around every catalogued star, larger for brighter stars.
 3. Each galaxy or quasar up to 120 px across is measured twice at its catalogued position: on its own aperture (half its size, at most 16 px, against an annulus outside the object) and on a 3 px core. Both compare the median brightness of the aperture with the median of the annulus. A median is used because the local catalogue only holds stars to magnitude 15: a fainter star that happens to lie in an aperture covers a minority of its pixels and barely moves the median, while the light of a galaxy does.
-4. The same statistic at 8,000 random positions of the picture (2,000 for each of four aperture radii) gives its empty-sky level: the median of those values plus four times their robust spread, never less than 3. Taking the bulk of the distribution keeps the threshold where empty sky is, however many random positions hold a faint star.
-5. An object is confirmed when either of its two measurements exceeds the threshold of its radius.
+4. A star-like object (a quasar, a compact galaxy) can be narrower than the core and leave its median where it was. For those the mean of the core counts as a third measurement, but only when the light is centred on the catalogued position: the brightest spot of the core has to lie within 1.5 px, or 2.5 arcseconds if that is more, of it.
+5. The same statistics at random positions of the picture (2,000 for each of four aperture radii, and 2,000 for the mean of the core) give its empty-sky level: the median of those values plus four times their robust spread, never less than 3. Taking the bulk of the distribution keeps the threshold where empty sky is, however many random positions hold a faint star.
+6. An object is confirmed when one of its measurements exceeds its threshold.
 
 Not measured, and returned as before with `visibility: null`: stars, nebulae and clusters; objects more than 120 px across (the main galaxy of a frame); an object with a catalogued star on it (its centre is masked, or a masked star lies within half its aperture radius); and an object with too few usable pixels around it, for example at the edge of the picture.
 
 The measurement runs in a worker thread and can never fail or hold up a solve: on an error or when the time limit passes, the objects are returned as usual with `visibility: null` and the status says why. Typical cost is 0.3 to 0.7 s per solve.
 
-Known limits: a confirmed object means there is light at its position, not that the light is the object. In a crowded star field a few percent of positions hold a faint star that the catalogue does not list, and an object that happens to lie there is confirmed. A star-like source narrower than the 3 px core (some quasars) can be missed.
+Known limits: a confirmed object means there is light at its position, not that the light is the object. In a crowded star field a few percent of positions hold a faint star that the catalogue does not list, and an object that happens to lie there is confirmed.
 
 Each solve event records `measure_status`, `measure_duration_ms`, `objects_measured` and `objects_confirmed`; the thresholds of the picture are in the `diagnostics` column.
 
