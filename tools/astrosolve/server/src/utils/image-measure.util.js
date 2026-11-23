@@ -41,6 +41,7 @@ import { buildStellarLocus, lightExtentSigma } from "./stellar-locus.util.js";
 /** @typedef {import("../models/image-measure.model.js").ObjectVisibility} ObjectVisibility */
 /** @typedef {import("../models/image-measure.model.js").SkyThreshold} SkyThreshold */
 /** @typedef {import("../models/image-measure.model.js").GlobularCluster} GlobularCluster */
+/** @typedef {import("../models/image-measure.model.js").StellarLocus} StellarLocus */
 
 /**
  * Measures the statistic at one position.
@@ -533,7 +534,7 @@ export function measureTargets(
  * the picture's stellar locus is reliable).
  *
  * @param {{ data: Float32Array, width: number, height: number }} picture
- * @param {() => import("../models/image-measure.model.js").StellarLocus} stellarLocus - Locus of the picture
+ * @param {() => StellarLocus} stellarLocus - Locus of the picture
  * @param {ReadonlyArray<GlobularCluster>} globulars
  * @param {MeasureTarget} target
  * @returns {boolean}

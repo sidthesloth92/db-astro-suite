@@ -15,7 +15,6 @@ import { POINT_SOURCE } from "../constants/image-measure.constants.js";
 import { medianInPlace } from "./order-statistics.util.js";
 
 /** @typedef {import("../models/image-measure.model.js").StellarLocus} StellarLocus */
-/** @typedef {import("../models/image-measure.model.js").StellarLocusBin} StellarLocusBin */
 /** @typedef {import("../models/image-measure.model.js").SourceSize} SourceSize */
 
 /**
