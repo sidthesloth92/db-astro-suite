@@ -1,6 +1,8 @@
 import { CatalogObject } from "../models/solve.model.js";
 import {
   CATALOG_FLAG,
+  CATALOG_LABEL_PRIORITY,
+  GALAXY_SURVEY_CATALOGS,
   STAR_TYPES,
   STAR_COINCIDENCE_DEG,
   DSO_MERGE_BASE_DEG,
@@ -89,6 +91,25 @@ function mergeFlags(rep, distanceSource) {
 }
 
 /**
+ * Tells whether a member makes a better representative of its cluster than
+ * another: the one with the more recognisable designation, and between two
+ * equally good designations the one of the catalogue with the higher label
+ * priority. The second rule matters when two catalogues list an object under
+ * the same name: the planetary nebula catalogue also calls the Helix
+ * `NGC 7293`, and the object must stay an `NGC/IC` one.
+ *
+ * @param {CatalogObject} candidate
+ * @param {CatalogObject} best
+ * @returns {boolean} True when the candidate should replace the current best
+ */
+function outranks(candidate, best) {
+  const rank = rankDesignation(candidate.name, candidate.catalog);
+  const bestRank = rankDesignation(best.name, best.catalog);
+  if (rank !== bestRank) return rank > bestRank;
+  return (CATALOG_LABEL_PRIORITY[candidate.catalog] ?? 0) > (CATALOG_LABEL_PRIORITY[best.catalog] ?? 0);
+}
+
+/**
  * Constructs one display object from a cluster of member designations that all
  * refer to the SAME physical object. The primary name/type/position come from
  * the best-ranked member (the most human-readable designation); `commonName`,
@@ -104,14 +125,7 @@ function mergeFlags(rep, distanceSource) {
  * @returns {CatalogObject}
  */
 function buildSurvivor(members) {
-  const rep = members.reduce(
-    (best, m) =>
-      rankDesignation(m.name, m.catalog) >
-      rankDesignation(best.name, best.catalog)
-        ? m
-        : best,
-    members[0],
-  );
+  const rep = members.reduce((best, m) => (outranks(m, best) ? m : best), members[0]);
   const pick = (select) => {
     for (const m of members) {
       const v = select(m);
@@ -159,6 +173,11 @@ function buildSurvivor(members) {
  * (which can be several arcsec apart) still merge, without a large galaxy
  * swallowing a small distinct neighbour.
  *
+ * A survey galaxy without a size (a GLADE+ or faint HyperLEDA row) only ever
+ * gets the floor. The surveys list millions of them, so the ones that fall
+ * inside a large galaxy or a compact group are other galaxies seen through
+ * or beside it, not second names of it.
+ *
  * @param {CatalogObject} a
  * @param {CatalogObject} b
  * @returns {number}
@@ -166,6 +185,8 @@ function buildSurvivor(members) {
 function dsoMergeRadius(a, b) {
   const sa = a.sizeArcmin ?? 0;
   const sb = b.sizeArcmin ?? 0;
+  const sizelessSurveyRow = (o, size) => size <= 0 && GALAXY_SURVEY_CATALOGS.includes(o.catalog);
+  if (sizelessSurveyRow(a, sa) || sizelessSurveyRow(b, sb)) return DSO_MERGE_BASE_DEG;
   // Both sized → use the SMALLER diameter so a big galaxy cannot swallow a small
   // distinct neighbour. Only one sized (the other a sizeless SIMBAD row) → use
   // the known size, so a sizeless cross-ID still merges across catalogue jitter
