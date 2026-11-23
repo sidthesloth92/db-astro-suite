@@ -1,9 +1,10 @@
-import type { ImageAnnotation } from '../models/annotation.models';
+import type { AnnotationAlias, ImageAnnotation } from '../models/annotation.models';
 import type { SolveProjection } from '../models/solve-projection.model';
 import type { CatalogObject } from '../services/models/astrosolve.response';
 import { parseDistanceMethod } from './distance-method.util';
 import { shortenCoordinateDesignation } from './survey-designation.util';
 import {
+  COMMON_NAME_SEPARATOR,
   MAX_ANNOTATION_RADIUS_IMAGE_FRACTION,
   MIN_ANNOTATION_RADIUS_PX,
 } from './solve-annotation.constants';
@@ -51,19 +52,55 @@ function resolvePosition(
   };
 }
 
+/** The names of a catalogue common name, which can list several separated by commas. */
+function splitCommonName(raw: string | null | undefined): string[] {
+  return (raw ?? '')
+    .split(COMMON_NAME_SEPARATOR)
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0);
+}
+
+/**
+ * The aliases of an object plus the extra names of its common name, as chips
+ * the user can pick from. A name already listed (any letter case), or the one
+ * drawn as the label, is not added again.
+ */
+function withExtraNames(
+  aliases: AnnotationAlias[] | undefined,
+  label: string,
+  extraNames: readonly string[],
+): AnnotationAlias[] | undefined {
+  if (extraNames.length === 0) {
+    return aliases;
+  }
+  const seen = new Set([label, ...(aliases ?? []).map((alias) => alias.name)].map((n) => n.toLowerCase()));
+  const extra: AnnotationAlias[] = [];
+  for (const name of extraNames) {
+    if (!seen.has(name.toLowerCase())) {
+      seen.add(name.toLowerCase());
+      extra.push({ name });
+    }
+  }
+  return [...(aliases ?? []), ...extra];
+}
+
 /** Maps one solved object to an annotation, or `null` when it cannot be placed on the image. */
 function mapSolveObject(object: CatalogObject, projection: SolveProjection): ImageAnnotation | null {
   const position = resolvePosition(object, projection);
   if (!position) {
     return null;
   }
+  // A common name can list several names: the first is drawn, the others
+  // become name chips the user can pick instead.
+  const [commonName, ...otherNames] = splitCommonName(object.commonName);
+  // Prefer a friendly common name, else the best designation (aliases
+  // arrive best-first from the backend), falling back to the raw name.
+  const label = commonName || object.aliases?.[0]?.name || object.name;
   return {
     id: object.entryId || object.name,
-    // Prefer a friendly common name, else the best designation (aliases
-    // arrive best-first from the backend), falling back to the raw name.
-    label: object.commonName?.trim() || object.aliases?.[0]?.name || object.name,
+    label,
     name: object.name,
-    commonName: object.commonName,
+    commonName,
     ...position,
     radiusDb: resolveRadius(object, projection),
     visible: true,
@@ -79,12 +116,16 @@ function mapSolveObject(object: CatalogObject, projection: SolveProjection): Ima
     sizeArcmin: object.sizeArcmin && object.sizeArcmin > 0 ? object.sizeArcmin : undefined,
     // Null or absent visibility means the server did not measure the object.
     isDetected: object.visibility?.confirmed ?? undefined,
-    aliases: object.aliases?.map((alias) => ({
-      name: alias.name,
-      catalog: alias.catalog,
-      type: alias.type,
-      magnitude: alias.magnitude,
-    })),
+    aliases: withExtraNames(
+      object.aliases?.map((alias) => ({
+        name: alias.name,
+        catalog: alias.catalog,
+        type: alias.type,
+        magnitude: alias.magnitude,
+      })),
+      label,
+      otherNames,
+    ),
     categories: object.categories,
   };
 }
