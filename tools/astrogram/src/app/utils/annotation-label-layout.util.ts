@@ -1,11 +1,10 @@
-import type { AnnotationDataLine } from '../models/annotation-data-line.model';
+import type { LabelLayoutInput } from '../models/annotation-label-layout-input.model';
 import type {
   AnnotationLabelPlacement,
   AnnotationPoint,
 } from '../models/annotation-label-placement.model';
-import type { AnnotationLabelStyle } from '../models/annotation-label-style.types';
-import type { AnnotationLabelTier } from '../models/annotation-label-tier.types';
 import {
+  CALLOUT_DIAGONAL,
   CALLOUT_LEADER_PX,
   CALLOUT_LEADER_START_GAP_PX,
   LABEL_BOTTOM_EDGE_PERCENT,
@@ -17,37 +16,6 @@ import {
   SIGNAL_STATS_HEIGHT_EM,
   SUBTITLE_HEIGHT_EM,
 } from './annotation-label-layout.constants';
-
-/** Everything the placement of one label depends on. */
-export interface LabelLayoutInput {
-  /** The label style. */
-  readonly style: AnnotationLabelStyle;
-  /** The label's importance tier. */
-  readonly tier: AnnotationLabelTier;
-  /** The name as drawn. */
-  readonly name: string;
-  /** The target subtitle, when drawn. */
-  readonly subtitle: string | null;
-  /** The data line, when drawn. */
-  readonly dataLine: AnnotationDataLine | null;
-  /** The label's font size in px, tier applied. */
-  readonly fontPx: number;
-  /** Radius of the marker, px. */
-  readonly radius: number;
-  /** How far beyond the radius the marker is drawn, px (the Signal brackets). */
-  readonly markMargin: number;
-  /** Centre of the marker, as a percentage of the image width. */
-  readonly xPercent: number;
-  /** Centre of the marker, as a percentage of the image height. */
-  readonly yPercent: number;
-  /** Image width in px, or 0 when unknown. */
-  readonly imageWidth: number;
-  /** Image height in px, or 0 when unknown. */
-  readonly imageHeight: number;
-}
-
-/** Cosine of 45 degrees: the Callout leader leaves the ring on the diagonal. */
-const DIAGONAL = Math.SQRT1_2;
 
 /** Rounds a px value to one decimal for the inline styles. */
 function px(value: number): string {
@@ -103,17 +71,17 @@ function placeCallout(input: LabelLayoutInput): AnnotationLabelPlacement {
 
   let isLeft = input.xPercent > 100 - LABEL_SIDE_EDGE_PERCENT;
   if (input.imageWidth > 0) {
-    const roomRight = input.imageWidth - margin - (cx + end * DIAGONAL);
-    const roomLeft = cx - end * DIAGONAL - margin;
+    const roomRight = input.imageWidth - margin - (cx + end * CALLOUT_DIAGONAL);
+    const roomLeft = cx - end * CALLOUT_DIAGONAL - margin;
     isLeft = roomRight < width && roomLeft > roomRight;
   }
   let isDown = input.yPercent < LABEL_SIDE_EDGE_PERCENT;
   if (input.imageHeight > 0) {
-    isDown = cy - end * DIAGONAL - height * 0.55 < margin;
+    isDown = cy - end * CALLOUT_DIAGONAL - height * 0.55 < margin;
   }
 
-  const sx = isLeft ? -DIAGONAL : DIAGONAL;
-  const sy = isDown ? DIAGONAL : -DIAGONAL;
+  const sx = isLeft ? -CALLOUT_DIAGONAL : CALLOUT_DIAGONAL;
+  const sy = isDown ? CALLOUT_DIAGONAL : -CALLOUT_DIAGONAL;
   const from: AnnotationPoint = { x: sx * start, y: sy * start };
   const to: AnnotationPoint = { x: sx * end, y: sy * end };
   return {

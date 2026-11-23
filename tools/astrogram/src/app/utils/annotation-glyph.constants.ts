@@ -39,8 +39,10 @@ export const FIELD_STAR_BRACKET_MARGIN_PX = 3;
 /** Leg length of a Signal bracket, as a fraction of the square's half-size. */
 export const BRACKET_LEG_RATIO = 0.4;
 
-/** Shortest and longest Signal bracket leg, in px. */
+/** Shortest Signal bracket leg, in px. */
 export const BRACKET_LEG_MIN_PX = 5;
+
+/** Longest Signal bracket leg, in px. */
 export const BRACKET_LEG_MAX_PX = 20;
 
 /** Shortest bracket leg of a field star, in px. */

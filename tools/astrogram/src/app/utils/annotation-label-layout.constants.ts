@@ -1,4 +1,5 @@
 import type { AnnotationLabelStyle } from '../models/annotation-label-style.types';
+import type { LabelMetrics } from '../models/annotation-label-metrics.model';
 import type { AnnotationLabelTier } from '../models/annotation-label-tier.types';
 
 /** Root font size the label `rem` sizes resolve against, in px. */
@@ -26,23 +27,11 @@ export const CALLOUT_LEADER_PX: Readonly<Record<AnnotationLabelTier, number>> = 
   faint: 16,
 };
 
+/** Cosine of 45 degrees: the Callout leader leaves the ring on the diagonal. */
+export const CALLOUT_DIAGONAL = Math.SQRT1_2;
+
 /** The Callout leader starts this far outside the ring, in px. */
 export const CALLOUT_LEADER_START_GAP_PX = 2;
-
-/**
- * Rough size of a label, in em of its font size, used only to keep labels
- * inside the image: average width of one character of the name and of the
- * data line, fixed width (padding, icon), and the height of the name row and
- * of the data row. Generous, since a label clipped at the edge is worse than
- * one moved a little early.
- */
-export interface LabelMetrics {
-  readonly nameCharEm: number;
-  readonly dataCharEm: number;
-  readonly fixedWidthEm: number;
-  readonly nameHeightEm: number;
-  readonly dataHeightEm: number;
-}
 
 /** Label size estimate of each style (see `LabelMetrics`). */
 export const LABEL_METRICS: Readonly<Record<AnnotationLabelStyle, LabelMetrics>> = {

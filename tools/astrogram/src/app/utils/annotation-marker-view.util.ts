@@ -1,12 +1,10 @@
 import { DEFAULT_ANNOTATION_LABEL_STYLE } from '../constants/annotation-label-style.constants';
-import type { AnnotationDataLine } from '../models/annotation-data-line.model';
 import type { AnnotationKind } from '../models/annotation-kind.model';
 import type { AnnotationLabelStyle } from '../models/annotation-label-style.types';
-import type { AnnotationLabelTier } from '../models/annotation-label-tier.types';
 import type { AnnotationLabelIcon } from '../models/annotation-label-view.model';
+import type { MarkerViewInput } from '../models/annotation-marker-view-input.model';
 import type { AnnotationMarkerView } from '../models/annotation-marker-view.model';
 import type { GlobalAnnotationSettings } from '../models/annotation-settings.models';
-import type { ImageAnnotation } from '../models/annotation.models';
 import { LABEL_ICON_GLYPH_RADIUS, LABEL_ICON_HALF } from './annotation-glyph.constants';
 import { buildKindGlyph } from './annotation-glyph.util';
 import {
@@ -23,32 +21,6 @@ import { isAnonymousStar, resolveAnnotationRadius } from './annotation-star.util
 import { resolveAnnotationSubtitle } from './annotation-subtitle.util';
 import { withHexAlpha } from './hex-color.util';
 import { isLightColor } from './light-color.util';
-
-/** Everything one marker of the map is drawn from. */
-export interface MarkerViewInput {
-  /** The annotation. */
-  readonly annotation: ImageAnnotation;
-  /** Its kind, from `classifyAnnotationKind`. */
-  readonly kind: AnnotationKind;
-  /** Its importance tier (`'notable'` while labels are not sized by importance). */
-  readonly tier: AnnotationLabelTier;
-  /** Whether its label is drawn. */
-  readonly showLabel: boolean;
-  /** The text of its label, as drawn on the map. */
-  readonly label: string;
-  /** Its data line, or null when none is drawn. */
-  readonly dataLine: AnnotationDataLine | null;
-  /** Its resolved marker colour, plain hex. */
-  readonly ringColor: string;
-  /** Its resolved label colour, plain hex. */
-  readonly textColor: string;
-  /** The global annotation settings. */
-  readonly settings: GlobalAnnotationSettings;
-  /** Image width in px, or 0 when unknown. */
-  readonly imageWidth: number;
-  /** Image height in px, or 0 when unknown. */
-  readonly imageHeight: number;
-}
 
 /**
  * The label style to draw, falling back to the default for a settings object

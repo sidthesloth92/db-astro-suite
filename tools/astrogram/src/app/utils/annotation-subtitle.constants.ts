@@ -3,12 +3,22 @@
  * and in Signal's large card (see `resolveAnnotationSubtitle`).
  */
 
-/** Galaxy subtitles by the start of the morphology (Hubble type). */
+/** Subtitle of a galaxy whose morphology starts with `S0`. */
 export const LENTICULAR_GALAXY = 'Lenticular galaxy';
+
+/** Subtitle of a galaxy whose morphology starts with `SB`. */
 export const BARRED_SPIRAL_GALAXY = 'Barred spiral galaxy';
+
+/** Subtitle of a galaxy whose morphology starts with any other `S`. */
 export const SPIRAL_GALAXY = 'Spiral galaxy';
+
+/** Subtitle of a galaxy whose morphology starts with `E`. */
 export const ELLIPTICAL_GALAXY = 'Elliptical galaxy';
+
+/** Subtitle of a galaxy whose morphology starts with `I`. */
 export const IRREGULAR_GALAXY = 'Irregular galaxy';
+
+/** Subtitle of a galaxy whose morphology starts with a lower-case `d` (dE, dSph). */
 export const DWARF_GALAXY = 'Dwarf galaxy';
 
 /** Subtitle of a galaxy whose morphology is unknown or unrecognised. */
