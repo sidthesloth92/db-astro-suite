@@ -20,6 +20,8 @@ export interface LabelLayoutInput {
   readonly radius: number;
   /** How far beyond the radius the marker is drawn, px (the Signal brackets). */
   readonly markMargin: number;
+  /** Stroke width of the marker, px: half of it lies outside the drawn line. */
+  readonly strokeWidth: number;
   /** Centre of the marker, as a percentage of the image width. */
   readonly xPercent: number;
   /** Centre of the marker, as a percentage of the image height. */

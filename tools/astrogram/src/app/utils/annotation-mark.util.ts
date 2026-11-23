@@ -80,11 +80,10 @@ function markOpacity(input: MarkInput): number {
  * @param input The marker to draw.
  */
 export function buildAnnotationMark(input: MarkInput): AnnotationMarkView {
-  const paths = markPaths(input);
   const leader = input.leader;
-  if (leader) {
-    paths.push(buildLeaderGlyph(leader.from, leader.to, LEADER_WIDTH_PX));
-  }
+  const paths = leader
+    ? [...markPaths(input), buildLeaderGlyph(leader.from, leader.to, LEADER_WIDTH_PX)]
+    : markPaths(input);
   const margin = resolveMarkMargin(input.style, input.isFieldStar);
   const shapeReach = (input.radius + margin) * (input.style === 'signal' ? Math.SQRT2 : 1);
   const leaderReach = leader ? Math.hypot(leader.to.x, leader.to.y) : 0;

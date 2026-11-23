@@ -68,6 +68,7 @@ export function buildAnnotationMarkerView(input: MarkerViewInput): AnnotationMar
       : null;
 
   const fontRem = own.fontSize ?? settings.fontSize * LABEL_TIER_SCALE[tier];
+  const thickness = own.thickness ?? settings.thickness;
   const placement = input.showLabel
     ? resolveLabelPlacement({
         style,
@@ -78,6 +79,7 @@ export function buildAnnotationMarkerView(input: MarkerViewInput): AnnotationMar
         fontPx: fontRem * ROOT_FONT_SIZE_PX,
         radius,
         markMargin: resolveMarkMargin(style, isFieldStar),
+        strokeWidth: thickness,
         xPercent: annotation.xPercent,
         yPercent: annotation.yPercent,
         imageWidth: input.imageWidth,
@@ -91,7 +93,7 @@ export function buildAnnotationMarkerView(input: MarkerViewInput): AnnotationMar
     radius,
     tier,
     isFieldStar,
-    thickness: own.thickness ?? settings.thickness,
+    thickness,
     opacity: own.opacity ?? settings.circleOpacity,
     leader: placement?.leader ?? null,
   });

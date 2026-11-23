@@ -107,9 +107,12 @@ export function resolveLabelPlacement(input: LabelLayoutInput): AnnotationLabelP
     return placeCallout(input);
   }
   // A Signal card sits just past its brackets; every other label keeps the
-  // usual gap from the ring or symbol.
+  // usual gap from the ring or symbol. Half the stroke lies outside the line,
+  // so a thick stroke never touches the label.
   const gap =
-    input.markMargin + (input.style === 'signal' ? SIGNAL_CARD_GAP_PX : LABEL_GAP_PX);
+    input.markMargin +
+    input.strokeWidth / 2 +
+    (input.style === 'signal' ? SIGNAL_CARD_GAP_PX : LABEL_GAP_PX);
   const isNearBottom = input.yPercent > LABEL_BOTTOM_EDGE_PERCENT;
   if (!isNearBottom && input.xPercent < LABEL_SIDE_EDGE_PERCENT) {
     return { className: 'label-right', align: 'start', style: { '--ann-gap': px(gap) }, leader: null };
