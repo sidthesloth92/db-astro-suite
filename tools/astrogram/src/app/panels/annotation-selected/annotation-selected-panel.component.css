@@ -265,14 +265,15 @@
   color: var(--db-color-text-dim);
 }
 
-/* Why a value is missing: one muted line under it. */
+/* Why a value is missing: one muted line under it. Dim rather than faint, so
+   the small text keeps enough contrast to read (same tone as .fact-note). */
 .fact-reason {
   display: block;
   margin-top: 2px;
   font-weight: 400;
   font-size: 10.5px;
   line-height: 1.35;
-  color: var(--db-color-text-faint);
+  color: var(--db-color-text-dim);
 }
 
 /* Selectable name chip — click fills the label; active = current label.
