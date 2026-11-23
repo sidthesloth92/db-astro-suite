@@ -19,12 +19,14 @@ import {
 import type { CardThemeAccents, CardThemeId } from '../models/card-theme.model';
 import { buildKindStyles } from '../utils/annotation-kind.util';
 import { AnnotationPaletteService } from './annotation-palette.service';
+import { AnnotationStyleColorsService } from './annotation-style-colors.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class CardDataService {
   private readonly annotationPalette = inject(AnnotationPaletteService);
+  private readonly styleColors = inject(AnnotationStyleColorsService);
 
   readonly cardData = signal<CardData>({
     title: 'NGC 2237 - Rosette Nebula',
@@ -90,17 +92,32 @@ export class CardDataService {
 
   /**
    * Returns the Stellar map to its starting state: no image or objects, and
-   * the default filters, display and style settings and type colours, with
-   * nothing selected. Settings shared with the Infographics card (preview
-   * size, export format) are left as they are.
+   * the default filters, display and style settings, with nothing selected.
+   * The chosen label style and "Size labels by importance" are kept, and the
+   * colours go back to that style's starting colours, as if it had just been
+   * picked. Settings shared with the Infographics card (preview size, export
+   * format) are left as they are.
    */
   resetStellarMap(): void {
+    const { labelStyle, sizeLabelsByImportance } = this.stellarMapData().globalAnnotationSettings;
     this.selectedAnnotationId.set(null);
-    this.stellarMapData.set(this.createStellarMapDefaults());
+    this.stellarMapData.set(this.createStellarMapDefaults(labelStyle, sizeLabelsByImportance));
   }
 
-  /** A fresh Stellar map document with every option at its default (new objects each call). */
-  private createStellarMapDefaults(): StellarMapData {
+  /**
+   * A fresh Stellar map document with every option at its default (new
+   * objects each call), drawn in the given label style with its starting
+   * colours.
+   *
+   * @param labelStyle The label style to start with.
+   * @param sizeLabelsByImportance Whether labels are sized by importance.
+   */
+  private createStellarMapDefaults(
+    labelStyle: AnnotationLabelStyle = DEFAULT_GLOBAL_ANNOTATION_SETTINGS.labelStyle,
+    sizeLabelsByImportance: boolean = DEFAULT_GLOBAL_ANNOTATION_SETTINGS.sizeLabelsByImportance,
+  ): StellarMapData {
+    // A token that cannot be read starts on the default global colour instead.
+    const colors = this.styleColors.startingColors(labelStyle, DEFAULT_GLOBAL_ANNOTATION_SETTINGS);
     return {
       backgroundImage: null,
       rawFile: null,
@@ -110,16 +127,35 @@ export class CardDataService {
       aspectRatio: 'auto',
       annotations: [],
       filters: { ...DEFAULT_ANNOTATION_FILTERS },
-      globalAnnotationSettings: { ...DEFAULT_GLOBAL_ANNOTATION_SETTINGS },
-      // Seeded from the theme palette. Any kind whose token cannot be read
-      // starts on the global annotation colour instead.
-      kindStyles: this.annotationPalette.kindStyles(DEFAULT_GLOBAL_ANNOTATION_SETTINGS),
+      globalAnnotationSettings: {
+        ...DEFAULT_GLOBAL_ANNOTATION_SETTINGS,
+        labelStyle,
+        sizeLabelsByImportance,
+        color: colors.global.color,
+        labelColor: colors.global.labelColor,
+      },
+      kindStyles: colors.kindStyles,
     };
   }
 
-  /** Switches every label on the map to another label style. */
+  /**
+   * Switches every label on the map to another label style and writes that
+   * style's starting colours into the global and type colours, the way
+   * picking a card theme sets its accent. Colours an object has of its own
+   * are kept, and later edits to any colour still win.
+   */
   setLabelStyle(style: AnnotationLabelStyle): void {
-    this.updateGlobalAnnotationSettings({ labelStyle: style });
+    const colors = this.styleColors.startingColors(style, DEFAULT_GLOBAL_ANNOTATION_SETTINGS);
+    this.stellarMapData.update((d) => ({
+      ...d,
+      globalAnnotationSettings: {
+        ...d.globalAnnotationSettings,
+        labelStyle: style,
+        color: colors.global.color,
+        labelColor: colors.global.labelColor,
+      },
+      kindStyles: colors.kindStyles,
+    }));
   }
 
   updateGlobalAnnotationSettings(patch: Partial<GlobalAnnotationSettings>) {

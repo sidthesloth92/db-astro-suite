@@ -36,6 +36,9 @@ describe('AnnotationStylePanelComponent', () => {
       ],
     }).compileComponents();
     svc = TestBed.inject(CardDataService);
+    // A label style that colours by type, so every type starts on its own
+    // test palette colour (the default style gives every type one colour).
+    svc.setLabelStyle('signal');
   });
 
   it('updates circle colour', () => {

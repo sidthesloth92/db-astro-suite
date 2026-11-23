@@ -304,16 +304,19 @@ describe('CardDataService kind colours', () => {
       providers: [{ provide: AnnotationPaletteService, useValue: palette }],
     });
     service = TestBed.inject(CardDataService);
+    // A label style that colours by type, so every kind takes its palette
+    // colour (the default style gives every kind one colour).
+    service.setLabelStyle('signal');
   });
 
-  it('should seed a ring and label colour for every kind from the palette', () => {
+  it('should take a ring and label colour for every kind from the palette in a style that colours by type', () => {
     const styles = service.stellarMapData().kindStyles;
     for (const kind of KINDS) {
       expect(styles[kind]).toEqual({ color: paletteColor(kind), labelColor: paletteColor(kind) });
     }
   });
 
-  it('should seed with the default global colours as the fallback for unreadable tokens', () => {
+  it('should ask the palette with the default global colours as the fallback for unreadable tokens', () => {
     expect(palette.kindStyles).toHaveBeenCalledOnceWith(DEFAULT_GLOBAL_ANNOTATION_SETTINGS);
   });
 
