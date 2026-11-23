@@ -15,10 +15,6 @@ import {
 import type { ColoredAnnotationKind } from '../../models/annotation-kind.model';
 import type { BooleanAnnotationFilterKey } from '../../models/card-data.model';
 import { CardDataService } from '../../services/card-data.service';
-import {
-  MAX_STAR_MAGNITUDE_LIMIT,
-  STAR_MAGNITUDE_LIMIT_STEP,
-} from '../../utils/annotation-visibility.constants';
 
 /**
  * Inspector panel that drives annotation filters: which catalogs +
@@ -56,11 +52,6 @@ export class AnnotationFiltersPanelComponent {
   protected readonly starsIcon = starsIcon;
   /** Counter-clockwise rotate glyph rendered on the reset-colours button. */
   protected readonly rotateCcwIcon = rotateCcwIcon;
-
-  /** Faintest magnitude the "Max magnitude" slider reaches. */
-  protected readonly maxMagnitudeLimit = MAX_STAR_MAGNITUDE_LIMIT;
-  /** Step of the "Max magnitude" slider. */
-  protected readonly magnitudeLimitStep = STAR_MAGNITUDE_LIMIT_STEP;
 
   /** Current filter state used by the template. */
   readonly filters = computed(() => this.mapData().filters);

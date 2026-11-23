@@ -178,8 +178,8 @@
       <dba-ui-micro-slider
         [value]="filters().maxStarMagnitude"
         [min]="0"
-        [max]="maxMagnitudeLimit"
-        [step]="magnitudeLimitStep"
+        [max]="15"
+        [step]="0.5"
         (valueChange)="setMaxMagnitude($event)"
       />
       <div class="mag-legend">
