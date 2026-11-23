@@ -163,6 +163,7 @@ const DEEP_SURVEY_GALAXY: ImageAnnotation = {
   yPercent: 35,
   radiusDb: 10,
   label: '2MASX J14030580+5414503',
+  mapLabel: '2MASX J1403+5414',
   name: '2MASX J14030580+5414503',
   visible: true,
   source: 'local',

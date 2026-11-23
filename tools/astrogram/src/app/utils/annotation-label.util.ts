@@ -2,7 +2,6 @@ import type { AnnotationKind } from '../models/annotation-kind.model';
 import type { GlobalAnnotationSettings } from '../models/annotation-settings.models';
 import type { ImageAnnotation } from '../models/annotation.models';
 import { isAnonymousStar } from './annotation-star.util';
-import { shortenCoordinateDesignation } from './survey-designation.util';
 
 /**
  * Resolves whether an annotation's text label is drawn. The one place the
@@ -45,14 +44,15 @@ export function resolveAnnotationShowLabel(
 
 /**
  * Text drawn as an annotation's label on the map (and so in the exported
- * image). A label the user chose is drawn in full. The catalogue label is
- * drawn as it is, except that a coordinate-style survey name is shortened
- * (`2MASX J14030580+5414503` becomes `2MASX J1403+5414`), since the full name
- * is too long for the map. The detail pane and the name chips keep the full
- * name.
+ * image). A label the user chose is drawn in full. Otherwise the short map
+ * label the solve gave a coordinate-style survey name is drawn
+ * (`2MASX J1403+5414` for `2MASX J14030580+5414503`), since the full name is
+ * too long for the map; it is only set when unique within the solve. Any
+ * other catalogue label is drawn as it is. The detail pane and the name chips
+ * keep the full name.
  *
  * @param annotation The annotation to label.
  */
 export function resolveAnnotationMapLabel(annotation: ImageAnnotation): string {
-  return annotation.style?.customLabel || shortenCoordinateDesignation(annotation.label);
+  return annotation.style?.customLabel || annotation.mapLabel || annotation.label;
 }

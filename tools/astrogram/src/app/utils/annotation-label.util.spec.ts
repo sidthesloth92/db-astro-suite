@@ -346,11 +346,12 @@ describe('resolveAnnotationMapLabel', () => {
     ...GALAXY,
     id: 'glade-1',
     label: '2MASX J14030580+5414503',
+    mapLabel: '2MASX J1403+5414',
     name: '2MASX J14030580+5414503',
     catalog: 'GLADE',
   };
 
-  it('should shorten a coordinate-style survey name', () => {
+  it('should draw the short label the solve gave a coordinate-style survey name', () => {
     expect(resolveAnnotationMapLabel(SURVEY_GALAXY)).toBe('2MASX J1403+5414');
   });
 

@@ -18,6 +18,13 @@ export interface ImageAnnotation {
   yPercent: number; // Relative to *original* uncropped image height (0-100)
   radiusDb: number; // Size derived from local DB or SIMBAD (arcmin -> pixels based on WCS scale)
   label: string; // E.g., "M 42" or "Orion Nebula"
+  /**
+   * Shorter text drawn on the map in place of `label`: set by the solve
+   * mapping when the label is a coordinate-style survey name (for example
+   * `2MASX J1403+5414` for `2MASX J14030580+5414503`) and no other object of
+   * the same solve would be drawn with the same text. Absent otherwise.
+   */
+  mapLabel?: string;
   visible: boolean; // Governed by UI filters
   source?: 'local' | 'simbad' | 'custom';
   catalog?: string; // 'M', 'C', 'NGC/IC', 'Sh2', 'ACO', 'HD', 'Star', etc.
