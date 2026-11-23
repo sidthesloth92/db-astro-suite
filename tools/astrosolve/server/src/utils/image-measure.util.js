@@ -9,14 +9,18 @@
  * annulus, in units of the noise of that median. A median is used because the
  * local catalogue only knows the brighter stars: a fainter star that happens
  * to lie in an aperture covers a minority of its pixels and barely moves the
- * median, while the light of a galaxy does. Each object is measured twice, on
- * its catalogued aperture and on a small core at its centre, and is confirmed
- * when either stands out. The same statistic at random positions of the
- * picture gives the level empty sky reaches.
+ * median, while the light of a galaxy does. Each object is measured on its
+ * catalogued aperture and on a small core at its centre, and is confirmed
+ * when either stands out. A star-like object narrower than the core is
+ * caught by the mean of the core instead, provided its light is centred on
+ * the catalogued position. The same statistics at random positions of the
+ * picture give the level empty sky reaches.
  */
 
 import {
   APERTURE,
+  APERTURE_ESTIMATOR,
+  COMPACT_SOURCE,
   EMPTY_SKY,
   STAR_MASK,
   STAR_ON_OBJECT,
@@ -150,13 +154,16 @@ export function buildStarMask(width, height, stars, arcsecPerPixel) {
  *    deviation (with a floor);
  *  - the result is `(median(aperture) - sky) / (1.2533 sigma / sqrt(n))`,
  *    where n is the number of independent noise samples in the aperture and
- *    1.2533 the noise of a median relative to a mean.
+ *    1.2533 the noise of a median relative to a mean. With the mean
+ *    estimator it is `(mean(aperture) - sky) / (sigma / sqrt(n))`.
  *
  * @param {MeasureImage} image
+ * @param {string} [estimator] - One of APERTURE_ESTIMATOR; the median by default
  * @returns {ApertureMeter}
  */
-export function createApertureMeter(image) {
+export function createApertureMeter(image, estimator = APERTURE_ESTIMATOR.MEDIAN) {
   const { data, mask, width, height } = image;
+  const useMean = estimator === APERTURE_ESTIMATOR.MEAN;
   let annulus = new Float32Array(0);
   let aperture = new Float32Array(0);
 
@@ -217,9 +224,55 @@ export function createApertureMeter(image) {
       1,
       apertureCount / APERTURE.PIXELS_PER_INDEPENDENT_SAMPLE,
     );
-    const noise = (APERTURE.MEDIAN_NOISE_FACTOR * sigma) / Math.sqrt(independentSamples);
-    return (medianInPlace(aperture, apertureCount) - sky) / noise;
+    const noise = sigma / Math.sqrt(independentSamples);
+    if (useMean) {
+      let sum = 0;
+      for (let i = 0; i < apertureCount; i += 1) sum += aperture[i];
+      return (sum / apertureCount - sky) / noise;
+    }
+    return (
+      (medianInPlace(aperture, apertureCount) - sky) / (APERTURE.MEDIAN_NOISE_FACTOR * noise)
+    );
   };
+}
+
+/**
+ * Distance from a position to the brightest spot near it: the unmasked pixel
+ * within `reachPx` whose 3 x 3 neighbourhood has the highest mean. Light that
+ * belongs to an object is centred on its catalogued position; a star that
+ * merely falls inside the aperture is not.
+ *
+ * @param {MeasureImage} image
+ * @param {number} x - Position along X (working pixels)
+ * @param {number} y - Position along Y (working pixels)
+ * @param {number} reachPx - Radius searched around the position
+ * @returns {number} The distance in pixels, or Infinity when no pixel could be examined
+ */
+export function brightestSpotOffsetPx(image, x, y, reachPx) {
+  const { data, mask, width, height } = image;
+  const reachSquared = reachPx * reachPx;
+  let best = -Infinity;
+  let offsetSquared = Infinity;
+  const y0 = Math.max(1, Math.ceil(y - reachPx));
+  const y1 = Math.min(height - 2, Math.floor(y + reachPx));
+  const x0 = Math.max(1, Math.ceil(x - reachPx));
+  const x1 = Math.min(width - 2, Math.floor(x + reachPx));
+  for (let py = y0; py <= y1; py += 1) {
+    for (let px = x0; px <= x1; px += 1) {
+      const distanceSquared = (px - x) ** 2 + (py - y) ** 2;
+      if (distanceSquared > reachSquared || mask[py * width + px] !== 0) continue;
+      let sum = 0;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const row = (py + dy) * width + px;
+        sum += data[row - 1] + data[row] + data[row + 1];
+      }
+      if (sum > best) {
+        best = sum;
+        offsetSquared = distanceSquared;
+      }
+    }
+  }
+  return Math.sqrt(offsetSquared);
 }
 
 /**
@@ -235,13 +288,15 @@ export function createApertureMeter(image) {
  * @param {MeasureImage} image
  * @param {ApertureMeter} measureAt - Meter created for the same picture
  * @param {() => number} random - Generator of uniform numbers in [0, 1)
- * @returns {SkyThreshold[]} One threshold per reference radius, smallest first
+ * @param {ReadonlyArray<number>} [radiiPx] - Aperture radii to derive a
+ *   threshold for; the reference radii by default
+ * @returns {SkyThreshold[]} One threshold per radius, in the order given
  */
-export function emptySkyThresholds(image, measureAt, random) {
+export function emptySkyThresholds(image, measureAt, random, radiiPx = EMPTY_SKY.RADII_PX) {
   const margin = EMPTY_SKY.EDGE_MARGIN_PX;
   const spanX = Math.max(0, image.width - 2 * margin);
   const spanY = Math.max(0, image.height - 2 * margin);
-  return EMPTY_SKY.RADII_PX.map((radiusPx) => {
+  return radiiPx.map((radiusPx) => {
     const values = new Float64Array(EMPTY_SKY.POSITIONS_PER_RADIUS);
     let samples = 0;
     for (let i = 0; i < EMPTY_SKY.POSITIONS_PER_RADIUS; i += 1) {
@@ -339,11 +394,15 @@ export function isUnderStar(image, stars, x, y, radiusPx) {
 /**
  * Measures a set of objects on a greyscale picture.
  *
- * Each object is measured twice at its catalogued position: on its own
- * aperture (half its angular size, at most 16 px, with the annulus outside
- * the object) and on the 3 px core. It is confirmed when either statistic
- * exceeds the empty-sky threshold of its radius. The reported `snr` is the
- * statistic that stands out most against its threshold.
+ * Each object is put to three tests at its catalogued position, and is
+ * confirmed when one of them exceeds its empty-sky threshold:
+ *  - the median of its own aperture (half its angular size, at most 16 px)
+ *    against sky taken outside the object;
+ *  - the median of the 3 px core against its immediate surroundings;
+ *  - the mean of that core, which only counts when the light is centred on
+ *    the position (for star-like objects narrower than the core).
+ * The reported `snr` is the statistic that stands out most against its
+ * threshold.
  *
  * An object is not measured (its entry is null, so it is neither confirmed
  * nor rejected) when it is more than 120 px across, when a catalogued star
@@ -362,9 +421,17 @@ export function isUnderStar(image, stars, x, y, radiusPx) {
 export function measureTargets(picture, { stars, targets, arcsecPerPixel, seed = EMPTY_SKY.SEED }) {
   const mask = buildStarMask(picture.width, picture.height, stars, arcsecPerPixel);
   const image = { data: picture.data, mask, width: picture.width, height: picture.height };
-  const measureAt = createApertureMeter(image);
-  const thresholds = emptySkyThresholds(image, measureAt, createSeededRandom(seed));
-  const coreThreshold = thresholdForRadius(thresholds, APERTURE.CORE_RADIUS_PX);
+  const medianAt = createApertureMeter(image, APERTURE_ESTIMATOR.MEDIAN);
+  const meanAt = createApertureMeter(image, APERTURE_ESTIMATOR.MEAN);
+  const coreRadius = APERTURE.CORE_RADIUS_PX;
+  const random = createSeededRandom(seed);
+  const thresholds = emptySkyThresholds(image, medianAt, random);
+  const coreThreshold = thresholdForRadius(thresholds, coreRadius);
+  const compactThreshold = emptySkyThresholds(image, meanAt, random, [coreRadius])[0].threshold;
+  const centringTolerance = Math.max(
+    COMPACT_SOURCE.MAX_PEAK_OFFSET_PX,
+    COMPACT_SOURCE.MAX_PEAK_OFFSET_ARCSEC / arcsecPerPixel,
+  );
 
   const visibilities = targets.map((target) => {
     const objectRadius = apertureRadiusPx(target.sizeArcmin, arcsecPerPixel);
@@ -375,19 +442,26 @@ export function measureTargets(picture, { stars, targets, arcsecPerPixel, seed =
     // The catalogued aperture against sky taken outside the object, and the
     // core against its immediate surroundings. For the smallest objects the
     // two are the same measurement.
-    const whole = measureAt(target.x, target.y, radius, objectRadius);
-    const core =
-      radius > APERTURE.CORE_RADIUS_PX
-        ? measureAt(target.x, target.y, APERTURE.CORE_RADIUS_PX)
-        : whole;
-    const wholeThreshold = thresholdForRadius(thresholds, radius);
-    const wholeMargin = whole === null ? -Infinity : whole / wholeThreshold;
-    const coreMargin = core === null ? -Infinity : core / coreThreshold;
-    if (wholeMargin === -Infinity && coreMargin === -Infinity) return null;
+    const whole = medianAt(target.x, target.y, radius, objectRadius);
+    const core = radius > coreRadius ? medianAt(target.x, target.y, coreRadius) : whole;
+    if (whole === null && core === null) return null;
 
-    return wholeMargin >= coreMargin
-      ? { snr: whole, confirmed: whole > wholeThreshold }
-      : { snr: core, confirmed: core > coreThreshold };
+    const tests = [];
+    if (whole !== null) tests.push({ snr: whole, threshold: thresholdForRadius(thresholds, radius) });
+    if (core !== null) tests.push({ snr: core, threshold: coreThreshold });
+    const compact = meanAt(target.x, target.y, coreRadius);
+    if (
+      compact !== null &&
+      compact > compactThreshold &&
+      brightestSpotOffsetPx(image, target.x, target.y, coreRadius) <= centringTolerance
+    ) {
+      tests.push({ snr: compact, threshold: compactThreshold });
+    }
+
+    const best = tests.reduce((leading, test) =>
+      test.snr / test.threshold > leading.snr / leading.threshold ? test : leading,
+    );
+    return { snr: best.snr, confirmed: best.snr > best.threshold };
   });
 
   let masked = 0;
@@ -395,6 +469,7 @@ export function measureTargets(picture, { stars, targets, arcsecPerPixel, seed =
   return {
     visibilities,
     thresholds,
+    compactThreshold,
     maskedFraction: mask.length === 0 ? 0 : masked / mask.length,
   };
 }

@@ -10,10 +10,11 @@
  * visibility at all, so it is neither confirmed nor rejected.
  *
  * @typedef {Object} ObjectVisibility
- * @property {number | null} snr - Excess of the median brightness over the local sky in
- *   units of its noise, for whichever of the two apertures (the catalogued
- *   one or the core) stands out most. The type allows null for compatibility;
- *   every measured object has a number
+ * @property {number | null} snr - Excess brightness over the local sky in units of its
+ *   noise, for whichever test stands out most against its threshold (the
+ *   median of the catalogued aperture, the median of the core, or the mean
+ *   of the core for a centred star-like object). The type allows null for
+ *   compatibility; every measured object has a number
  * @property {boolean} confirmed - Whether the excess is above the empty-sky
  *   threshold of this picture
  */
@@ -80,7 +81,10 @@
  * @typedef {Object} MeasureJobResult
  * @property {(ObjectVisibility | null)[]} visibilities - One entry per target, in
  *   job order; null for a target that was not measured
- * @property {SkyThreshold[]} thresholds - Empty-sky threshold per aperture radius
+ * @property {SkyThreshold[]} thresholds - Empty-sky threshold of the median
+ *   statistic per aperture radius
+ * @property {number} compactThreshold - Empty-sky threshold of the mean of
+ *   the core, used by the compact-source test
  * @property {number} maskedFraction - Share of the picture covered by the star mask
  */
 

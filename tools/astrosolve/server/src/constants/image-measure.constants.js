@@ -93,6 +93,32 @@ export const APERTURE = Object.freeze({
 });
 
 /**
+ * Estimators of the brightness inside an aperture. The median is the one a
+ * faint star in the aperture cannot move; the mean is the one that responds
+ * to a source narrower than the aperture.
+ */
+export const APERTURE_ESTIMATOR = Object.freeze({
+  MEDIAN: "median",
+  MEAN: "mean",
+});
+
+/**
+ * Compact-source test, for star-like objects (quasars, compact galaxies)
+ * that are narrower than the core aperture and so leave its median where it
+ * was: the mean of the core has to stand out, and the light has to be centred
+ * on the catalogued position. "Centred" means the brightest pixel of the
+ * core, after smoothing over 3 x 3 pixels, lies within a tolerance of the
+ * position: the larger of a pixel distance (the grid itself blurs a position
+ * by about half a pixel) and an angle (plate solutions of finely sampled
+ * pictures are typically off by one to two arcseconds). A faint star
+ * elsewhere in the core does not pass.
+ */
+export const COMPACT_SOURCE = Object.freeze({
+  MAX_PEAK_OFFSET_PX: 1.5,
+  MAX_PEAK_OFFSET_ARCSEC: 2.5,
+});
+
+/**
  * A catalogued star on top of an object makes its aperture unusable: the
  * object is then not measured at all (it is neither confirmed nor rejected).
  * That is the case when the centre of the object is masked, or when a masked

@@ -227,6 +227,9 @@ export async function measureObjectsInImage({ filePath, wcs, objects, positions,
         threshold: Number(entry.threshold.toFixed(SNR_DECIMALS)),
         samples: entry.samples,
       }));
+      if (Number.isFinite(result.compactThreshold)) {
+        diagnostics.compact_threshold = Number(result.compactThreshold.toFixed(SNR_DECIMALS));
+      }
     }
 
     const measured = visibilities.filter((visibility) => visibility !== null);
