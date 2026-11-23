@@ -5,7 +5,7 @@
  * Colours that are not the user's come from the `--db-color-ann-*` tokens.
  */
 dba-ag-annotation-label {
-  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --ann-mono: 'JetBrains Mono', ui-monospace, monospace;
   display: block;
   line-height: 1;
   white-space: nowrap;
@@ -53,7 +53,7 @@ dba-ag-annotation-label {
 
 .ann-text[data-style='atlas'] .ann-subtitle {
   margin-top: 0.6em;
-  font: 500 0.5em/1 var(--mono);
+  font: 500 0.5em/1 var(--ann-mono);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   opacity: 0.8;
@@ -61,7 +61,7 @@ dba-ag-annotation-label {
 
 .ann-text[data-style='atlas'] .ann-data {
   margin-top: 0.29em;
-  font: 500 0.8em/1.2 var(--mono);
+  font: 500 0.8em/1.2 var(--ann-mono);
   opacity: 0.92;
 }
 
@@ -69,21 +69,20 @@ dba-ag-annotation-label {
   margin-top: 0.55em;
 }
 
-/* Callout: the host is a zero-size anchor at the leader's elbow. The name
-   sits on a shelf line running along it, the data hangs under it. */
-.ann-text[data-style='callout'],
-.ann-text[data-style='callout'] .ann-name,
-.ann-text[data-style='callout'] .ann-data {
-  position: absolute;
-  left: 0;
+/* Callout: the name on a shelf (its bottom border), the data under it. The
+   map lifts the label by the name's height so the shelf runs along the end
+   of the leader. Each line is as wide as its text. */
+.ann-text[data-style='callout'] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
-.ann-text[data-style='callout'] {
-  top: 0;
+.ann-text[data-style='callout'][data-align='end'] {
+  align-items: flex-end;
 }
 
 .ann-text[data-style='callout'] .ann-name {
-  bottom: 0;
   padding: 0 0.17em 0.26em;
   border-bottom: 1px solid;
   box-shadow: 0 1px 0 var(--db-color-ann-understroke);
@@ -93,16 +92,10 @@ dba-ag-annotation-label {
 }
 
 .ann-text[data-style='callout'] .ann-data {
-  left: 0.2em;
-  top: 0.31em;
-  font: 500 0.77em/1.2 var(--mono);
+  margin-top: 0.31em;
+  padding: 0 0.2em;
+  font: 500 0.77em/1.2 var(--ann-mono);
   opacity: 0.9;
-}
-
-.ann-text[data-style='callout'][data-align='end'] .ann-name,
-.ann-text[data-style='callout'][data-align='end'] .ann-data {
-  left: auto;
-  right: 0;
 }
 
 /* ── Signal: a flat dark card (no backdrop blur, the exporter cannot draw it) ── */
@@ -139,7 +132,7 @@ dba-ag-annotation-label {
 
 .ann-card .ann-data {
   margin-top: 0.57em;
-  font: 500 0.81em/1 var(--mono);
+  font: 500 0.81em/1 var(--ann-mono);
   color: var(--db-color-ann-card-text-secondary);
 }
 
@@ -165,7 +158,7 @@ dba-ag-annotation-label {
 
 .ann-card .ann-subtitle {
   margin-left: 0.67em;
-  font: 500 0.43em/1 var(--mono);
+  font: 500 0.43em/1 var(--ann-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -179,7 +172,7 @@ dba-ag-annotation-label {
 .ann-stat-label,
 .ann-stat-value {
   display: block;
-  font: 600 0.77em/1 var(--mono);
+  font: 600 0.77em/1 var(--ann-mono);
 }
 
 .ann-stat-label {
@@ -224,7 +217,7 @@ dba-ag-annotation-label {
 }
 
 .ann-pill .ann-data {
-  font: 500 0.77em/1 var(--mono);
+  font: 500 0.77em/1 var(--ann-mono);
   color: var(--db-color-ann-pill-text);
 }
 

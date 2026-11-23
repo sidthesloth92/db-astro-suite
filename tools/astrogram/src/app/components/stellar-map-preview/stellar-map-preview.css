@@ -52,6 +52,9 @@
 }
 
 .annotation-marker.selected {
+  /* The filter makes the marker a stacking context; lift it (and its label)
+     above every other label. */
+  z-index: 4;
   outline: 2px solid rgba(255, 255, 255, 0.9);
   outline-offset: 3px;
   filter: brightness(1.4) drop-shadow(0 0 6px white);
@@ -100,12 +103,16 @@
   z-index: 3;
 }
 
-/* Callout: a zero-size anchor at the leader's elbow (left and top are set
-   per label); the name's shelf and the data hang off it. */
+/* Callout: left and top (set per label) are the leader's elbow. The label is
+   lifted by the height of its name row (0.88em at line height 1.3, plus its
+   0.26em padding and 1 px shelf), so the shelf runs along the elbow, and
+   moved left of the elbow when it reads leftwards. */
 .annotation-label.label-callout {
-  width: 0;
-  height: 0;
-  transform: none;
+  transform: translateY(calc(-1.373em - 1px));
+}
+
+.annotation-label.label-callout.is-left {
+  transform: translate(-100%, calc(-1.373em - 1px));
 }
 
 .toolbar {
