@@ -1,6 +1,16 @@
 <div class="panel-root">
   @if (annotation()) {
-    <dba-ui-inspector-section title="Information" sub="Per-annotation overrides" [compact]="true">
+    <!-- Focusable (not tabbable) and named, so focus can land here after "Find". -->
+    <dba-ui-inspector-section
+      #informationSection
+      class="information-section"
+      tabindex="-1"
+      role="group"
+      aria-label="Information"
+      title="Information"
+      sub="Per-annotation overrides"
+      [compact]="true"
+    >
       <dba-ui-icon slot="icon" [def]="targetIcon" [size]="14" />
       <button
         slot="action"

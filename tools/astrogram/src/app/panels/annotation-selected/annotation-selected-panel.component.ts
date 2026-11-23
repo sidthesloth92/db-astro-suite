@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
 import {
   AnalyticsService,
   ColorSwatchInputComponent,
@@ -58,6 +67,27 @@ import { resolveAnnotationRadius } from '../../utils/annotation-star.util';
 export class AnnotationSelectedPanelComponent {
   private readonly dataService = inject(CardDataService);
   private readonly analyticsService = inject(AnalyticsService);
+  private readonly document = inject(DOCUMENT);
+
+  /** The Information section, which takes focus after "Find". */
+  private readonly informationSection = viewChild('informationSection', { read: ElementRef });
+
+  /**
+   * After "Find" on desktop the inspector swaps the filters panel, and the
+   * focused "Find" button with it, for this panel. Once this panel has
+   * rendered, focus moves to its Information section, but only when focus was
+   * lost with that swap and the reveal request is for the object shown here,
+   * so a marker click or any other route to this panel never moves focus.
+   */
+  private readonly focusAfterFind = afterNextRender(() => {
+    const request = this.dataService.revealRequest();
+    const annotation = this.annotation();
+    const active = this.document.activeElement;
+    const isFocusLost = active === null || active === this.document.body;
+    if (request && annotation && request.annotationId === annotation.id && isFocusLost) {
+      this.informationSection()?.nativeElement.focus();
+    }
+  });
 
   /** Target glyph rendered in the Identity + Circle section titles. */
   protected readonly targetIcon = targetIcon;

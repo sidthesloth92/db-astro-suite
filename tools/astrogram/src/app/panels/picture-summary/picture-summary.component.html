@@ -1,9 +1,18 @@
 @if (summary(); as picture) {
   <section class="summary" aria-label="Picture summary" data-testid="picture-summary">
     <!-- Each button is described by the sentence it acts on, so "Show them"
-         and "Find" make sense when read on their own. -->
+         and "Find" make sense when read on their own. The count is a polite
+         live region, so the new count is announced after "Show them", and it
+         takes focus when that button goes away. -->
     <p class="line">
-      <span id="picture-summary-count">
+      <span
+        #countLine
+        id="picture-summary-count"
+        class="count"
+        tabindex="-1"
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {{ picture.shownText }}
         @if (picture.hiddenText) {
           {{ picture.hiddenText }}
@@ -17,7 +26,7 @@
           aria-describedby="picture-summary-count"
           (click)="showFaintObjects()"
         >
-          Show them
+          <span class="action-text">Show them</span>
         </button>
       }
     </p>
@@ -31,7 +40,7 @@
           aria-describedby="picture-summary-farthest"
           (click)="findFarthest()"
         >
-          Find
+          <span class="action-text">Find</span>
         </button>
       </p>
     }

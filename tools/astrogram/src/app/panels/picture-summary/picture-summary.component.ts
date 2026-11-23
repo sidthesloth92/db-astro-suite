@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
 import type { PictureSummary } from '../../models/picture-summary.model';
 import { CardDataService } from '../../services/card-data.service';
 import { buildPictureSummary } from '../../utils/picture-summary.util';
@@ -19,6 +28,10 @@ import { buildPictureSummary } from '../../utils/picture-summary.util';
 })
 export class PictureSummaryComponent {
   private readonly dataService = inject(CardDataService);
+  private readonly injector = inject(Injector);
+
+  /** The count sentence, a live region that also takes focus after "Show them". */
+  private readonly countLine = viewChild<ElementRef<HTMLElement>>('countLine');
 
   /**
    * The three parts of the map document the summary depends on, each its own
@@ -39,12 +52,22 @@ export class PictureSummaryComponent {
     }),
   );
 
-  /** Switches "In my image only" off, so the objects it holds back are drawn. */
+  /**
+   * Switches "In my image only" off, so the objects it holds back are drawn.
+   * The button disappears with them, so focus moves to the updated count line
+   * once it has rendered, instead of falling back to the page.
+   */
   showFaintObjects(): void {
     this.dataService.updateAnnotationFilters({ onlyDetected: false });
+    afterNextRender(() => this.countLine()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  /** Selects the farthest object and brings it onto the map when a filter hides it. */
+  /**
+   * Selects the farthest object and brings it onto the map when a filter hides
+   * it. Where focus goes next is up to the view that shows the object: the
+   * desktop inspector focuses the selected object's Information section, the
+   * phone shell the "Selected Target" tab.
+   */
   findFarthest(): void {
     const id = this.summary()?.farthest?.id;
     if (id !== undefined) {

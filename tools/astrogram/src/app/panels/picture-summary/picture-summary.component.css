@@ -27,19 +27,37 @@
   color: var(--db-color-text-dim);
 }
 
-/* Text button that reads on at the end of its sentence. */
+/* The count takes focus after "Show them"; show a ring only for keyboard users. */
+.count:focus {
+  outline: none;
+}
+
+.count:focus-visible {
+  outline: 2px solid var(--db-color-cyan);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Text button that reads on at the end of its sentence. The padding makes a
+   phone-size tap target (about 44px tall) and the matching negative margin
+   keeps the text exactly where it was: 4px after the sentence, on its line. */
 .action {
-  margin-left: 4px;
-  padding: 0;
+  margin: -14px -8px -14px -4px;
+  padding: 14px 8px;
   background: transparent;
   border: none;
   font: inherit;
   font-weight: 600;
   color: var(--db-color-cyan);
-  text-decoration: underline;
-  text-underline-offset: 2px;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* The underline and the focus ring sit on the text, not on the padded box. */
+.action-text {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-radius: 2px;
 }
 
 .action:hover {
@@ -47,7 +65,10 @@
 }
 
 .action:focus-visible {
+  outline: none;
+}
+
+.action:focus-visible .action-text {
   outline: 2px solid var(--db-color-cyan);
   outline-offset: 2px;
-  border-radius: 2px;
 }
