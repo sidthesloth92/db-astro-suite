@@ -730,6 +730,7 @@ describe('AnnotationSelectedPanelComponent', () => {
         magnitudeBand: undefined,
         distanceLy: undefined,
         distanceMethod: undefined,
+        redshift: undefined,
       });
 
       expect(row('Magnitude')).toBe('Not available No brightness is listed for this object.');

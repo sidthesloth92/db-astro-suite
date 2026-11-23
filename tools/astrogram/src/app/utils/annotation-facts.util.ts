@@ -6,6 +6,7 @@ import {
   ANNOTATION_FACT_LABELS,
   DETECTED_VALUE,
   DISTANCE_MISSING_REASON_DEFAULT,
+  DISTANCE_MISSING_REASON_SMALL_REDSHIFT,
   DISTANCE_MISSING_REASONS,
   DISTANCE_MISSING_VALUE,
   MAGNITUDE_BAND_NOTES,
@@ -62,6 +63,18 @@ function magnitudeFact(annotation: ImageAnnotation, kind: AnnotationKind): Annot
   };
 }
 
+/**
+ * Why the distance of an object is missing. An object with a redshift gets the
+ * small-redshift reason, so the row never contradicts the Redshift row below
+ * it; any other object gets the reason of its kind.
+ */
+function missingDistanceReason(annotation: ImageAnnotation, kind: AnnotationKind): string {
+  if (annotation.redshift !== undefined) {
+    return DISTANCE_MISSING_REASON_SMALL_REDSHIFT;
+  }
+  return DISTANCE_MISSING_REASONS[kind] ?? DISTANCE_MISSING_REASON_DEFAULT;
+}
+
 /** The Distance row: the distance and how it is known, or why there is none. */
 function distanceFact(annotation: ImageAnnotation, kind: AnnotationKind): AnnotationFact {
   const label = ANNOTATION_FACT_LABELS.distance;
@@ -71,7 +84,7 @@ function distanceFact(annotation: ImageAnnotation, kind: AnnotationKind): Annota
       id: 'distance',
       label,
       value: DISTANCE_MISSING_VALUE,
-      reason: DISTANCE_MISSING_REASONS[kind] ?? DISTANCE_MISSING_REASON_DEFAULT,
+      reason: missingDistanceReason(annotation, kind),
     };
   }
   const note = describeDistanceMethod(annotation.distanceMethod);
@@ -81,7 +94,9 @@ function distanceFact(annotation: ImageAnnotation, kind: AnnotationKind): Annota
 /**
  * The read-only facts shown for a catalogue object in the detail pane.
  * Magnitude and Distance are always there: with a value, or with the wording
- * for a missing one and a one-sentence reason picked by the object's kind.
+ * for a missing one and a one-sentence reason (for a missing distance, the
+ * small-redshift reason when the object has a redshift, else one picked by
+ * the object's kind).
  * Size, Morphology and Redshift appear only when the catalogue gives them, and
  * "In your picture" only when the server measured the object.
  *

@@ -50,3 +50,12 @@ export const DISTANCE_MISSING_REASONS: Readonly<Partial<Record<AnnotationKind, s
 
 /** Why a distance is missing, for every other kind. */
 export const DISTANCE_MISSING_REASON_DEFAULT = 'No distance is listed for this object.';
+
+/**
+ * Why a distance is missing when the object does have a redshift: catalogues
+ * such as HyperLEDA give nearby galaxies a velocity, but one too small (or
+ * negative) to turn into a distance. Takes precedence over the reasons by kind,
+ * which would otherwise contradict the Redshift row.
+ */
+export const DISTANCE_MISSING_REASON_SMALL_REDSHIFT =
+  'Its redshift is too small to give a reliable distance.';
