@@ -51,15 +51,23 @@ export interface AnnotationStyle {
 
 /** Global visual settings applied to every annotation on the map. */
 export interface GlobalAnnotationSettings {
-  /** Circle border colour (hex / rgb / named). Default '#00f3ff'. */
+  /**
+   * Circle colour (hex / rgb / named) of custom circles and unclassified
+   * objects. Starts on the label style's starting colour (see
+   * `AnnotationStyleColorsService`); `'#00f3ff'` only when its token cannot be read.
+   */
   color: string;
   /** Circle border thickness in px. Default 2. */
   thickness: number;
   /** Circle opacity (0.0–1.0). Default 0.85. */
   circleOpacity: number;
-  /** Label text colour. Default '#00f3ff'. */
+  /**
+   * Label text colour of custom circles and unclassified objects. Starts on
+   * the label style's starting colour; `'#00f3ff'` only when its token cannot
+   * be read.
+   */
   labelColor: string;
-  /** Label font size in rem. Default 0.65. */
+  /** Label font size in rem, before the importance tier is applied. Default 1. */
   fontSize: number;
   /** Label opacity (0.0–1.0). Default 0.85. */
   labelOpacity: number;
