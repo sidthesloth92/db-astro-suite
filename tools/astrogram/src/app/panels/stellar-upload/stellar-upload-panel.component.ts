@@ -69,7 +69,7 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
   readonly solveStatus = signal('');
   /** Inline pre-upload validation error (e.g. file too large / bad type). */
   readonly uploadError = signal('');
-  /** Compact "JPG/PNG · max 10 MB" hint pulled from /api/v1/limits. */
+  /** Compact "JPG/PNG · max 100 MB" hint built from /api/v1/limits and the app's own photo limits. */
   readonly uploadLimitsHint = signal('');
   /** Surfaced when limits fail to load — rendered as a subtle hint. */
   readonly loadLimitsError = signal('');
@@ -143,6 +143,15 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
       input.value = '';
       return;
     }
+    // The map shows the photo itself; the solve may be sent a smaller copy.
+    let solveFile: File;
+    try {
+      solveFile = await this.astrosolveService.prepareSolveUpload(file);
+    } catch (err: unknown) {
+      this.uploadError.set(err instanceof Error ? err.message : 'This photo could not be prepared for solving.');
+      input.value = '';
+      return;
+    }
     this.uploadError.set('');
     if (validation.softWarning) {
       this.solveStatus.set(validation.softWarning);
@@ -159,7 +168,7 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
         this.dataService.stellarMapData.update((d) => ({
           ...d,
           backgroundImage: result,
-          rawFile: file,
+          rawFile: solveFile,
           naturalWidth: img.naturalWidth,
           naturalHeight: img.naturalHeight,
         }));
@@ -205,6 +214,8 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
         this.astrosolveService.saveAccessKey(pendingKey);
       }
 
+      // The solution is for the file sent, which may be a smaller copy:
+      // the projection is scaled to the photo on the map.
       const nW = this.mapData().naturalWidth ?? 1080;
       const nH = this.mapData().naturalHeight ?? 1080;
       this.wcsService.initialize(result.metadata.wcs, nW, nH);

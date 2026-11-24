@@ -21,8 +21,17 @@ export class TanProjectionAdapter implements WcsAdapter {
   private cdDet = 0; // determinant of CD matrix
   private imgW = 0;
   private imgH = 0;
+  // Image pixels per solved-image pixel, on each axis: 1 unless the solve
+  // ran on a resized copy of the image.
+  private scaleX = 1;
+  private scaleY = 1;
   private ready = false;
 
+  /**
+   * Reads the plate solution. Pixel coordinates are then those of an image of
+   * `imageWidth` x `imageHeight`: when the solution was made for a resized
+   * copy (its IMAGEW/IMAGEH differ), every result is scaled to that image.
+   */
   initialize(wcsHeader: string, imageWidth: number, imageHeight: number): void {
     const p = this.parseFitsHeader(wcsHeader);
 
@@ -36,8 +45,12 @@ export class TanProjectionAdapter implements WcsAdapter {
     this.cd22 = p['CD2_2'] ?? 0;
 
     // IMAGEW/IMAGEH are always written by solve-field; NAXIS1/NAXIS2 may be 0
-    this.imgW = p['IMAGEW'] || p['NAXIS1'] || imageWidth;
-    this.imgH = p['IMAGEH'] || p['NAXIS2'] || imageHeight;
+    const solvedW = p['IMAGEW'] || p['NAXIS1'] || imageWidth;
+    const solvedH = p['IMAGEH'] || p['NAXIS2'] || imageHeight;
+    this.imgW = imageWidth || solvedW;
+    this.imgH = imageHeight || solvedH;
+    this.scaleX = solvedW > 0 ? this.imgW / solvedW : 1;
+    this.scaleY = solvedH > 0 ? this.imgH / solvedH : 1;
 
     this.cdDet = this.cd11 * this.cd22 - this.cd12 * this.cd21;
     this.ready = this.cdDet !== 0;
@@ -77,15 +90,15 @@ export class TanProjectionAdapter implements WcsAdapter {
     const y = this.crpix2 + dy - 1;
 
     if (isNaN(x) || isNaN(y)) return null;
-    return { x, y };
+    return { x: this.rescalePixel(x, this.scaleX), y: this.rescalePixel(y, this.scaleY) };
   }
 
   pixToSky(x: number, y: number): WorldCoord | null {
     if (!this.ready) return null;
 
     // Convert 0-based pixel to offset from CRPIX (FITS 1-based)
-    const dx = x - this.crpix1 + 1;
-    const dy = y - this.crpix2 + 1;
+    const dx = this.rescalePixel(x, 1 / this.scaleX) - this.crpix1 + 1;
+    const dy = this.rescalePixel(y, 1 / this.scaleY) - this.crpix2 + 1;
 
     // Apply CD matrix: [xi, eta] = CD * [dx, dy]  (degrees)
     const xi = this.cd11 * dx + this.cd12 * dy;
@@ -112,7 +125,8 @@ export class TanProjectionAdapter implements WcsAdapter {
     // Plate scale from the CD matrix column norms, averaged
     const scaleX = Math.sqrt(this.cd11 * this.cd11 + this.cd21 * this.cd21);
     const scaleY = Math.sqrt(this.cd12 * this.cd12 + this.cd22 * this.cd22);
-    return ((scaleX + scaleY) / 2) * 3600; // degrees → arcseconds
+    // degrees → arcseconds, per pixel of the image rather than of a solved copy
+    return (((scaleX + scaleY) / 2) * 3600) / ((this.scaleX + this.scaleY) / 2);
   }
 
   getImageWidth(): number {
@@ -121,6 +135,15 @@ export class TanProjectionAdapter implements WcsAdapter {
 
   getImageHeight(): number {
     return this.imgH;
+  }
+
+  /**
+   * A 0-based pixel coordinate in an image `scale` times the size, measured
+   * on pixel centres. Unchanged at scale 1, so a solve of the image itself
+   * gives exactly the coordinates it always did.
+   */
+  private rescalePixel(value: number, scale: number): number {
+    return scale === 1 ? value : (value + 0.5) * scale - 0.5;
   }
 
   private parseFitsHeader(header: string): Record<string, any> {

@@ -16,6 +16,11 @@ export interface WorldCoord {
  * All sky coordinates are J2000 RA/Dec in degrees.
  */
 export interface WcsAdapter {
+  /**
+   * Reads a plate solution for an image of `imageWidth` x `imageHeight`
+   * pixels. A solution made for a resized copy of that image is scaled to
+   * it, so every pixel result is in the image's own pixels.
+   */
   initialize(wcsHeader: string, imageWidth: number, imageHeight: number): void;
   skyToPix(ra: number, dec: number): PixelCoord | null;
   pixToSky(x: number, y: number): WorldCoord | null;
