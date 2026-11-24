@@ -62,7 +62,7 @@ export type AnnotationTypePlural =
  * behaves exactly as it does against a real backend.
  */
 const MOCK_UPLOAD_LIMITS = {
-  maxBytes: 10 * 1024 * 1024,
+  maxBytes: 25 * 1024 * 1024,
   minDimension: 1000,
   maxDimension: 8000,
   allowedExtensions: [".jpg", ".jpeg", ".png"],

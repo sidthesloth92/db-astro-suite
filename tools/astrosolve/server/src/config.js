@@ -198,12 +198,13 @@ const config = Object.freeze({
   /**
    * Maximum upload size in bytes for POST /api/v1/solve, enforced both by
    * Fastify multipart limits and surfaced via GET /api/v1/limits so the
-   * client can prevalidate. Defaults to 10 MB. Configure via
-   * ASTROSOLVE_UPLOAD_MAX_BYTES.
+   * client can prevalidate. Defaults to 25 MB. Configure via
+   * ASTROSOLVE_UPLOAD_MAX_BYTES. Astrogram sends a photo up to this size as
+   * it is, and a larger one as a smaller copy.
    */
   uploadMaxBytes: parsePositiveInteger(
     process.env.ASTROSOLVE_UPLOAD_MAX_BYTES,
-    10 * 1024 * 1024,
+    25 * 1024 * 1024,
   ),
 
   /**
