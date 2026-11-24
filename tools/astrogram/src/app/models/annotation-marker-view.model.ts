@@ -26,6 +26,12 @@ export interface AnnotationMarkerView {
    * (`color`, drawn by the SVG as `currentColor`).
    */
   markerStyle: Record<string, string>;
+  /**
+   * Where a Signal marker is clicked: half the size of its bracket square
+   * over the ring's radius (see `findHitAnnotationId`). Null for the other
+   * styles, which are clicked on the ring.
+   */
+  hitSquare: number | null;
   /** The SVG drawing of the marker: ring, symbol or brackets, and any leader. */
   mark: AnnotationMarkView;
   /** Whether the text label is drawn. */

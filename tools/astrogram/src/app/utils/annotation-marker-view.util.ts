@@ -113,6 +113,7 @@ export function buildAnnotationMarkerView(input: MarkerViewInput): AnnotationMar
       'margin-top': -radius + 'px',
       color: input.ringColor,
     },
+    hitSquare: style === 'signal' ? (radius + resolveMarkMargin(style, isFieldStar)) / radius : null,
     mark,
     showLabel: input.showLabel,
     label: input.label,
