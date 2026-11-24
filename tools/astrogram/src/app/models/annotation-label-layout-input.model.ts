@@ -14,8 +14,10 @@ export interface LabelLayoutInput {
   readonly subtitle: string | null;
   /** The data line, when drawn. */
   readonly dataLine: AnnotationDataLine | null;
-  /** The label's font size in px, tier applied. */
+  /** The label's font size in px, tier and image scale applied. */
   readonly fontPx: number;
+  /** The image scale of the labels (see `resolveLabelImageScale`), which also widens their gaps and leaders. */
+  readonly scale: number;
   /** Radius of the marker, px. */
   readonly radius: number;
   /** How far beyond the radius the marker is drawn, px (the Signal brackets). */

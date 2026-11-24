@@ -28,4 +28,6 @@ export interface MarkerViewInput {
   readonly imageWidth: number;
   /** Image height in px, or 0 when unknown. */
   readonly imageHeight: number;
+  /** How much larger than their base size labels are drawn on this image (see `resolveLabelImageScale`). */
+  readonly labelScale: number;
 }

@@ -40,7 +40,10 @@ export interface AnnotationStyle {
   showLabel?: boolean;
   /** Replace the displayed label text (e.g. "Orion Nebula" instead of "M 42"). */
   customLabel?: string;
-  // ── future slots (model ready, no UI yet) ────────────────────────
+  /**
+   * Label font size in rem, before the importance tier is applied, like the
+   * global one. Overrides global fontSize.
+   */
   fontSize?: number;
   /** Show magnitude value below the label text. Overrides global showMagnitude. */
   showMagnitude?: boolean;

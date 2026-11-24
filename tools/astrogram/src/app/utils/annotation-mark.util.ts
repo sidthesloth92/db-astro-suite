@@ -81,15 +81,17 @@ function markOpacity(input: MarkInput): number {
  */
 export function buildAnnotationMark(input: MarkInput): AnnotationMarkView {
   const leader = input.leader;
+  const leaderWidth = LEADER_WIDTH_PX * input.labelScale;
   const paths = leader
-    ? [...markPaths(input), buildLeaderGlyph(leader.from, leader.to, LEADER_WIDTH_PX)]
+    ? [...markPaths(input), buildLeaderGlyph(leader.from, leader.to, leaderWidth)]
     : markPaths(input);
   const margin = resolveMarkMargin(input.style, input.isFieldStar);
   const shapeReach = (input.radius + margin) * (input.style === 'signal' ? Math.SQRT2 : 1);
   const leaderReach = leader ? Math.hypot(leader.to.x, leader.to.y) : 0;
   const strokeWidth = input.thickness;
   const underStrokeWidth = strokeWidth + UNDER_STROKE_EXTRA_PX;
-  const half = Math.ceil(Math.max(shapeReach, leaderReach) + underStrokeWidth + 1);
+  const widestUnder = Math.max(underStrokeWidth, leader ? leaderWidth + UNDER_STROKE_EXTRA_PX : 0);
+  const half = Math.ceil(Math.max(shapeReach, leaderReach) + widestUnder + 1);
   return {
     paths,
     viewBox: `${-half} ${-half} ${half * 2} ${half * 2}`,

@@ -21,4 +21,6 @@ export interface MarkInput {
   readonly opacity: number;
   /** The Callout leader to draw with the marker, if any. */
   readonly leader: { readonly from: AnnotationPoint; readonly to: AnnotationPoint } | null;
+  /** The image scale of the labels, which widens the leader with them. */
+  readonly labelScale: number;
 }

@@ -44,10 +44,11 @@ function resolveLabelIcon(style: AnnotationLabelStyle, kind: AnnotationKind): An
  * in the chosen label style, and, when its label is drawn, the label's
  * content, placement and inline style.
  *
- * The label's size is the font size times its tier's scale (target 1.6,
- * notable 1, faint 0.8); a font size set on the annotation itself wins over
- * the tier. Faint labels are drawn a little dimmer. Every colour is emitted
- * as plain hex, the form the image exporter captures.
+ * The label's size is the font size (the annotation's own, else the global
+ * one) times its tier's scale (target 1.6, notable 1, faint 0.8) times the
+ * image scale, so raising either font size always grows the label. Faint
+ * labels are drawn a little dimmer. Every colour is emitted as plain hex,
+ * the form the image exporter captures.
  *
  * @param input The marker to describe.
  */
@@ -62,7 +63,7 @@ export function buildAnnotationMarkerView(input: MarkerViewInput): AnnotationMar
       ? resolveAnnotationSubtitle(annotation, kind)
       : null;
 
-  const fontRem = own.fontSize ?? settings.fontSize * LABEL_TIER_SCALE[tier];
+  const fontRem = (own.fontSize ?? settings.fontSize) * LABEL_TIER_SCALE[tier] * input.labelScale;
   const thickness = own.thickness ?? settings.thickness;
   const placement = input.showLabel
     ? resolveLabelPlacement({
@@ -72,6 +73,7 @@ export function buildAnnotationMarkerView(input: MarkerViewInput): AnnotationMar
         subtitle,
         dataLine: input.dataLine,
         fontPx: fontRem * ROOT_FONT_SIZE_PX,
+        scale: input.labelScale,
         radius,
         markMargin: resolveMarkMargin(style, isFieldStar),
         strokeWidth: thickness,
@@ -91,6 +93,7 @@ export function buildAnnotationMarkerView(input: MarkerViewInput): AnnotationMar
     thickness,
     opacity: own.opacity ?? settings.circleOpacity,
     leader: placement?.leader ?? null,
+    labelScale: input.labelScale,
   });
 
   const labelOpacity =
@@ -134,6 +137,8 @@ export function buildAnnotationMarkerView(input: MarkerViewInput): AnnotationMar
           color: input.textColor,
           opacity: String(Math.round(labelOpacity * 1000) / 1000),
           'font-size': `${Math.round(fontRem * 1000) / 1000}rem`,
+          // Width of the label's lines (shelf, card and pill edges): 1 px at the base size.
+          '--ann-line': `${input.labelScale}px`,
           ...placement.style,
         }
       : null,

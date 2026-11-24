@@ -39,6 +39,7 @@ import {
   resolveAnnotationMapLabel,
   resolveAnnotationShowLabel,
 } from '../../utils/annotation-label.util';
+import { resolveLabelImageScale } from '../../utils/annotation-label-scale.util';
 import { buildAnnotationMarkerView } from '../../utils/annotation-marker-view.util';
 import {
   formatDistanceSubline,
@@ -704,7 +705,9 @@ export class StellarMapPreviewComponent implements OnInit {
     const tiers = this.labelTiers();
     const imageWidth = d.naturalWidth ?? 0;
     const imageHeight = d.naturalHeight ?? 0;
-    // Everything every view depends on besides its own annotation.
+    const labelScale = resolveLabelImageScale(this.imageShortSide());
+    // Everything every view depends on besides its own annotation (the
+    // label scale follows from the image size).
     const sharedKey = [
       g.labelStyle,
       g.fontSize,
@@ -738,6 +741,7 @@ export class StellarMapPreviewComponent implements OnInit {
           settings: g,
           imageWidth,
           imageHeight,
+          labelScale,
         }),
       );
     });

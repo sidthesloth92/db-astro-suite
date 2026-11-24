@@ -63,11 +63,11 @@ export function estimateLabelSize(input: LabelLayoutInput): { width: number; hei
  */
 function placeCallout(input: LabelLayoutInput): AnnotationLabelPlacement {
   const { width, height } = estimateLabelSize(input);
-  const start = input.radius + CALLOUT_LEADER_START_GAP_PX;
-  const end = start + CALLOUT_LEADER_PX[input.tier];
+  const start = input.radius + CALLOUT_LEADER_START_GAP_PX * input.scale;
+  const end = start + CALLOUT_LEADER_PX[input.tier] * input.scale;
   const cx = (input.xPercent / 100) * input.imageWidth;
   const cy = (input.yPercent / 100) * input.imageHeight;
-  const margin = LABEL_EDGE_MARGIN_PX;
+  const margin = LABEL_EDGE_MARGIN_PX * input.scale;
 
   let isLeft = input.xPercent > 100 - LABEL_SIDE_EDGE_PERCENT;
   if (input.imageWidth > 0) {
@@ -84,10 +84,18 @@ function placeCallout(input: LabelLayoutInput): AnnotationLabelPlacement {
   const sy = isDown ? CALLOUT_DIAGONAL : -CALLOUT_DIAGONAL;
   const from: AnnotationPoint = { x: sx * start, y: sy * start };
   const to: AnnotationPoint = { x: sx * end, y: sy * end };
+  // A label too wide for either side slides back inside the image along its
+  // shelf, so the leader then meets the shelf part way along.
+  let x = to.x;
+  if (input.imageWidth > 0) {
+    x = isLeft
+      ? Math.max(x, margin + width - cx)
+      : Math.min(x, input.imageWidth - margin - width - cx);
+  }
   return {
     className: `label-callout${isLeft ? ' is-left' : ''}${isDown ? ' is-down' : ''}`,
     align: isLeft ? 'end' : 'start',
-    style: { left: `calc(50% + ${px(to.x)})`, top: `calc(50% + ${px(to.y)})` },
+    style: { left: `calc(50% + ${px(x)})`, top: `calc(50% + ${px(to.y)})` },
     leader: { from, to },
   };
 }
@@ -112,7 +120,7 @@ export function resolveLabelPlacement(input: LabelLayoutInput): AnnotationLabelP
   const gap =
     input.markMargin +
     input.strokeWidth / 2 +
-    (input.style === 'signal' ? SIGNAL_CARD_GAP_PX : LABEL_GAP_PX);
+    (input.style === 'signal' ? SIGNAL_CARD_GAP_PX : LABEL_GAP_PX) * input.scale;
   const isNearBottom = input.yPercent > LABEL_BOTTOM_EDGE_PERCENT;
   if (!isNearBottom && input.xPercent < LABEL_SIDE_EDGE_PERCENT) {
     return { className: 'label-right', align: 'start', style: { '--ann-gap': px(gap) }, leader: null };
@@ -122,7 +130,7 @@ export function resolveLabelPlacement(input: LabelLayoutInput): AnnotationLabelP
   }
 
   const { width, height } = estimateLabelSize(input);
-  const margin = LABEL_EDGE_MARGIN_PX;
+  const margin = LABEL_EDGE_MARGIN_PX * input.scale;
   const cx = (input.xPercent / 100) * input.imageWidth;
   const cy = (input.yPercent / 100) * input.imageHeight;
   const reach = input.radius + gap + height;

@@ -5,6 +5,16 @@ import type { AnnotationLabelTier } from '../models/annotation-label-tier.types'
 /** Root font size the label `rem` sizes resolve against, in px. */
 export const ROOT_FONT_SIZE_PX = 16;
 
+/**
+ * Short side of the image, in px, at which labels are drawn at their base
+ * size (an Instagram post is 1080 px wide). Larger images draw them larger
+ * in proportion, so a label takes the same share of every picture.
+ */
+export const LABEL_BASE_IMAGE_SHORT_SIDE_PX = 1080;
+
+/** Labels never get smaller than their base size on a smaller image. */
+export const LABEL_MIN_IMAGE_SCALE = 1;
+
 /** Gap between a marker's drawn edge and its label, in px. */
 export const LABEL_GAP_PX = 7;
 
