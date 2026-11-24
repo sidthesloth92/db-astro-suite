@@ -2,7 +2,7 @@ import type { AnnotationLabelStyleOption } from '../models/annotation-label-styl
 import type { AnnotationLabelStyle } from '../models/annotation-label-style.types';
 
 /** Label style of a fresh Stellar map. */
-export const DEFAULT_ANNOTATION_LABEL_STYLE: AnnotationLabelStyle = 'minimal';
+export const DEFAULT_ANNOTATION_LABEL_STYLE: AnnotationLabelStyle = 'atlas';
 
 /**
  * Entries of the "Label style" dropdown, in menu order. Styles are named for

@@ -87,11 +87,11 @@ export interface GlobalAnnotationSettings {
    * selected. Default false.
    */
   showFieldStarLabels: boolean;
-  /** Show magnitude value below the label text. Default false. */
+  /** Show magnitude value below the label text. Default true. */
   showMagnitude: boolean;
-  /** Show distance (light-years) below the label text. Default false. */
+  /** Show distance (light-years) below the label text. Default true. */
   showDistance: boolean;
-  /** Look of every label on the map (the "Label style" dropdown). Default `'minimal'`. */
+  /** Look of every label on the map (the "Label style" dropdown). Default `'atlas'`. */
   labelStyle: AnnotationLabelStyle;
   /**
    * Whether labels are drawn in three sizes by importance (the main target
@@ -111,8 +111,8 @@ export const DEFAULT_GLOBAL_ANNOTATION_SETTINGS: GlobalAnnotationSettings = {
   fontFamily: 'monospace',
   showLabels: true,
   showFieldStarLabels: false,
-  showMagnitude: false,
-  showDistance: false,
+  showMagnitude: true,
+  showDistance: true,
   labelStyle: DEFAULT_ANNOTATION_LABEL_STYLE,
   sizeLabelsByImportance: true,
 };

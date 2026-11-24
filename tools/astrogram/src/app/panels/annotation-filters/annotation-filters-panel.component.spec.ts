@@ -129,8 +129,8 @@ describe('AnnotationFiltersPanelComponent', () => {
       expect(pressed('Galaxies')).toBe('true');
       expect(pressed('Messier')).toBe('true');
       expect(pressed('Named Stars')).toBe('true');
-      expect(pressed('Show magnitudes')).toBe('false');
-      expect(pressed('Show distance')).toBe('false');
+      expect(pressed('Show magnitudes')).toBe('true');
+      expect(pressed('Show distance')).toBe('true');
       expect(pressed('Named objects only')).toBe('false');
       expect(pressed('Field Stars')).toBe('false');
       expect(pressed('Quasars')).toBe('false');

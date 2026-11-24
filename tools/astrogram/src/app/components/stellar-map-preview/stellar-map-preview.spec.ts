@@ -1171,6 +1171,18 @@ describe('StellarMapPreviewComponent rendered markers', () => {
     fixture.detectChanges();
   }
 
+  /** Switches the magnitude and distance line under every label on or off. */
+  function setSublines(isShown: boolean): void {
+    data.stellarMapData.update((d) => ({
+      ...d,
+      globalAnnotationSettings: {
+        ...d.globalAnnotationSettings,
+        showMagnitude: isShown,
+        showDistance: isShown,
+      },
+    }));
+  }
+
   beforeEach(async () => {
     data = {
       stellarMapData: signal<StellarMapData>({ ...MINIMAL_MAP_DATA }),
@@ -1287,14 +1299,7 @@ describe('StellarMapPreviewComponent rendered markers', () => {
     }
 
     function showSublines(): void {
-      data.stellarMapData.update((d) => ({
-        ...d,
-        globalAnnotationSettings: {
-          ...d.globalAnnotationSettings,
-          showMagnitude: true,
-          showDistance: true,
-        },
-      }));
+      setSublines(true);
     }
 
     it('should draw the magnitude after "mag" and leave its band to the detail pane', () => {
@@ -1333,6 +1338,7 @@ describe('StellarMapPreviewComponent rendered markers', () => {
     });
 
     it('should draw neither while magnitudes and distances are switched off', () => {
+      setSublines(false);
       render([
         { ...NAMED_GALAXY, magnitudeBand: 'B', distanceLy: 11_500_000, distanceMethod: 'estimated' },
       ]);
@@ -1342,6 +1348,9 @@ describe('StellarMapPreviewComponent rendered markers', () => {
   });
 
   describe('coordinate-style survey names', () => {
+    // The label then reads as the name alone.
+    beforeEach(() => setSublines(false));
+
     it('should draw a coordinate-style survey name shortened', () => {
       render([DEEP_SURVEY_GALAXY]);
 
