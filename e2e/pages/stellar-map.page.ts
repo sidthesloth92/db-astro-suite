@@ -393,12 +393,11 @@ export class StellarMapPage {
   }
 
   /**
-   * Drags the Stars "Max magnitude" limit all the way to its faintest
-   * setting, so no star is hidden for being too faint. The slider has no
-   * accessible name; it is the only slider on the Annotation filters panel.
+   * Drags the Stars "Star max magnitude" limit all the way to its faintest
+   * setting, so no star is hidden for being too faint.
    */
   async raiseMaxStarMagnitudeToMaximum(): Promise<void> {
-    const slider = this.page.getByRole("slider");
+    const slider = this.page.getByRole("slider", { name: "Star max magnitude" });
     const max = await slider.getAttribute("max");
     if (max === null) {
       throw new Error("Max magnitude slider has no max attribute to raise to");

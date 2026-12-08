@@ -23,6 +23,7 @@ const ALL_ON: AnnotationFilters = {
   showHDStars: true,
   showFieldStars: true,
   maxStarMagnitude: 15,
+  maxDeepSkyMagnitude: 24,
 };
 
 /** A catalogue annotation with the given fields over a survey-number galaxy. */

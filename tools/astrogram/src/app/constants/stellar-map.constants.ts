@@ -1,4 +1,5 @@
 import type { AnnotationFilters } from '../models/card-data.model';
+import { DEEP_SKY_MAGNITUDE_ALL } from './annotation-magnitude.constants';
 
 /**
  * Filters of a fresh Stellar map: the state when the app starts and after
@@ -31,4 +32,7 @@ export const DEFAULT_ANNOTATION_FILTERS: Readonly<AnnotationFilters> = {
   showHDStars: true,
   showFieldStars: false,
   maxStarMagnitude: 7,
+  // All: the first view keeps every deep-sky object. Drag left to thin out
+  // faint galaxies and quasars.
+  maxDeepSkyMagnitude: DEEP_SKY_MAGNITUDE_ALL,
 };

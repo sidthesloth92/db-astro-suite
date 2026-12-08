@@ -113,6 +113,7 @@ const MINIMAL_MAP_DATA: StellarMapData = {
     showHDStars: true,
     showFieldStars: true,
     maxStarMagnitude: 7,
+    maxDeepSkyMagnitude: 24,
   },
   globalAnnotationSettings: {
     ...DEFAULT_GLOBAL_ANNOTATION_SETTINGS,

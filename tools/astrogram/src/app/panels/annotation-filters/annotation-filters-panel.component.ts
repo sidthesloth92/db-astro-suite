@@ -17,13 +17,19 @@ import {
   ANNOTATION_STAR_FILTER_TILES,
   ANNOTATION_TYPE_FILTER_TILES,
 } from '../../constants/annotation-filter-tiles.constants';
+import {
+  DEEP_SKY_MAGNITUDE_ALL,
+  DEEP_SKY_MAGNITUDE_MIN,
+  DEEP_SKY_MAGNITUDE_STEP,
+} from '../../constants/annotation-magnitude.constants';
 import type { ColoredAnnotationKind } from '../../models/annotation-kind.model';
 import type { BooleanAnnotationFilterKey } from '../../models/card-data.model';
 import { CardDataService } from '../../services/card-data.service';
 
 /**
  * Inspector panel that drives annotation filters: which catalogs +
- * object types render, plus the max-magnitude slider for stars.
+ * object types render, plus the max-magnitude sliders for deep-sky
+ * objects and for stars.
  * It doubles as the colour legend: each object type carries a swatch
  * showing, and editing, the colour of that type on the map.
  * Replaces the filter accordion inside the legacy
@@ -69,6 +75,21 @@ export class AnnotationFiltersPanelComponent {
 
   /** Current filter state used by the template. */
   readonly filters = computed(() => this.mapData().filters);
+
+  /** Brightest stop of the deep-sky magnitude slider. */
+  protected readonly deepSkyMagnitudeMin = DEEP_SKY_MAGNITUDE_MIN;
+
+  /** Faintest stop of the deep-sky magnitude slider, read as "All". */
+  protected readonly deepSkyMagnitudeAll = DEEP_SKY_MAGNITUDE_ALL;
+
+  /** Step of the deep-sky magnitude slider. */
+  protected readonly deepSkyMagnitudeStep = DEEP_SKY_MAGNITUDE_STEP;
+
+  /** Value shown beside the deep-sky slider: "All" at its top stop. */
+  readonly deepSkyMagnitudeText = computed(() => {
+    const value = this.filters().maxDeepSkyMagnitude;
+    return value >= DEEP_SKY_MAGNITUDE_ALL ? 'All' : value.toFixed(1);
+  });
 
   /** Global label/magnitude/distance visibility used by the Display toggles. */
   readonly settings = computed(() => this.mapData().globalAnnotationSettings);
@@ -116,6 +137,14 @@ export class AnnotationFiltersPanelComponent {
     this.dataService.stellarMapData.update((d) => ({
       ...d,
       filters: { ...d.filters, maxStarMagnitude: value },
+    }));
+  }
+
+  /** Updates the deep-sky max-magnitude slider. */
+  setMaxDeepSkyMagnitude(value: number): void {
+    this.dataService.stellarMapData.update((d) => ({
+      ...d,
+      filters: { ...d.filters, maxDeepSkyMagnitude: value },
     }));
   }
 }

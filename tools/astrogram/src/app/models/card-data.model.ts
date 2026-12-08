@@ -152,10 +152,20 @@ export interface AnnotationFilters {
   /** Anonymous survey stars (e.g. Gaia) that are neither named nor HD-catalogued. */
   showFieldStars: boolean;
   maxStarMagnitude: number;
+  /**
+   * Deep-sky objects fainter than this magnitude are hidden. At its top stop
+   * (`DEEP_SKY_MAGNITUDE_ALL`) nothing is hidden. An object with no known
+   * magnitude (most nebulae) is never hidden by it. Stars use
+   * `maxStarMagnitude` instead.
+   */
+  maxDeepSkyMagnitude: number;
 }
 
 /** Filter keys that are simple booleans (i.e. checkbox-driven). */
-export type BooleanAnnotationFilterKey = Exclude<keyof AnnotationFilters, 'maxStarMagnitude'>;
+export type BooleanAnnotationFilterKey = Exclude<
+  keyof AnnotationFilters,
+  'maxStarMagnitude' | 'maxDeepSkyMagnitude'
+>;
 
 // Default filter configurations
 export const DEFAULT_FILTERS: FilterExposure[] = [

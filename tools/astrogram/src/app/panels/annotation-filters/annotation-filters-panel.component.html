@@ -86,6 +86,31 @@
         <span class="lbl">In my image only</span>
       </button>
     </div>
+
+    <div
+      class="mag-block"
+      [dbaTooltip]="
+        'Hide galaxies, nebulae, clusters and quasars fainter than this magnitude. Move left to show fewer, brighter objects. Objects with no known magnitude, such as most nebulae, always stay.'
+      "
+    >
+      <div class="mag-row">
+        <span class="mag-label">Deep-sky max magnitude</span>
+        <span class="mag-value">{{ deepSkyMagnitudeText() }}</span>
+      </div>
+      <dba-ui-micro-slider
+        [value]="filters().maxDeepSkyMagnitude"
+        [min]="deepSkyMagnitudeMin"
+        [max]="deepSkyMagnitudeAll"
+        [step]="deepSkyMagnitudeStep"
+        ariaLabel="Deep-sky max magnitude"
+        [showReadout]="false"
+        (valueChange)="setMaxDeepSkyMagnitude($event)"
+      />
+      <div class="mag-legend">
+        <span>BRIGHTEST</span>
+        <span>FAINT</span>
+      </div>
+    </div>
   </dba-ui-inspector-section>
 
   <hr class="divider" aria-hidden="true" />
@@ -142,7 +167,7 @@
       "
     >
       <div class="mag-row">
-        <span class="mag-label">Max magnitude</span>
+        <span class="mag-label">Star max magnitude</span>
         <span class="mag-value">{{ filters().maxStarMagnitude.toFixed(1) }}</span>
       </div>
       <dba-ui-micro-slider
@@ -150,6 +175,8 @@
         [min]="0"
         [max]="15"
         [step]="0.5"
+        ariaLabel="Star max magnitude"
+        [showReadout]="false"
         (valueChange)="setMaxMagnitude($event)"
       />
       <div class="mag-legend">

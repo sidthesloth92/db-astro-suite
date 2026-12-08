@@ -37,6 +37,8 @@ export class MicroSliderComponent {
    * tick marks the point.
    */
   fillFrom = input<number | undefined>(undefined);
+  /** Accessible name of the slider, for a panel with more than one. */
+  ariaLabel = input<string | undefined>(undefined);
 
   /** Emits the new numeric value as the user drags. */
   valueChange = output<number>();

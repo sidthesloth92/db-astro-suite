@@ -1,3 +1,4 @@
+import { DEEP_SKY_MAGNITUDE_ALL } from '../constants/annotation-magnitude.constants';
 import type { ImageAnnotation } from '../models/annotation.models';
 import type { AnnotationFilters } from '../models/card-data.model';
 import {
@@ -20,7 +21,8 @@ import { classifyStar } from './annotation-star.util';
  * first passes the "In my image only" gate, which drops the ones the server
  * looked for in the picture and did not find. Stars are then governed solely
  * by the Stars section (the three star toggles plus the magnitude limit).
- * Deep-sky objects pass through the "Named objects only" gate and then the
+ * Deep-sky objects pass the deep-sky magnitude limit, the "Named objects
+ * only" gate and then the
  * catalogue and type toggles. The type-code sets are shared with the per-kind
  * colours (see `annotation-kind.constants.ts`).
  *
@@ -55,6 +57,17 @@ export function isAnnotationShown(ann: ImageAnnotation, f: AnnotationFilters): b
           ? f.showHDStars
           : f.showFieldStars;
     return isClassShown && mag <= f.maxStarMagnitude;
+  }
+
+  // Deep-sky magnitude gate: hide objects fainter than the slider, unless it
+  // sits at its "All" stop. An object with no known magnitude (most nebulae)
+  // cannot be judged, so it always passes.
+  if (
+    f.maxDeepSkyMagnitude < DEEP_SKY_MAGNITUDE_ALL &&
+    ann.magnitude != null &&
+    ann.magnitude > f.maxDeepSkyMagnitude
+  ) {
+    return false;
   }
 
   // Declutter gate for deep-sky objects (additive): when "Named objects
