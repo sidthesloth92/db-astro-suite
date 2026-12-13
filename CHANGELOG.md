@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.43.1](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.43.0...db-astro-suite-v1.43.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **sortronomy:** install from the public releases repo ([#164](https://github.com/sidthesloth92/db-astro-suite/issues/164)) ([1dd54c4](https://github.com/sidthesloth92/db-astro-suite/commit/1dd54c437fd8ef63bb3d6326613bb0030f9e205e))
+
 ## [1.43.0](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.42.0...db-astro-suite-v1.43.0) (2026-11-22)
 
 
