@@ -295,7 +295,7 @@ test.describe("Sortronomy Tool Page", () => {
   test("should link to the releases page for manual installs", async () => {
     await expect(hubTool.getReleasesLink()).toHaveAttribute(
       "href",
-      "https://github.com/sidthesloth92/db-astro-suite/releases?q=sortronomy",
+      "https://github.com/sidthesloth92/dbastrosuite-releases/releases?q=sortronomy",
     );
   });
 

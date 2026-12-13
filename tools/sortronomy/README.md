@@ -65,13 +65,13 @@ your OS, verifies its checksum, and puts it on your `PATH`.
 ### macOS & Linux
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sidthesloth92/db-astro-suite/main/tools/sortronomy/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/sidthesloth92/dbastrosuite-releases/main/sortronomy/install.sh | sh
 ```
 
 No `curl`? Use `wget`:
 
 ```bash
-wget -qO- https://raw.githubusercontent.com/sidthesloth92/db-astro-suite/main/tools/sortronomy/scripts/install.sh | sh
+wget -qO- https://raw.githubusercontent.com/sidthesloth92/dbastrosuite-releases/main/sortronomy/install.sh | sh
 ```
 
 Installs to `~/.local/bin`. The script is small and [public](scripts/install.sh) —
@@ -80,7 +80,7 @@ read it first if you'd rather not pipe it straight to a shell.
 ### Windows (PowerShell)
 
 ```powershell
-irm https://raw.githubusercontent.com/sidthesloth92/db-astro-suite/main/tools/sortronomy/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/sidthesloth92/dbastrosuite-releases/main/sortronomy/install.ps1 | iex
 ```
 
 Installs `sortronomy.exe` to `%LOCALAPPDATA%\Programs\Sortronomy` and adds it to your PATH.
@@ -101,7 +101,7 @@ Removes the binary. Your saved settings and log (a few KB) are left alone — de
 ### Manual download
 
 Prefer to grab it yourself? Download the archive for your platform from the
-[Releases page](https://github.com/sidthesloth92/db-astro-suite/releases?q=sortronomy),
+[Releases page](https://github.com/sidthesloth92/dbastrosuite-releases/releases?q=sortronomy),
 extract it, and move the `sortronomy` binary onto your `PATH`.
 
 > **Coming soon:** one-line installs via **Homebrew**, **Scoop**, and **winget**
@@ -199,7 +199,7 @@ that finish without an error but produce a folder layout you didn't expect.
   context for any outcome: run `sortronomy --report` and attach the file it creates. When both
   `--report` is passed and a run fails, only `sortronomy-report.log` is written (not the error log).
 
-To report a problem, open a [GitHub issue](https://github.com/sidthesloth92/db-astro-suite/issues/new),
+To report a problem, open a [GitHub issue](https://github.com/sidthesloth92/dbastrosuite-releases/issues/new?labels=sortronomy),
 attach the relevant file above, and describe what you were doing.
 
 **Where the log lives** (the report files are copies of it):

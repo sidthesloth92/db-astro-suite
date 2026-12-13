@@ -6,12 +6,12 @@
 # Needs only tools already present on macOS and virtually every Linux: curl (or
 # wget), tar, and shasum/sha256sum. Nothing else to install.
 #
-#   curl -fsSL https://raw.githubusercontent.com/sidthesloth92/db-astro-suite/main/tools/sortronomy/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/sidthesloth92/dbastrosuite-releases/main/sortronomy/install.sh | sh
 #
 # Re-run to upgrade in place. Override the target dir with SORTRONOMY_INSTALL_DIR.
 set -eu
 
-REPO="sidthesloth92/db-astro-suite"
+REPO="sidthesloth92/dbastrosuite-releases"
 COMPONENT="sortronomy"
 BINDIR="${SORTRONOMY_INSTALL_DIR:-$HOME/.local/bin}"
 
@@ -45,7 +45,7 @@ esac
 
 # --- find the newest sortronomy release --------------------------------------
 info "Finding the latest $COMPONENT release..."
-# The repo is a monorepo, so releases/latest isn't sortronomy-specific. List
+# The releases repo hosts several tools, so releases/latest isn't sortronomy-specific. List
 # releases (newest first) and take the first tag prefixed with the component.
 tag=$(fetch "https://api.github.com/repos/$REPO/releases?per_page=50" \
   | grep '"tag_name"' | grep "\"$COMPONENT-" | head -n 1 \

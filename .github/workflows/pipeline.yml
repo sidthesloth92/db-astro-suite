@@ -203,6 +203,8 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/sortronomy-release.yml
+    # Passes DBASTROSUITE_RELEASES_TOKEN through for the public releases repo.
+    secrets: inherit
 
   deploy:
     name: Deploy to GitHub Pages
