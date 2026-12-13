@@ -18,11 +18,11 @@ export const SORTRONOMY_OS_TABS: readonly SegmentedTabOption[] = [
 
 /** One-line install command per OS (curl for macOS/Linux, PowerShell for Windows). */
 export const SORTRONOMY_INSTALL_COMMANDS: Record<InstallOs, string> = {
-  mac: 'curl -fsSL https://raw.githubusercontent.com/sidthesloth92/db-astro-suite/main/tools/sortronomy/scripts/install.sh | sh',
+  mac: 'curl -fsSL https://raw.githubusercontent.com/sidthesloth92/dbastrosuite-releases/main/sortronomy/install.sh | sh',
   windows:
-    'irm https://raw.githubusercontent.com/sidthesloth92/db-astro-suite/main/tools/sortronomy/scripts/install.ps1 | iex',
+    'irm https://raw.githubusercontent.com/sidthesloth92/dbastrosuite-releases/main/sortronomy/install.ps1 | iex',
   linux:
-    'curl -fsSL https://raw.githubusercontent.com/sidthesloth92/db-astro-suite/main/tools/sortronomy/scripts/install.sh | sh',
+    'curl -fsSL https://raw.githubusercontent.com/sidthesloth92/dbastrosuite-releases/main/sortronomy/install.sh | sh',
 };
 
 /** The command that launches the interactive wizard — all the CLI a first run needs. */

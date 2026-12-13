@@ -1,7 +1,14 @@
 name: sortronomy-release
 
 # Builds the sortronomy CLI for all six release targets and uploads the
-# archives + checksums.txt to the GitHub release of a `sortronomy-v*` tag.
+# archives + checksums.txt to the GitHub release of a `sortronomy-v*` tag, then
+# publishes the same release to the public sidthesloth92/dbastrosuite-releases
+# repo and syncs the installers, license and notice into its sortronomy/ folder.
+# Public install commands and download links point there, so they keep working
+# whatever this repo's visibility is.
+#
+# DBASTROSUITE_RELEASES_TOKEN: fine-grained PAT, Contents read/write on
+# sidthesloth92/dbastrosuite-releases only (the same token Celestory uses).
 #
 # Two entry points:
 #   - workflow_call: invoked by pipeline.yml right after release-please creates
@@ -36,6 +43,9 @@ on:
 
 permissions:
   contents: write
+
+env:
+  PUBLIC_REPO: sidthesloth92/dbastrosuite-releases
 
 jobs:
   build-and-upload:
@@ -98,3 +108,48 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "${{ steps.ver.outputs.tag }}" dist/* --clobber
+
+      - name: Publish to the public releases repo
+        working-directory: tools/sortronomy
+        env:
+          GH_TOKEN: ${{ secrets.DBASTROSUITE_RELEASES_TOKEN }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          GH_TOKEN="${{ secrets.GITHUB_TOKEN }}" gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body > notes.md \
+            || echo "Sortronomy $TAG" > notes.md
+          if ! gh release view "$TAG" -R "$PUBLIC_REPO" > /dev/null 2>&1; then
+            # --latest=false: the repo hosts several tools, and each installer
+            # picks its own tool by tag prefix, never via releases/latest.
+            gh release create "$TAG" -R "$PUBLIC_REPO" --latest=false \
+              --title "sortronomy $VERSION" --notes-file notes.md
+          fi
+          gh release upload "$TAG" dist/* -R "$PUBLIC_REPO" --clobber
+
+      - name: Checkout the public releases repo
+        uses: actions/checkout@v4
+        with:
+          repository: sidthesloth92/dbastrosuite-releases
+          token: ${{ secrets.DBASTROSUITE_RELEASES_TOKEN }}
+          path: public-releases
+
+      - name: Sync installers, license and notice
+        working-directory: public-releases
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p sortronomy
+          cp ../tools/sortronomy/scripts/install.sh ../tools/sortronomy/scripts/install.ps1 sortronomy/
+          cp ../LICENSE sortronomy/LICENSE
+          cp ../NOTICE sortronomy/NOTICE
+          git add sortronomy/install.sh sortronomy/install.ps1 sortronomy/LICENSE sortronomy/NOTICE
+          if git diff --staged --quiet; then
+            echo "Installers, license and notice unchanged."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "chore(sortronomy): sync installers and license for $TAG"
+          git push
