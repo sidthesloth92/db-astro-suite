@@ -199,7 +199,13 @@ jobs:
     # evaluate empty at the job boundary — that is why this job never fired for
     # v0.0.1 even though the release was created. Manual re-runs go through
     # sortronomy-release.yml's workflow_dispatch, not this pipeline.
-    if: contains(needs.release-please.outputs.paths_released, '"tools/sortronomy"')
+    # always() is required: on a release-merge commit `verify` is skipped, and
+    # GitHub skips every job downstream of a skipped job unless its `if` calls
+    # a status function. Without it this job silently skipped sortronomy 0.1.0.
+    if: |
+      always() &&
+      needs.release-please.result == 'success' &&
+      contains(needs.release-please.outputs.paths_released, '"tools/sortronomy"')
     permissions:
       contents: write
     uses: ./.github/workflows/sortronomy-release.yml
