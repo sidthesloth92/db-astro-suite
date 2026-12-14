@@ -33,6 +33,7 @@ import {
 import { ShootingStar } from '../models/shooting-star.model';
 import { RecordingPreset } from '../models/recording.model';
 import { RenderMode } from '../models/render-mode.model';
+import { planArrive } from '../utils/camera-path.util';
 import { isImageReady } from '../utils/image-ready.util';
 import { RecordingResult } from '../models/recording-result.model';
 import {
@@ -329,13 +330,53 @@ export class SimulationService implements OnDestroy {
       this.recordingState() === 'recording'
         ? this.recordingDuration()
         : this.previewElapsedSeconds();
-    if (this.isPathMode() && this.pathFinalized()) {
+    if (this.isPassClip()) {
       const hold = this.freezeFrameEnabled() ? this.freezeHoldSeconds() : 0;
-      const total = Math.round(this.pathDurationSeconds() + hold);
+      const total = Math.round(this.passSeconds() + hold);
       return `${elapsed}s / ~${total}s`;
     }
     return `${elapsed}s / ${this.recordingTargetSeconds()}s`;
   });
+
+  /** Whether the clip is a finalised 2D Custom Path pass (ends when the camera reaches B). */
+  isPathClip = computed<boolean>(
+    () => !this.is3dMode() && this.isPathMode() && this.pathFinalized(),
+  );
+
+  /** Whether the clip is a 3D Arrive shot (ends when the camera settles on the object). */
+  isArriveClip = computed<boolean>(() => this.is3dMode() && this.scene3d.style() === 'arrive');
+
+  /**
+   * Whether the clip is a single camera move that ends on its own (Custom
+   * Path or Arrive): the move sets the length, and Freeze becomes a hold at
+   * the end instead of a mid-clip pause.
+   */
+  isPassClip = computed<boolean>(() => this.isPathClip() || this.isArriveClip());
+
+  /**
+   * Whether the panel shows the pass-style options (no Duration, "Hold at
+   * end" instead of a mid-clip freeze). Unlike {@link isPassClip} this is
+   * already true while a Custom Path is still being framed.
+   */
+  isPassMode = computed<boolean>(
+    () => (!this.is3dMode() && this.isPathMode()) || this.isArriveClip(),
+  );
+
+  /** Seconds the camera move of a pass clip takes, before any hold at the end. */
+  passSeconds = computed<number>(() =>
+    this.isArriveClip() ? planArrive(this.scene3d.settings()).duration : this.pathDurationSeconds(),
+  );
+
+  /**
+   * Whether the current pass will come to rest at its end (a hold at the end
+   * while a clip or preview runs, or Loop off) rather than jumping straight
+   * back to the start. Only then does the camera glide into the final frame.
+   */
+  passEndsInStop(): boolean {
+    const isClipRunning = this.isRecording() || this.previewActive();
+    const holds = this.freezeFrameEnabled() && this.freezeHoldSeconds() > 0;
+    return (isClipRunning && holds) || !this.loopEnabled();
+  }
 
   /**
    * Effective total clip length in seconds for regular (non-path) modes: the
@@ -350,7 +391,7 @@ export class SimulationService implements OnDestroy {
    * are likely to recompress it noticeably (drives the panel hint).
    */
   isLongClipWarning = computed<boolean>(
-    () => !this.isPathMode() && this.recordingTargetSeconds() > RECORDING_QUALITY_WARNING_SECONDS,
+    () => !this.isPassMode() && this.recordingTargetSeconds() > RECORDING_QUALITY_WARNING_SECONDS,
   );
 
   /**
@@ -502,6 +543,8 @@ export class SimulationService implements OnDestroy {
 
   /** Timeout handles driving the preview clip timeline (freeze/resume/end). */
   private previewTimeouts: ReturnType<typeof setTimeout>[] = [];
+  /** Whether the current pass clip's end has already been handled (renderers report it every frame). */
+  private passCompleteHandled = false;
 
   /** Interval handle ticking the preview elapsed-seconds counter. */
   private previewInterval: ReturnType<typeof setInterval> | null = null;
@@ -1370,12 +1413,13 @@ export class SimulationService implements OnDestroy {
    * scene freezes at F seconds and resumes at F + hold — unless the hold
    * runs past the clip end, in which case it stays frozen until the finish.
    *
-   * Custom Path mode: the clip ends when the A→B pass completes (the
-   * simulator calls {@link onPathPassComplete}); the timeout armed here is
-   * only a runaway safety net.
+   * Pass clips (Custom Path, Arrive): the clip ends when the camera move
+   * completes (the renderer calls {@link onPassComplete}); the timeout armed
+   * here is only a runaway safety net.
    */
   private armClipEndTimers(): void {
-    if (this.isPathMode() && this.pathFinalized()) {
+    this.passCompleteHandled = false;
+    if (this.isPassClip()) {
       this.recordingTimeout = setTimeout(
         () => this.finishClip(),
         PATH_RECORDING_SAFETY_CAP_SECONDS * 1000,
@@ -1407,7 +1451,7 @@ export class SimulationService implements OnDestroy {
    */
   private finishClip(): void {
     this.stopRecording();
-    if (this.loopEnabled()) {
+    if (this.restartsAfterClip()) {
       this.sceneFrozen.set(false);
       this.restartAnimationRequested.set(true);
     } else {
@@ -1416,33 +1460,45 @@ export class SimulationService implements OnDestroy {
   }
 
   /**
-   * Called by the simulator when a Custom Path A→B pass completes while a
-   * recording or a preview timeline is active: optionally holds the final
-   * frame for the configured seconds, then ends the clip (or its preview).
+   * Whether the animation starts again when a clip ends. Arrive has no Loop
+   * option: its arrival always plays again, as it does between clips.
    */
-  onPathPassComplete(): void {
-    // A hold is already in progress (the eased stop keeps the frame loop
-    // running for a moment past the boundary) — don't schedule it twice.
-    if (this.sceneFrozen()) {
+  private restartsAfterClip(): boolean {
+    return this.isArriveClip() || this.loopEnabled();
+  }
+
+  /**
+   * Called by a renderer when a pass clip's camera move completes (the 2D
+   * Custom Path reaching B, or a 3D Arrive settling) while a recording or a
+   * preview timeline is active: optionally holds the final frame for the
+   * configured seconds, then ends the clip (or its preview). Repeat calls for
+   * the same pass are ignored, since renderers report every frame at the end.
+   *
+   * @param freezeScene - Whether to stop all motion during the hold. Arrive
+   *   keeps it running, so its stars can still fade back in and twinkle.
+   */
+  onPassComplete(freezeScene: boolean): void {
+    if (this.passCompleteHandled) {
       return;
     }
+    const isClipRunning = this.isRecording();
+    if (!isClipRunning && !this.previewActive()) {
+      return;
+    }
+    this.passCompleteHandled = true;
     const holdSeconds = this.freezeFrameEnabled() ? this.freezeHoldSeconds() : 0;
-    if (this.isRecording()) {
-      if (holdSeconds > 0) {
-        this.sceneFrozen.set(true);
-        this.pathHoldTimeout = setTimeout(() => this.finishClip(), holdSeconds * 1000);
-      } else {
-        this.finishClip();
-      }
+    const finish = (): void => (isClipRunning ? this.finishClip() : this.finishPreview());
+    if (holdSeconds <= 0) {
+      finish();
       return;
     }
-    if (this.previewActive()) {
-      if (holdSeconds > 0) {
-        this.sceneFrozen.set(true);
-        this.previewTimeouts.push(setTimeout(() => this.finishPreview(), holdSeconds * 1000));
-      } else {
-        this.finishPreview();
-      }
+    if (freezeScene) {
+      this.sceneFrozen.set(true);
+    }
+    if (isClipRunning) {
+      this.pathHoldTimeout = setTimeout(finish, holdSeconds * 1000);
+    } else {
+      this.previewTimeouts.push(setTimeout(finish, holdSeconds * 1000));
     }
   }
 
@@ -1458,14 +1514,15 @@ export class SimulationService implements OnDestroy {
     }
     this.stopClipPreview();
     this.sceneFrozen.set(false);
+    this.passCompleteHandled = false;
     this.previewActive.set(true);
     this.previewElapsedSeconds.set(0);
     this.previewInterval = setInterval(() => {
       this.previewElapsedSeconds.update((s) => s + 1);
     }, 1000);
 
-    // Path clips end when the pass completes (onPathPassComplete drives it).
-    if (this.isPathMode() && this.pathFinalized()) {
+    // Pass clips end when the camera move completes (onPassComplete drives it).
+    if (this.isPassClip()) {
       return;
     }
 
@@ -1490,7 +1547,7 @@ export class SimulationService implements OnDestroy {
    */
   private finishPreview(): void {
     this.stopClipPreview();
-    if (this.loopEnabled()) {
+    if (this.restartsAfterClip()) {
       this.sceneFrozen.set(false);
       this.restartAnimationRequested.set(true);
     } else {

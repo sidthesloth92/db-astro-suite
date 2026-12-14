@@ -36,6 +36,8 @@ import {
   travelPose,
   travelVelocity,
 } from '../../utils/camera-path.util';
+import { motionScaleFor, stepMotionRamp } from '../../utils/freeze-ease.util';
+import { FREEZE_EASE_DURATION_SECONDS } from '../../constants/simulation.constant';
 
 /**
  * @class Scene3d
@@ -136,6 +138,8 @@ export class Scene3d implements AfterViewInit {
   private seconds = 0;
   /** Seconds spent resting on the object at the end of Arrive. */
   private heldSeconds = 0;
+  /** Freeze progress, 1 (full speed) to 0 (stopped); see {@link stepMotionRamp}. */
+  private motionRamp = 1;
   /** True while the user drags the preview to move the aim point. */
   private isDraggingAim = false;
 
@@ -189,6 +193,8 @@ export class Scene3d implements AfterViewInit {
   private readonly _resetAndRecordEffect = effect(() => {
     if (this.simService.resetAndRecordRequested()) {
       this.restart();
+      // The recorded clip starts at full speed, with no ease-in at frame 0.
+      this.motionRamp = 1;
       this.simService.resetAndRecordRequested.set(false);
       requestAnimationFrame(() => {
         this.drawFrame(0);
@@ -201,7 +207,13 @@ export class Scene3d implements AfterViewInit {
   private readonly _restartEffect = effect(() => {
     if (this.simService.restartAnimationRequested()) {
       this.restart();
+      // A restart releases any held frame and starts at full speed.
+      this.simService.sceneFrozen.set(false);
+      this.motionRamp = 1;
       this.simService.restartAnimationRequested.set(false);
+      // As in 2D, every restart plays the clip timeline the way a recording would, so the
+      // Loop, Duration, Freeze and hold settings can be previewed without recording.
+      untracked(() => this.simService.startClipPreview());
     }
   });
 
@@ -338,7 +350,15 @@ export class Scene3d implements AfterViewInit {
         ? 0
         : Math.min(MAX_FRAME_SECONDS, Math.max(0, (now - this.lastFrameMs) / 1000));
     this.lastFrameMs = now;
-    this.drawFrame(elapsed);
+    // A freeze (or a Loop-off clip end) glides the shot to a stop over the same curve as the
+    // 2D scene, and back up to speed when it ends, by scaling the time the shot advances.
+    this.motionRamp = stepMotionRamp(
+      this.motionRamp,
+      this.simService.sceneFrozen(),
+      elapsed,
+      FREEZE_EASE_DURATION_SECONDS,
+    );
+    this.drawFrame(elapsed * motionScaleFor(this.motionRamp));
   };
 
   /** Advances the shot by `elapsed` seconds and draws it. */
@@ -355,7 +375,13 @@ export class Scene3d implements AfterViewInit {
         this.progress = Math.min(1, this.progress + elapsed / plan.duration);
       } else {
         this.heldSeconds += elapsed;
-        if (this.heldSeconds >= plan.hold) this.restart();
+        if (this.simService.isRecording() || this.simService.previewActive()) {
+          // During a clip the arrival is the whole shot: the service holds it for the chosen
+          // seconds and then ends the clip, so the shot does not start over on its own.
+          this.simService.onPassComplete(false);
+        } else if (this.heldSeconds >= plan.hold) {
+          this.restart();
+        }
       }
       pose = arrivePose(plan, this.progress, this.heldSeconds, settings);
     } else {

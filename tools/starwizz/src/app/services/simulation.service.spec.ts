@@ -755,7 +755,7 @@ describe('SimulationService', () => {
       service.freezeHoldSeconds.set(2);
       service.startClipPreview();
 
-      service.onPathPassComplete();
+      service.onPassComplete(true);
 
       expect(service.sceneFrozen()).toBe(true);
       tick(2000);
@@ -1132,7 +1132,7 @@ describe('SimulationService', () => {
         service.freezeHoldSeconds.set(2);
         startRecordingAsApp();
 
-        service.onPathPassComplete();
+        service.onPassComplete(true);
 
         expect(service.sceneFrozen()).toBe(true);
         expect(recorders[0].state).toBe('recording');
@@ -1148,7 +1148,7 @@ describe('SimulationService', () => {
         service.finalizePath();
         startRecordingAsApp();
 
-        service.onPathPassComplete();
+        service.onPassComplete(true);
 
         expect(recorders[0].state).toBe('inactive');
         expect(service.restartAnimationRequested()).toBe(true);
@@ -1156,7 +1156,7 @@ describe('SimulationService', () => {
       }));
 
       it('should ignore a pass completion when nothing is recording', () => {
-        service.onPathPassComplete();
+        service.onPassComplete(true);
 
         expect(service.sceneFrozen()).toBe(false);
       });

@@ -290,92 +290,7 @@
           ></ng-container>
         }
 
-    <!-- Recording options — how the clip starts and ends. -->
-    <div class="record-options">
-      <div class="record-aux">
-        <dba-ui-switch
-          ariaLabel="Loop animation when the clip ends"
-          [checked]="simService.loopEnabled()"
-          [disabled]="simService.recordingState() !== 'idle'"
-          (checkedChange)="simService.setLoopEnabled($event)"
-        ></dba-ui-switch>
-        <span class="record-aux-label">Loop</span>
-        <span class="help-icon" tabindex="0" [dbaTooltip]="loopHelp" [attr.aria-label]="loopHelp">
-          <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-        </span>
-      </div>
-
-      @if (!simService.isPathMode()) {
-        <div class="record-aux">
-          <dba-ui-switch
-            ariaLabel="Custom recording duration"
-            [checked]="simService.durationEnabled()"
-            [disabled]="simService.recordingState() !== 'idle'"
-            (checkedChange)="onDurationToggle($event)"
-          ></dba-ui-switch>
-          <span class="record-aux-label">Duration</span>
-          @if (simService.durationEnabled()) {
-            <dba-ui-micro-input
-              class="record-seconds-input"
-              type="number"
-              suffix="s"
-              ariaLabel="Recording duration in seconds"
-              [value]="'' + simService.recordingDurationSeconds()"
-              (valueChange)="onDurationSecondsChange($event)"
-            ></dba-ui-micro-input>
-          }
-          <span
-            class="help-icon"
-            tabindex="0"
-            [dbaTooltip]="clipDurationHelp"
-            [attr.aria-label]="clipDurationHelp"
-          >
-            <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-          </span>
-        </div>
-      }
-
-      <div class="record-aux">
-        <dba-ui-switch
-          ariaLabel="Freeze frame during the clip"
-          [checked]="simService.freezeFrameEnabled()"
-          [disabled]="simService.recordingState() !== 'idle'"
-          (checkedChange)="onFreezeToggle($event)"
-        ></dba-ui-switch>
-        <span class="record-aux-label">Freeze frame</span>
-        @if (simService.freezeFrameEnabled()) {
-          @if (!simService.isPathMode()) {
-            <dba-ui-micro-input
-              class="record-seconds-input"
-              type="number"
-              prefix="at"
-              suffix="s"
-              ariaLabel="Freeze the animation at this many seconds"
-              [value]="'' + simService.freezeAtSeconds()"
-              (valueChange)="onFreezeAtChange($event)"
-            ></dba-ui-micro-input>
-          }
-          <dba-ui-micro-input
-            class="record-seconds-input"
-            type="number"
-            prefix="for"
-            suffix="s"
-            ariaLabel="Hold the frozen frame for this many seconds"
-            [value]="'' + simService.freezeHoldSeconds()"
-            (valueChange)="onFreezeHoldChange($event)"
-          ></dba-ui-micro-input>
-        }
-        <span class="help-icon" tabindex="0" [dbaTooltip]="freezeHelp" [attr.aria-label]="freezeHelp">
-          <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-        </span>
-      </div>
-
-      @if (simService.isLongClipWarning()) {
-        <p class="record-warning">
-          Clips over 60s may lose quality on social platforms. Shorter is recommended.
-        </p>
-      }
-    </div>
+    <ng-container [ngTemplateOutlet]="clipOptions"></ng-container>
       }
 
       @if (simService.activePanelSection() === 'stars') {
@@ -544,6 +459,8 @@
         </div>
       }
 
+      <ng-container [ngTemplateOutlet]="clipOptions"></ng-container>
+
       <!-- Stars: how the moving stars look. -->
       <div class="stars-section">
         <div class="stars-section-header">
@@ -676,4 +593,95 @@
       ></dba-ui-split-button>
     </div>
   </div>
+  <ng-template #clipOptions>
+  <!-- Recording options: how the clip ends. Shared by the 2D Scene tab and the 3D panel. -->
+  <div class="record-options">
+    @if (!simService.isArriveClip()) {
+      <div class="record-aux">
+        <dba-ui-switch
+          ariaLabel="Loop animation when the clip ends"
+          [checked]="simService.loopEnabled()"
+          [disabled]="simService.recordingState() !== 'idle'"
+          (checkedChange)="simService.setLoopEnabled($event)"
+        ></dba-ui-switch>
+        <span class="record-aux-label">Loop</span>
+        <span class="help-icon" tabindex="0" [dbaTooltip]="loopHelp" [attr.aria-label]="loopHelp">
+          <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
+        </span>
+      </div>
+    }
+
+    @if (!simService.isPassMode()) {
+      <div class="record-aux">
+        <dba-ui-switch
+          ariaLabel="Custom recording duration"
+          [checked]="simService.durationEnabled()"
+          [disabled]="simService.recordingState() !== 'idle'"
+          (checkedChange)="onDurationToggle($event)"
+        ></dba-ui-switch>
+        <span class="record-aux-label">Duration</span>
+        @if (simService.durationEnabled()) {
+          <dba-ui-micro-input
+            class="record-seconds-input"
+            type="number"
+            suffix="s"
+            ariaLabel="Recording duration in seconds"
+            [value]="'' + simService.recordingDurationSeconds()"
+            (valueChange)="onDurationSecondsChange($event)"
+          ></dba-ui-micro-input>
+        }
+        <span
+          class="help-icon"
+          tabindex="0"
+          [dbaTooltip]="clipDurationHelp"
+          [attr.aria-label]="clipDurationHelp"
+        >
+          <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
+        </span>
+      </div>
+    }
+
+    <div class="record-aux">
+      <dba-ui-switch
+        [ariaLabel]="simService.isPassMode() ? 'Hold the final frame at the end' : 'Freeze frame during the clip'"
+        [checked]="simService.freezeFrameEnabled()"
+        [disabled]="simService.recordingState() !== 'idle'"
+        (checkedChange)="onFreezeToggle($event)"
+      ></dba-ui-switch>
+      <span class="record-aux-label">{{ simService.isPassMode() ? 'Hold at end' : 'Freeze frame' }}</span>
+      @if (simService.freezeFrameEnabled()) {
+        @if (!simService.isPassMode()) {
+          <dba-ui-micro-input
+            class="record-seconds-input"
+            type="number"
+            prefix="at"
+            suffix="s"
+            ariaLabel="Freeze the animation at this many seconds"
+            [value]="'' + simService.freezeAtSeconds()"
+            (valueChange)="onFreezeAtChange($event)"
+          ></dba-ui-micro-input>
+        }
+        <dba-ui-micro-input
+          class="record-seconds-input"
+          type="number"
+          prefix="for"
+          suffix="s"
+          [ariaLabel]="simService.isPassMode() ? 'Hold the final frame for this many seconds' : 'Hold the frozen frame for this many seconds'"
+          [value]="'' + simService.freezeHoldSeconds()"
+          (valueChange)="onFreezeHoldChange($event)"
+        ></dba-ui-micro-input>
+      }
+      <span class="help-icon" tabindex="0" [dbaTooltip]="simService.isPassMode() ? holdHelp : freezeHelp"
+        [attr.aria-label]="simService.isPassMode() ? holdHelp : freezeHelp">
+        <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
+      </span>
+    </div>
+
+    @if (simService.isLongClipWarning()) {
+      <p class="record-warning">
+        Clips over 60s may lose quality on social platforms. Shorter is recommended.
+      </p>
+    }
+  </div>
+  </ng-template>
 </section>

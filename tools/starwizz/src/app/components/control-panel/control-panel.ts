@@ -215,10 +215,13 @@ export class ControlPanel {
     'What happens when the clip ends. On: the animation restarts at that exact moment, so the exported video loops seamlessly. Off: the animation stops and the clip ends on a held frame.';
   /** Tooltip text shown on the help icon next to the "Duration" switch. */
   protected readonly clipDurationHelp =
-    'Total length of the recorded clip in seconds. When off, recordings stop after 30 seconds. In Custom Path mode the path itself defines the length.';
+    'Total length of the recorded clip in seconds. When off, recordings stop after 30 seconds.';
   /** Tooltip text shown on the help icon next to the "Freeze frame" switch. */
   protected readonly freezeHelp =
-    'Pauses the animation mid-clip while the recording keeps going: it freezes at the chosen second, holds for the chosen time, then resumes. In Custom Path mode the hold applies at the end of the A→B pass instead.';
+    'Pauses the animation mid-clip while the recording keeps going: it glides to a stop at the chosen second, holds for the chosen time, then picks up speed again.';
+  /** Tooltip text shown on the help icon next to the "Hold at end" switch (Custom Path and Arrive). */
+  protected readonly holdHelp =
+    'The camera glides to a stop at the end of its move and the clip holds that final frame for the chosen seconds before it ends.';
   /** Tooltip text shown on the help icon next to the "Shooting Stars" switch. */
   protected readonly shootingStarsHelp =
     'Turn the occasional shooting-star streaks on or off. When off, the Shooting Star Speed slider is hidden.';
@@ -309,17 +312,18 @@ export class ControlPanel {
   readonly buttonText = computed<string>(() => {
     const state = this.simService.recordingState();
     const elapsed = this.simService.recordingDuration();
-    const isPathClip = this.simService.isPathMode() && this.simService.pathFinalized();
+    const isPassClip = this.simService.isPassClip();
     if (state === 'recording') {
-      // Path clips end with the A→B pass (no fixed length) — count up. All
-      // other clips have a known total — count down to zero.
-      if (isPathClip) return `Recording... (${elapsed}s)`;
+      // Pass clips (Custom Path, Arrive) end with the camera move, not at a
+      // fixed length, so they count up. All other clips count down to zero.
+      if (isPassClip) return `Recording... (${elapsed}s)`;
       const remaining = Math.max(0, this.simService.recordingTargetSeconds() - elapsed);
       return `Recording... ${remaining}s`;
     }
     if (state === 'processing') return 'Processing...';
     const preset = RECORDING_PRESETS[this.simService.recordingPreset()];
-    if (isPathClip) return `Start Recording · Path · ${preset.label}`;
+    if (this.simService.isPathClip()) return `Start Recording · Path · ${preset.label}`;
+    if (isPassClip) return `Start Recording · Arrive · ${preset.label}`;
     return `Start Recording · ${this.simService.recordingTargetSeconds()}s · ${preset.label}`;
   });
 

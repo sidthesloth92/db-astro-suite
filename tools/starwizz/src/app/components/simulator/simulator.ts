@@ -28,6 +28,7 @@ import { LateralGlide } from '../../models/lateral-glide.model';
 import { RgbColor, StarSprites } from '../../models/star-appearance.model';
 import { Scene3dService } from '../../services/scene3d.service';
 import { SimulationService } from '../../services/simulation.service';
+import { easedPassProgress, motionScaleFor, stepMotionRamp } from '../../utils/freeze-ease.util';
 import { computeLateralGlide, lateralGlideFrame } from '../../utils/lateral-glide.util';
 import { colorMixForIntensity, mixRgb, tintForIntensity } from '../../utils/star-appearance.util';
 import { ClearImageButton } from './clear-image-button/clear-image-button';
@@ -135,6 +136,8 @@ export class Simulator implements AfterViewInit {
   private sceneTimeSeconds = 0;
   /** Wall-clock timestamp (ms) of the previous animation frame. */
   private lastFrameMs: number | null = null;
+  /** True once a Custom Path pass that ends in a stop has begun its closing slow-down. */
+  private pathEasingOut = false;
   private lastShootingStarSpawn = 0;
   private animationFrameId: number | null = null;
 
@@ -185,6 +188,7 @@ export class Simulator implements AfterViewInit {
       if (this.simService.isPathMode() && this.simService.canPlayPath()) {
         this.pathReversed = false;
         this.pathLegStart = performance.now();
+        this.pathEasingOut = false;
         this.simService.playPath();
       }
       // The recorded clip starts at full speed — no ease-in at frame 0.
@@ -210,6 +214,7 @@ export class Simulator implements AfterViewInit {
         // Restart the fixed path from A (keeps looping).
         this.pathReversed = false;
         this.pathLegStart = performance.now();
+        this.pathEasingOut = false;
         this.simService.playPath();
       } else {
         this.currentRotation = 0;
@@ -458,19 +463,22 @@ export class Simulator implements AfterViewInit {
     // full speed briefly, decelerates evenly, and eases into a full stop
     // (symmetric on resume). The scene keeps rendering throughout — an active
     // recording must keep capturing.
+    // A Custom Path pass that ends in a stop also counts as stopping once it
+    // reaches its closing slow-down, so the stars settle together with the camera.
     const nowMs = performance.now();
     const dt = Math.min(0.05, this.lastFrameMs === null ? 0.016 : (nowMs - this.lastFrameMs) / 1000);
     this.lastFrameMs = nowMs;
-    const target = this.simService.sceneFrozen() ? 0 : 1;
-    const rampStep = dt / FREEZE_EASE_DURATION_SECONDS;
-    this.motionRamp = Math.max(0, Math.min(1, this.motionRamp + (target === 0 ? -rampStep : rampStep)));
-    // Smoothstep (3t² − 2t³): zero slope at both ends for a gentle in/out.
-    this.motionScale = this.motionRamp * this.motionRamp * (3 - 2 * this.motionRamp);
+    const isStopping = this.simService.sceneFrozen() || this.pathEasingOut;
+    this.motionRamp = stepMotionRamp(this.motionRamp, isStopping, dt, FREEZE_EASE_DURATION_SECONDS);
+    this.motionScale = motionScaleFor(this.motionRamp);
     this.sceneTimeSeconds += dt * this.motionScale;
 
-    if (this.simService.isImageLoaded() && this.motionScale > 0) {
+    // The path camera runs on its own eased clock, so it keeps advancing until
+    // it lands on B even after the star motion has settled.
+    const isPathPlaying = this.simService.isPathMode() && this.simService.pathPlaying();
+    if (this.simService.isImageLoaded() && (this.motionScale > 0 || isPathPlaying)) {
       this.updateGlobalState();
-      if (!this.simService.sceneFrozen()) {
+      if (!isStopping) {
         this.handleShootingStarSpawning();
       }
     }
@@ -623,6 +631,7 @@ export class Simulator implements AfterViewInit {
       // Playback just began — start the A→B timer on this exact frame so the
       // first elapsed reading is ~0 (otherwise the glide snaps straight to B).
       this.pathLegStart = performance.now();
+      this.pathEasingOut = false;
       this.pathReversed = false;
     }
     this.wasPlaying = playing;
@@ -655,7 +664,13 @@ export class Simulator implements AfterViewInit {
 
     const duration = Math.max(0.001, this.simService.pathDurationSeconds());
     const elapsed = (performance.now() - this.pathLegStart) / 1000;
-    const t = Math.min(1, elapsed / duration);
+    // A pass that stops at B (end hold, or Loop off) glides into it; one that
+    // loops straight back to A keeps a constant speed.
+    const easeSeconds = this.simService.passEndsInStop() ? FREEZE_EASE_DURATION_SECONDS : 0;
+    const t = easedPassProgress(elapsed, duration, easeSeconds);
+    if (easeSeconds > 0 && elapsed >= duration - Math.min(easeSeconds, duration)) {
+      this.pathEasingOut = true;
+    }
 
     this.simService.setLiveCamera({
       panX: start.panX + (end.panX - start.panX) * t,
@@ -668,12 +683,13 @@ export class Simulator implements AfterViewInit {
       if (this.simService.isRecording() || this.simService.previewActive()) {
         // The clip (or its preview) ends with the pass — the service applies
         // the optional end-of-path hold and the Loop setting.
-        this.simService.onPathPassComplete();
+        this.simService.onPassComplete(true);
       } else if (this.simService.loopEnabled()) {
         // Restart the timer so the next frame begins a fresh A→B leg —
         // looping from the beginning without skipping B (don't overwrite to A
         // here, or B would never render).
         this.pathLegStart = performance.now();
+        this.pathEasingOut = false;
       } else {
         // Loop off: hold the final framing until Restart / Loop re-enable.
         this.simService.stopPath();
