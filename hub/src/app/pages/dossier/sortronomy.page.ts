@@ -29,7 +29,7 @@ import { FooterComponent } from '../../../../../libs/ui/src/lib/footer/footer.co
             <p class="tagline">FITS ORGANIZATION WIZARD</p>
           </div>
           <a
-            href="https://github.com/sidthesloth92/db-astro-suite/tree/main/tools/sortronomy"
+            href="https://github.com/sidthesloth92/dbastrosuite-releases/tree/main/sortronomy#readme"
             target="_blank"
             class="launch-btn"
           >
@@ -107,13 +107,13 @@ import { FooterComponent } from '../../../../../libs/ui/src/lib/footer/footer.co
                 <span class="step-label">INSTALL (macOS / Linux)</span>
                 <pre
                   class="code-block"
-                ><code>curl -fsSL https://raw.githubusercontent.com/sidthesloth92/db-astro-suite/main/tools/sortronomy/scripts/install.sh | sh</code></pre>
+                ><code>curl -fsSL https://raw.githubusercontent.com/sidthesloth92/dbastrosuite-releases/main/sortronomy/install.sh | sh</code></pre>
               </div>
               <div class="protocol-step">
                 <span class="step-label">INSTALL (Windows)</span>
                 <pre
                   class="code-block"
-                ><code>irm https://raw.githubusercontent.com/sidthesloth92/db-astro-suite/main/tools/sortronomy/scripts/install.ps1 | iex</code></pre>
+                ><code>irm https://raw.githubusercontent.com/sidthesloth92/dbastrosuite-releases/main/sortronomy/install.ps1 | iex</code></pre>
               </div>
               <div class="protocol-step">
                 <span class="step-label">UNINSTALL</span>
