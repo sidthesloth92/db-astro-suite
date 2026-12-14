@@ -29,6 +29,13 @@
     <dba-sw-clear-image-button (clearClicked)="clearImage()"></dba-sw-clear-image-button>
   }
 
+  <!-- Clip timer: elapsed vs. planned clip length, during preview and recording -->
+  @if (simService.isClipTimerVisible()) {
+    <div class="clip-timer" role="timer" aria-label="Clip time">
+      {{ simService.clipTimerLabel() }}
+    </div>
+  }
+
   <!-- 3D scene: loaded on demand, drawn over the (hidden) 2D canvas -->
   @if (simService.is3dMode()) {
     @defer (on immediate) {
