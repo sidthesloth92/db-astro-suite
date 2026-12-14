@@ -28,7 +28,7 @@
       ></dba-ui-select>
     </div>
 
-    <div class="field-row dba-help-scope">
+    <div class="field-row is-inline dba-help-scope">
       <div class="field-label-row">
         <label class="row-label">Mode</label>
         <dba-ui-help-icon [text]="modeHelp" />
@@ -530,12 +530,12 @@
     >
       @if (!simService.isPassMode()) {
         <div class="inline-field">
-          <span class="inline-label">Starts at</span>
+          <span class="inline-label">Freeze at</span>
           <dba-ui-micro-input
             class="seconds-input"
             type="number"
             suffix="s"
-            ariaLabel="Freeze starts at, in seconds"
+            ariaLabel="Freeze at, in seconds"
             [value]="'' + simService.freezeAtSeconds()"
             (valueChange)="onFreezeAtChange($event)"
           ></dba-ui-micro-input>

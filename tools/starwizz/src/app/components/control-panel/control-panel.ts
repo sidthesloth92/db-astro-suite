@@ -534,6 +534,9 @@ export class ControlPanel {
 
   /** Applies a clamped Duration seconds value and restarts the clip preview. */
   onDurationSecondsChange(raw: string): void {
+    // An emptied box (backspace on the last digit) is still being typed into: wait for a number
+    // rather than snapping back to the default.
+    if (raw.trim() === '') return;
     this.simService.recordingDurationSeconds.set(
       clampSecondsInput(
         raw,
@@ -553,6 +556,9 @@ export class ControlPanel {
 
   /** Applies a clamped freeze-at seconds value and restarts the clip preview. */
   onFreezeAtChange(raw: string): void {
+    // An emptied box (backspace on the last digit) is still being typed into: wait for a number
+    // rather than snapping back to the default.
+    if (raw.trim() === '') return;
     this.simService.freezeAtSeconds.set(
       clampSecondsInput(
         raw,
@@ -566,6 +572,9 @@ export class ControlPanel {
 
   /** Applies a clamped freeze-hold seconds value and restarts the clip preview. */
   onFreezeHoldChange(raw: string): void {
+    // An emptied box (backspace on the last digit) is still being typed into: wait for a number
+    // rather than snapping back to the default.
+    if (raw.trim() === '') return;
     this.simService.freezeHoldSeconds.set(
       clampSecondsInput(
         raw,
