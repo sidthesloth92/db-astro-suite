@@ -275,20 +275,21 @@
 
   /**
    * Astrogram stellar-map annotation palette: the default ring and label
-   * colour of each object type, which every label style starts with. From
-   * the Label styles design. Astrogram reads
-   * these into plain hex strings at runtime, so keep each value a six-digit
-   * hex colour.
+   * colour of each object type, which every label style starts with.
+   * Galaxies are white; every other type is a soft colour of similar
+   * brightness from its own part of the colour wheel, so a crowded map reads
+   * evenly on a dark sky. Astrogram reads these into plain hex strings at
+   * runtime, so keep each value a six-digit hex colour.
    */
-  --db-color-ann-galaxy: #ffc857;
-  --db-color-ann-galaxy-cluster: #ff9a62;
-  --db-color-ann-open-cluster: #7ce0ff;
-  --db-color-ann-globular-cluster: #c8e86b;
-  --db-color-ann-nebula: #ff6fae;
-  --db-color-ann-planetary: #5fe3b5;
-  --db-color-ann-supernova-remnant: #ff7a70;
-  --db-color-ann-quasar: #b9a0ff;
-  --db-color-ann-star: #f2f6ff;
+  --db-color-ann-galaxy: #ffffff;
+  --db-color-ann-galaxy-cluster: #93a9ff;
+  --db-color-ann-open-cluster: #7fd6ff;
+  --db-color-ann-globular-cluster: #c3eb78;
+  --db-color-ann-nebula: #ff7ca8;
+  --db-color-ann-planetary: #62e3c4;
+  --db-color-ann-supernova-remnant: #ffa06e;
+  --db-color-ann-quasar: #d59cff;
+  --db-color-ann-star: #ffe08a;
 
   /**
    * Global colours of the annotation label styles: custom circles, and the

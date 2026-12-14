@@ -140,20 +140,26 @@ export class CardDataService {
    * Switches every label on the map to another label style and writes that
    * style's starting colours into the global and type colours, the way
    * picking a card theme sets its accent. Colours an object has of its own
-   * are kept, and later edits to any colour still win.
+   * are kept, and later edits to any colour still win. While "Use one color"
+   * is on it stays on: every type takes the new style's colour, and the
+   * style's type colours come back when it is switched off.
    */
   setLabelStyle(style: AnnotationLabelStyle): void {
     const colors = this.styleColors.startingColors(style, DEFAULT_GLOBAL_ANNOTATION_SETTINGS);
-    this.stellarMapData.update((d) => ({
-      ...d,
-      globalAnnotationSettings: {
-        ...d.globalAnnotationSettings,
-        labelStyle: style,
-        color: colors.global.color,
-        labelColor: colors.global.labelColor,
-      },
-      kindStyles: colors.kindStyles,
-    }));
+    this.stellarMapData.update((d) => {
+      const isOneColor = !!d.kindStylesBeforeOneColor;
+      return {
+        ...d,
+        globalAnnotationSettings: {
+          ...d.globalAnnotationSettings,
+          labelStyle: style,
+          color: colors.global.color,
+          labelColor: colors.global.labelColor,
+        },
+        kindStyles: isOneColor ? buildKindStyles(() => ({ ...colors.global })) : colors.kindStyles,
+        kindStylesBeforeOneColor: isOneColor ? colors.kindStyles : null,
+      };
+    });
   }
 
   updateGlobalAnnotationSettings(patch: Partial<GlobalAnnotationSettings>) {
@@ -163,19 +169,28 @@ export class CardDataService {
     }));
   }
 
-  /** Sets both the ring and the label colour of one annotation kind. */
+  /**
+   * Sets both the ring and the label colour of one annotation kind. The map
+   * then no longer has one colour, so "Use one color" switches off, keeping
+   * the colours as they now are.
+   */
   updateKindColor(kind: ColoredAnnotationKind, hex: string): void {
     this.stellarMapData.update((d) => ({
       ...d,
       kindStyles: { ...d.kindStyles, [kind]: { color: hex, labelColor: hex } },
+      kindStylesBeforeOneColor: null,
     }));
   }
 
-  /** Sets one colour (ring or label) of one annotation kind, leaving the other as it is. */
+  /**
+   * Sets one colour (ring or label) of one annotation kind, leaving the other
+   * as it is. Switches "Use one color" off, like `updateKindColor`.
+   */
   updateKindColorField(kind: ColoredAnnotationKind, field: AnnotationColorField, hex: string): void {
     this.stellarMapData.update((d) => ({
       ...d,
       kindStyles: { ...d.kindStyles, [kind]: { ...d.kindStyles[kind], [field]: hex } },
+      kindStylesBeforeOneColor: null,
     }));
   }
 
@@ -188,26 +203,38 @@ export class CardDataService {
   }
 
   /**
-   * Gives every annotation kind the current global ring and label colour (the
-   * Circle and Label colours of the Style panel), so the whole map is drawn in
-   * one colour. Any colour an object has of its own is kept.
+   * Switches "Use one color" on or off. On: the type colours are remembered
+   * and every annotation kind takes the current global ring and label colour
+   * (the Circle and Label colours of the Style panel), so the whole map is
+   * drawn in one colour. Off: the remembered type colours come back. Any
+   * colour an object has of its own is kept either way.
    */
-  useOneKindColor(): void {
+  toggleOneKindColor(): void {
     this.stellarMapData.update((d) => {
+      const saved = d.kindStylesBeforeOneColor;
+      if (saved) {
+        return { ...d, kindStyles: saved, kindStylesBeforeOneColor: null };
+      }
       const { color, labelColor } = d.globalAnnotationSettings;
-      return { ...d, kindStyles: buildKindStyles(() => ({ color, labelColor })) };
+      return {
+        ...d,
+        kindStyles: buildKindStyles(() => ({ color, labelColor })),
+        kindStylesBeforeOneColor: d.kindStyles,
+      };
     });
   }
 
   /**
    * Restores every annotation kind to the starting colours of the current
    * label style: each type in its own palette colour. A colour whose theme token cannot be read
-   * falls back to the current global colours. The global colours and any
-   * colour an object has of its own are left as they are.
+   * falls back to the current global colours. Switches "Use one color" off.
+   * The global colours and any colour an object has of its own are left as
+   * they are.
    */
   resetKindColors(): void {
     this.stellarMapData.update((d) => ({
       ...d,
+      kindStylesBeforeOneColor: null,
       kindStyles: this.styleColors.startingColors(
         d.globalAnnotationSettings.labelStyle,
         d.globalAnnotationSettings,

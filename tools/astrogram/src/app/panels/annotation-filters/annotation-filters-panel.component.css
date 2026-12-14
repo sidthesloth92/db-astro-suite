@@ -91,6 +91,29 @@
   padding: 2px 8px;
 }
 
+/* "Use one color" is a toggle: a tick box like the filter checkboxes, pink
+   while it is on. */
+.one-color-btn .box {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1.5px solid var(--db-color-border-strong);
+  display: inline-grid;
+  place-items: center;
+  color: var(--db-color-text-primary);
+  flex-shrink: 0;
+}
+
+.one-color-btn.is-on {
+  color: var(--db-color-text-primary);
+  border-color: var(--db-color-neon-pink);
+}
+
+.one-color-btn.is-on .box {
+  background: var(--db-color-neon-pink);
+  border-color: var(--db-color-neon-pink);
+}
+
 /* "Use one color" and "Reset type colors" side by side in the Object types
    header. */
 .kind-color-actions {

@@ -94,6 +94,9 @@ export class AnnotationFiltersPanelComponent {
   /** Global label/magnitude/distance visibility used by the Display toggles. */
   readonly settings = computed(() => this.mapData().globalAnnotationSettings);
 
+  /** Whether "Use one color" is on. */
+  readonly isOneKindColor = computed(() => !!this.mapData().kindStylesBeforeOneColor);
+
   /** Colour of each object type, shown by the legend swatches. */
   readonly kindStyles = computed(() => this.mapData().kindStyles);
 
@@ -112,9 +115,9 @@ export class AnnotationFiltersPanelComponent {
     this.dataService.updateKindColor(kind, hex);
   }
 
-  /** Gives every object type the global ring and label colour of the Style panel. */
-  useOneKindColor(): void {
-    this.dataService.useOneKindColor();
+  /** Switches "Use one color" on (every type in the Style panel colours) or off (type colours back). */
+  toggleOneKindColor(): void {
+    this.dataService.toggleOneKindColor();
   }
 
   /** Restores every object type to its own starting colour. */

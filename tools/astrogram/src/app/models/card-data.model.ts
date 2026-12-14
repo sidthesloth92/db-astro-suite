@@ -104,6 +104,11 @@ export interface StellarMapData {
    * colour override and the global colour: see `resolveAnnotationColor`.
    */
   kindStyles: AnnotationKindStyles;
+  /**
+   * The type colours as they were when "Use one color" was switched on, put
+   * back when it is switched off. Present (not null) only while it is on.
+   */
+  kindStylesBeforeOneColor?: AnnotationKindStyles | null;
 }
 
 export interface AnnotationFilters {

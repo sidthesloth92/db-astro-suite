@@ -248,19 +248,26 @@
     <div slot="action" class="kind-color-actions">
       <button
         type="button"
-        class="reset-btn"
+        class="reset-btn one-color-btn"
+        [class.is-on]="isOneKindColor()"
+        [attr.aria-pressed]="isOneKindColor()"
         [dbaTooltip]="
-          'Give every object type the same color: the Circle and Label colors of the Style panel. Change them there to pick the color.'
+          'Draw every object type in one color: the Circle and Label colors of the Style panel. Click again to bring the type colors back.'
         "
-        (click)="useOneKindColor()"
+        (click)="toggleOneKindColor()"
       >
+        <span class="box">
+          @if (isOneKindColor()) {
+            <dba-ui-icon [def]="checkIcon" [size]="9" />
+          }
+        </span>
         <span>Use one color</span>
       </button>
       <button
         type="button"
         class="reset-btn"
         [dbaTooltip]="
-          'Give every object type, stars and galaxy clusters included, its own starting color again.'
+          'Give every object type, stars and galaxy clusters included, its original color again. Also switches Use one color off.'
         "
         (click)="resetKindColors()"
       >
