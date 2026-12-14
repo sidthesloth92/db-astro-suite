@@ -112,7 +112,12 @@ export class AnnotationFiltersPanelComponent {
     this.dataService.updateKindColor(kind, hex);
   }
 
-  /** Restores every object type to the starting colours of the current label style. */
+  /** Gives every object type the global ring and label colour of the Style panel. */
+  useOneKindColor(): void {
+    this.dataService.useOneKindColor();
+  }
+
+  /** Restores every object type to its own starting colour. */
   resetKindColors(): void {
     this.dataService.resetKindColors();
   }

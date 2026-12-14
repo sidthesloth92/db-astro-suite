@@ -188,9 +188,20 @@ export class CardDataService {
   }
 
   /**
+   * Gives every annotation kind the current global ring and label colour (the
+   * Circle and Label colours of the Style panel), so the whole map is drawn in
+   * one colour. Any colour an object has of its own is kept.
+   */
+  useOneKindColor(): void {
+    this.stellarMapData.update((d) => {
+      const { color, labelColor } = d.globalAnnotationSettings;
+      return { ...d, kindStyles: buildKindStyles(() => ({ color, labelColor })) };
+    });
+  }
+
+  /**
    * Restores every annotation kind to the starting colours of the current
-   * label style: one colour for every type in Minimal, Atlas and Callout, the
-   * type palette in Signal and Tag. A colour whose theme token cannot be read
+   * label style: each type in its own palette colour. A colour whose theme token cannot be read
    * falls back to the current global colours. The global colours and any
    * colour an object has of its own are left as they are.
    */

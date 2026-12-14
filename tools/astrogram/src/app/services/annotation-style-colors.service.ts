@@ -4,7 +4,6 @@ import { DEFAULT_ANNOTATION_LABEL_STYLE } from '../constants/annotation-label-st
 import type { AnnotationKindStyle } from '../models/annotation-kind.model';
 import type { AnnotationLabelStyle } from '../models/annotation-label-style.types';
 import type { AnnotationStyleColors } from '../models/annotation-style-colors.model';
-import { buildKindStyles } from '../utils/annotation-kind.util';
 import { normalizeHexColor } from '../utils/hex-color.util';
 import { AnnotationPaletteService } from './annotation-palette.service';
 import { ANNOTATION_STYLE_COLOR_SCHEMES } from './annotation-style-colors.constants';
@@ -17,7 +16,7 @@ import { ANNOTATION_STYLE_COLOR_SCHEMES } from './annotation-style-colors.consta
  *
  * Stateless: every call reads the tokens again. A token that cannot be read
  * falls back to the caller's colours, so no hex value is duplicated in app
- * code. The styles that colour by type take the type colours from
+ * code. Every style starts each object type in its own colour, taken from
  * `AnnotationPaletteService`.
  */
 @Injectable({ providedIn: 'root' })
@@ -49,9 +48,7 @@ export class AnnotationStyleColorsService {
     };
     return {
       global,
-      kindStyles: scheme.isByType
-        ? this.palette.kindStyles(fallback)
-        : buildKindStyles(() => ({ ...global })),
+      kindStyles: this.palette.kindStyles(fallback),
     };
   }
 }

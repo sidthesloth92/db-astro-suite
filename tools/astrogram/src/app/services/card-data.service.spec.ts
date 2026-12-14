@@ -304,12 +304,9 @@ describe('CardDataService kind colours', () => {
       providers: [{ provide: AnnotationPaletteService, useValue: palette }],
     });
     service = TestBed.inject(CardDataService);
-    // A label style that colours by type, so every kind takes its palette
-    // colour (the default style gives every kind one colour).
-    service.setLabelStyle('signal');
   });
 
-  it('should take a ring and label colour for every kind from the palette in a style that colours by type', () => {
+  it('should start every kind in its own palette colour', () => {
     const styles = service.stellarMapData().kindStyles;
     for (const kind of KINDS) {
       expect(styles[kind]).toEqual({ color: paletteColor(kind), labelColor: paletteColor(kind) });

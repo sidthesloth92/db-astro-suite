@@ -275,8 +275,8 @@
 
   /**
    * Astrogram stellar-map annotation palette: the default ring and label
-   * colour of each object type, used by the label styles that colour by
-   * type (Signal and Tag). From the Label styles design. Astrogram reads
+   * colour of each object type, which every label style starts with. From
+   * the Label styles design. Astrogram reads
    * these into plain hex strings at runtime, so keep each value a six-digit
    * hex colour.
    */
@@ -291,11 +291,11 @@
   --db-color-ann-star: #f2f6ff;
 
   /**
-   * Starting colours of the annotation label styles that use one colour for
-   * every type: picking the style writes them into the colour settings.
-   * Read at runtime like the palette above, so keep each a six-digit hex.
-   * `untyped` colours custom circles and unclassified objects in the styles
-   * that colour by type.
+   * Global colours of the annotation label styles: custom circles, and the
+   * one colour "Use one color" gives every type. Picking the style writes
+   * them into the colour settings. Read at runtime like the palette above,
+   * so keep each a six-digit hex. `untyped` is the global colour of Signal
+   * and Tag.
    */
   --db-color-ann-minimal-ring: #9be8f5;
   --db-color-ann-minimal-text: #ffffff;

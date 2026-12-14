@@ -127,36 +127,39 @@
     />
     <div class="check-grid">
       @for (tile of starTiles; track tile.filter) {
-        <button
-          type="button"
-          class="check"
-          [class.is-on]="filters()[tile.filter]"
-          [attr.aria-pressed]="filters()[tile.filter]"
-          [dbaTooltip]="tile.tooltip"
-          (click)="toggle(tile.filter)"
-        >
-          <span class="box">
-            @if (filters()[tile.filter]) {
-              <dba-ui-icon [def]="checkIcon" [size]="9" />
-            }
-          </span>
-          <span class="lbl">{{ tile.label }}</span>
-        </button>
-      }
-      <!-- Only offered while field stars are on the map. Its accessible name
-           says which labels it means, since Display has its own "Show labels". -->
-      @if (filters().showFieldStars) {
-        <button
-          type="button"
-          class="field-star-labels-btn"
-          [attr.aria-label]="fieldStarLabelsAriaLabel()"
-          [dbaTooltip]="
-            'Show or hide the catalogue number beside each field star. Needs Show labels in Display to be on.'
-          "
-          (click)="toggleGlobal('showFieldStarLabels')"
-        >
-          {{ fieldStarLabelsAction() }}
-        </button>
+        <div class="check-cell">
+          <button
+            type="button"
+            class="check"
+            [class.is-on]="filters()[tile.filter]"
+            [attr.aria-pressed]="filters()[tile.filter]"
+            [dbaTooltip]="tile.tooltip"
+            (click)="toggle(tile.filter)"
+          >
+            <span class="box">
+              @if (filters()[tile.filter]) {
+                <dba-ui-icon [def]="checkIcon" [size]="9" />
+              }
+            </span>
+            <span class="lbl">{{ tile.label }}</span>
+          </button>
+          <!-- Sits right beside Field Stars, only while field stars are on the
+               map. Its accessible name says which labels it means, since
+               Display has its own "Show labels". -->
+          @if (tile.filter === 'showFieldStars' && filters().showFieldStars) {
+            <button
+              type="button"
+              class="field-star-labels-btn"
+              [attr.aria-label]="fieldStarLabelsAriaLabel()"
+              [dbaTooltip]="
+                'Show or hide the catalogue number beside each field star. Needs Show labels in Display to be on.'
+              "
+              (click)="toggleGlobal('showFieldStarLabels')"
+            >
+              {{ fieldStarLabelsAction() }}
+            </button>
+          }
+        </div>
       }
     </div>
 
@@ -242,18 +245,29 @@
 
   <dba-ui-inspector-section title="Object types">
     <dba-ui-icon slot="icon" [def]="globeIcon" [size]="14" />
-    <button
-      slot="action"
-      type="button"
-      class="reset-btn"
-      [dbaTooltip]="
-        'Restore every object type, stars and galaxy clusters included, to the starting colors of the current label style.'
-      "
-      (click)="resetKindColors()"
-    >
-      <dba-ui-icon [def]="rotateCcwIcon" [size]="12" />
-      <span>Reset type colors</span>
-    </button>
+    <div slot="action" class="kind-color-actions">
+      <button
+        type="button"
+        class="reset-btn"
+        [dbaTooltip]="
+          'Give every object type the same color: the Circle and Label colors of the Style panel. Change them there to pick the color.'
+        "
+        (click)="useOneKindColor()"
+      >
+        <span>Use one color</span>
+      </button>
+      <button
+        type="button"
+        class="reset-btn"
+        [dbaTooltip]="
+          'Give every object type, stars and galaxy clusters included, its own starting color again.'
+        "
+        (click)="resetKindColors()"
+      >
+        <dba-ui-icon [def]="rotateCcwIcon" [size]="12" />
+        <span>Reset type colors</span>
+      </button>
+    </div>
     <!-- Each tile pairs its checkbox with the colour swatch of that type. The
          swatch is a sibling of the checkbox button, never a child. -->
     <div class="check-grid">
