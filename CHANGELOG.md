@@ -1,5 +1,82 @@
 # Changelog
 
+## [1.43.1](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.43.0...db-astro-suite-v1.43.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **sortronomy:** install from the public releases repo ([#164](https://github.com/sidthesloth92/db-astro-suite/issues/164)) ([1dd54c4](https://github.com/sidthesloth92/db-astro-suite/commit/1dd54c437fd8ef63bb3d6326613bb0030f9e205e))
+
+## [1.43.0](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.42.0...db-astro-suite-v1.43.0) (2026-11-22)
+
+
+### Features
+
+* relicense under AGPL-3.0 and credit DB Astro Suite and data sources in the apps ([#160](https://github.com/sidthesloth92/db-astro-suite/issues/160)) ([290bec7](https://github.com/sidthesloth92/db-astro-suite/commit/290bec799ba357caed371290af118787dc6b16dd))
+
+## [1.42.0](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.41.1...db-astro-suite-v1.42.0) (2026-11-19)
+
+
+### Features
+
+* **starwizz:** pin reset and record controls to the bottom of the desktop panel ([#158](https://github.com/sidthesloth92/db-astro-suite/issues/158)) ([b8ea2ae](https://github.com/sidthesloth92/db-astro-suite/commit/b8ea2ae0dab5d9b5b565bf07b544645970b9ef25))
+
+## [1.41.1](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.41.0...db-astro-suite-v1.41.1) (2026-11-19)
+
+
+### Bug Fixes
+
+* **ui,astrogram,hub:** replace [@astrowithdb](https://github.com/astrowithdb) with [@dbastrosuite](https://github.com/dbastrosuite) handle ([#156](https://github.com/sidthesloth92/db-astro-suite/issues/156)) ([63ad67d](https://github.com/sidthesloth92/db-astro-suite/commit/63ad67d8dc250d0d1b84c56fad34729d85bbdf03))
+
+## [1.41.0](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.40.0...db-astro-suite-v1.41.0) (2026-11-15)
+
+
+### Features
+
+* **starwizz:** open 2D on the Horsehead and 3D on the Pleiades, with new defaults ([#154](https://github.com/sidthesloth92/db-astro-suite/issues/154)) ([f74abf4](https://github.com/sidthesloth92/db-astro-suite/commit/f74abf432e6f93d1a99fb22d6bd092d6b9641415))
+
+## [1.40.0](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.39.7...db-astro-suite-v1.40.0) (2026-11-15)
+
+
+### Features
+
+* **starwizz:** add a 3D mode that lifts your photo's stars and flies through them ([#152](https://github.com/sidthesloth92/db-astro-suite/issues/152)) ([798d1f6](https://github.com/sidthesloth92/db-astro-suite/commit/798d1f619cfae6d82c5055dba5c9bd406b11e528))
+
+## [1.39.7](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.39.6...db-astro-suite-v1.39.7) (2026-11-14)
+
+
+### Bug Fixes
+
+* **starwizz:** save recordings as ordinary MP4s so iPhones stop doubling their length ([#150](https://github.com/sidthesloth92/db-astro-suite/issues/150)) ([4a3c306](https://github.com/sidthesloth92/db-astro-suite/commit/4a3c30657c300fe4f3bb3dbc665723c8742b5ef4))
+
+## [1.39.6](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.39.5...db-astro-suite-v1.39.6) (2026-11-14)
+
+
+### Bug Fixes
+
+* **astrogram,astrospike:** add apple-touch-icon so iOS Add to Home Screen shows the tool icon ([#148](https://github.com/sidthesloth92/db-astro-suite/issues/148)) ([375e44d](https://github.com/sidthesloth92/db-astro-suite/commit/375e44daed7a7807fa25adadb1796c01b6e79602))
+
+## [1.39.5](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.39.4...db-astro-suite-v1.39.5) (2026-11-14)
+
+
+### Bug Fixes
+
+* **hub:** use the Orbitron brand mark for favicons and add social/app icon exports ([#146](https://github.com/sidthesloth92/db-astro-suite/issues/146)) ([7df9bc9](https://github.com/sidthesloth92/db-astro-suite/commit/7df9bc95d100e6278a06e7c0efa62d3ae857e7e9))
+
+## [1.39.4](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.39.3...db-astro-suite-v1.39.4) (2026-11-14)
+
+
+### Bug Fixes
+
+* **analytics:** stop sending a shared user_id with Starwizz and Astrogram events ([#144](https://github.com/sidthesloth92/db-astro-suite/issues/144)) ([0c62c17](https://github.com/sidthesloth92/db-astro-suite/commit/0c62c17bace02f894fcacdecb6bc6fb01944b53d))
+
+## [1.39.3](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.39.2...db-astro-suite-v1.39.3) (2026-11-13)
+
+
+### Bug Fixes
+
+* **starwizz:** spawn shooting stars out of view and raise their default speed ([#142](https://github.com/sidthesloth92/db-astro-suite/issues/142)) ([572a17a](https://github.com/sidthesloth92/db-astro-suite/commit/572a17a33518f4d4b274105baddb3773f75c68ce))
+
 ## [1.39.2](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.39.1...db-astro-suite-v1.39.2) (2026-11-13)
 
 

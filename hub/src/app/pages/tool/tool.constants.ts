@@ -13,13 +13,13 @@ export const STARWIZZ_LAUNCH_URL = '/starwizz/';
 /** Launch target for the AstroSpike tool. */
 export const ASTROSPIKE_LAUNCH_URL = '/astrospike/';
 
-/** External repository URL for the Sortronomy CLI utility. */
+/** Public Sortronomy guide and installers in the releases repo (the source repo is private). */
 export const SORTRONOMY_REPO_URL =
-  'https://github.com/sidthesloth92/db-astro-suite/tree/main/tools/sortronomy';
+  'https://github.com/sidthesloth92/dbastrosuite-releases/tree/main/sortronomy#readme';
 
 /** GitHub releases page filtered to Sortronomy — manual binary downloads. */
 export const SORTRONOMY_RELEASES_URL =
-  'https://github.com/sidthesloth92/db-astro-suite/releases?q=sortronomy';
+  'https://github.com/sidthesloth92/dbastrosuite-releases/releases?q=sortronomy';
 
 /** Main DB Astro Suite source repository — used by the "View on GitHub" CTAs. */
 export const GITHUB_REPO_URL = 'https://github.com/sidthesloth92/db-astro-suite';

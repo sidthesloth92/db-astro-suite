@@ -11,7 +11,7 @@ import (
 
 // issueURL is where users file bug reports; printed alongside every saved
 // report so the file has somewhere to go.
-const issueURL = "https://github.com/sidthesloth92/db-astro-suite/issues/new"
+const issueURL = "https://github.com/sidthesloth92/dbastrosuite-releases/issues/new?labels=sortronomy"
 
 // writeShareableReport exports the entire debug log as sortronomy-report.log
 // in the current working directory and prints bug-filing instructions naming

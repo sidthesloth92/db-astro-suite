@@ -5,7 +5,7 @@ import { StarwizzPage } from "./pages/starwizz.page";
 /** Fixture image shipped with the starwizz public bundle. */
 const STARWIZZ_FIXTURE_IMAGE = path.resolve(
   __dirname,
-  "../tools/starwizz/public/Chrismas_Tree_HOO_16_9_full.jpg",
+  "../tools/starwizz/public/default-2d-horsehead.jpg",
 );
 
 test("Starwizz app visual test", async ({ page }) => {
@@ -106,10 +106,37 @@ test.describe("Starwizz simulator flow", () => {
     await expect(starwizz.getClearButton()).toBeVisible({ timeout: 10000 });
 
     const before = await starwizz.getControlReadout("Zoom Speed");
-    await starwizz.setControlValue("Zoom Speed", 2.5);
+    await starwizz.setControlValue("Zoom Speed", 6);
     await expect
       .poll(async () => starwizz.getControlReadout("Zoom Speed"))
       .not.toBe(before);
+  });
+});
+
+test.describe("Starwizz 3D mode", () => {
+  let starwizz: StarwizzPage;
+
+  test.beforeEach(async ({ page }) => {
+    starwizz = new StarwizzPage(page);
+    await starwizz.navigate();
+  });
+
+  test("should swap the 2D controls for the 3D controls when 3D is chosen", async () => {
+    await expect(starwizz.getControlLabel("Zoom Speed")).toBeVisible();
+
+    await starwizz.selectMode("3D");
+    await expect(starwizz.getControlLabel("Sharp Stars")).toBeVisible();
+    await expect(starwizz.getControlLabel("Star Amount")).toBeVisible();
+    await expect(starwizz.getControlLabel("Zoom Speed")).toBeHidden();
+  });
+
+  test("should bring the 2D controls back when 2D is chosen again", async () => {
+    await starwizz.selectMode("3D");
+    await expect(starwizz.getControlLabel("Star Amount")).toBeVisible();
+
+    await starwizz.selectMode("2D");
+    await expect(starwizz.getControlLabel("Zoom Speed")).toBeVisible();
+    await expect(starwizz.getControlLabel("Star Amount")).toBeHidden();
   });
 });
 

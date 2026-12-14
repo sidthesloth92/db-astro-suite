@@ -5,13 +5,13 @@
 
 .DESCRIPTION
     Downloads the latest sortronomy_windows_<arch>.zip from the
-    sidthesloth92/db-astro-suite releases, verifies its SHA-256 against the
+    sidthesloth92/dbastrosuite-releases releases, verifies its SHA-256 against the
     published checksums, extracts sortronomy.exe into
     %LOCALAPPDATA%\Programs\Sortronomy, and adds that folder to the user PATH.
 
     No other tool required (PowerShell ships with Windows). Run in PowerShell:
 
-        irm https://raw.githubusercontent.com/sidthesloth92/db-astro-suite/main/tools/sortronomy/scripts/install.ps1 | iex
+        irm https://raw.githubusercontent.com/sidthesloth92/dbastrosuite-releases/main/sortronomy/install.ps1 | iex
 
     Re-run the same command to upgrade in place. Uninstall with 'sortronomy --uninstall'.
 #>
@@ -19,7 +19,7 @@
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Repo       = 'sidthesloth92/db-astro-suite'
+$Repo       = 'sidthesloth92/dbastrosuite-releases'
 $Component  = 'sortronomy'
 $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\Sortronomy'
 $Headers    = @{ 'User-Agent' = 'sortronomy-installer' }
@@ -33,7 +33,7 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
 
 Write-Host "Finding the latest $Component release..."
 
-# The repo is a monorepo with several products, so releases/latest isn't
+# The releases repo hosts several tools, so releases/latest isn't
 # sortronomy-specific. List releases and pick the newest whose tag is prefixed
 # with the component name (release-please tags as 'sortronomy-vX.Y.Z').
 $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=50" -Headers $Headers
@@ -53,7 +53,12 @@ Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $tm
 # Verify the SHA-256 against the published checksums.txt before extracting.
 $sumsAsset = $release.assets | Where-Object { $_.name -eq 'checksums.txt' } | Select-Object -First 1
 if ($sumsAsset) {
-    $sums = (Invoke-WebRequest -UseBasicParsing -Uri $sumsAsset.browser_download_url -Headers $Headers).Content
+    # GitHub serves release assets as application/octet-stream, so .Content
+    # would be a byte[]; save to disk and read it back as text instead.
+    $sumsTmp = "$tmp.sha256"
+    Invoke-WebRequest -UseBasicParsing -Uri $sumsAsset.browser_download_url -OutFile $sumsTmp -Headers $Headers
+    $sums = Get-Content -Raw -Path $sumsTmp
+    Remove-Item $sumsTmp -Force
     $line = $sums -split "`n" | Where-Object { $_ -match [regex]::Escape($assetName) } | Select-Object -First 1
     $expected = (($line -split '\s+') | Where-Object { $_ })[0]
     $actual = (Get-FileHash -Algorithm SHA256 -Path $tmp).Hash

@@ -3,7 +3,7 @@ import {
   ASSUMED_FPS,
   CONTROLS,
   DEFAULT_FORMAT,
-  DEFAULT_GALAXY_URL,
+  DEFAULT_IMAGE_BY_MODE,
   DIRECTION_STAR_DEFAULTS,
   FORMATS,
   FormatKey,
@@ -32,6 +32,8 @@ import {
 } from '../constants/recording.constant';
 import { ShootingStar } from '../models/shooting-star.model';
 import { RecordingPreset } from '../models/recording.model';
+import { RenderMode } from '../models/render-mode.model';
+import { isImageReady } from '../utils/image-ready.util';
 import { RecordingResult } from '../models/recording-result.model';
 import {
   CameraKeyframe,
@@ -43,9 +45,12 @@ import {
 } from '../models/simulation.model';
 import { Star } from '../models/star.model';
 import { repairMp4BlobDuration } from '../utils/mp4-duration.util';
+import { flattenMp4Blob } from '../utils/mp4-flatten.util';
+import { videoSettings2d, videoSettings3d } from '../utils/video-settings.util';
+import { Scene3dService } from './scene3d.service';
 import { buildRecordingMimeLadder, toContainerMimeType } from '../utils/recording-mime.util';
 import { computeRecordingBitsPerSecond } from '../utils/recording-size.util';
-import { AnalyticsService, SharePromptService } from '@db-astro-suite/ui';
+import { AnalyticsService, SharePromptService, VideoSettings } from '@db-astro-suite/ui';
 
 /** Size of the shooting star object pool for reuse */
 const NUM_SHOOTING_STARS = 10;
@@ -88,6 +93,7 @@ const NUM_SHOOTING_STARS = 10;
 export class SimulationService implements OnDestroy {
   private analyticsService = inject(AnalyticsService);
   private readonly sharePrompt = inject(SharePromptService);
+  private readonly scene3d = inject(Scene3dService);
 
   // ==================== Control Signals ====================
 
@@ -114,6 +120,15 @@ export class SimulationService implements OnDestroy {
    * model (per-frame motion) and the `Simulator` (galaxy zoom/pan direction).
    */
   public readonly travelDirection = signal<TravelDirection>('forward');
+
+  /**
+   * Which renderer drives the preview: the classic 2D starfield or the 3D scene. Shared here
+   * because the format, the image and the recorder serve both.
+   */
+  public readonly renderMode = signal<RenderMode>('2d');
+
+  /** True when the 3D scene is showing. */
+  public readonly is3dMode = computed(() => this.renderMode() === '3d');
 
   // ==================== Custom Path (A→B) State ====================
 
@@ -225,6 +240,12 @@ export class SimulationService implements OnDestroy {
    * Used to prevent showing the upload dialog during initial load.
    */
   isLoadingDefaultImage = signal<boolean>(false);
+
+  /**
+   * Each mode's default photo, kept once requested so switching modes never downloads it again
+   * and the 3D scene, which only re-lifts stars for a new photo, can reuse its work.
+   */
+  private defaultPhotos: Partial<Record<RenderMode, HTMLImageElement>> = {};
 
   /**
    * Base64 data URL of the user-uploaded image.
@@ -856,42 +877,94 @@ export class SimulationService implements OnDestroy {
   }
 
   /**
-   * Loads the default galaxy image to showcase the simulation on startup.
-   * This allows users to immediately see the animation without uploading an image.
-   *
-   * @description
-   * - Sets loading progress to indicate loading state
-   * - Creates an Image element and loads from DEFAULT_GALAXY_URL
-   * - On success: updates galaxyImage, sets isDefaultImage and isImageLoaded to true
-   * - On failure: logs error but still settles to 'Ready' (once stars are done) so
-   *   the user can upload their own image
+   * Loads the current mode's default photo to showcase the simulation on startup, so the user
+   * sees the animation without uploading anything. If it fails, the loading state still settles
+   * so the user can upload their own photo.
    */
   loadDefaultScene(): void {
-    this.loadingProgress.set('Loading Default Scene...');
+    // The preview can be created more than once (it is rebuilt when the layout crosses the
+    // mobile breakpoint). A photo that is already loaded or loading must not be replaced.
+    if (this.isImageLoaded() || this.isLoadingDefaultImage()) {
+      this.settleLoadingState();
+      return;
+    }
+    this.showDefaultPhoto(this.renderMode());
+  }
+
+  /**
+   * Switches the preview between the 2D starfield and the 3D scene. While a default photo is
+   * showing (or still loading) it is swapped for the new mode's default; a photo the user
+   * uploaded stays, and after Clear the upload prompt stays.
+   *
+   * @param mode - The mode to show
+   */
+  setRenderMode(mode: RenderMode): void {
+    this.renderMode.set(mode);
+    if (this.isDefaultImage() || this.isLoadingDefaultImage()) {
+      this.showDefaultPhoto(mode);
+    }
+  }
+
+  /** Shows a mode's default photo, at once if it has loaded, otherwise once it arrives. */
+  private showDefaultPhoto(mode: RenderMode): void {
+    const image = this.defaultPhoto(mode);
+    if (isImageReady(image)) {
+      this.applyDefaultPhoto(image);
+      return;
+    }
+    // Drop the other mode's photo so it is never shown, or lifted into 3D, under this mode.
+    this.galaxyImage.set(null);
+    this.isImageLoaded.set(false);
+    this.isDefaultImage.set(false);
     this.isLoadingDefaultImage.set(true);
+    this.loadingProgress.set('Loading Default Scene...');
+  }
 
+  /** Puts a loaded default photo on screen and fetches the other mode's in the background. */
+  private applyDefaultPhoto(image: HTMLImageElement): void {
+    this.galaxyImage.set(image);
+    this.isDefaultImage.set(true);
+    this.isImageLoaded.set(true);
+    this.isLoadingDefaultImage.set(false);
+    // Only declare 'Ready' if the star field has also finished; otherwise the star callback
+    // (markStarsReady) will, once it completes.
+    this.settleLoadingState();
+    this.defaultPhoto(this.renderMode() === '2d' ? '3d' : '2d');
+  }
+
+  /** True while the preview is waiting for this mode's default photo. */
+  private isAwaitingDefaultPhoto(mode: RenderMode): boolean {
+    return this.isLoadingDefaultImage() && !this.isImageLoaded() && this.renderMode() === mode;
+  }
+
+  /**
+   * A mode's default photo, requested on first use and kept afterwards. When it arrives it is
+   * shown only if the preview is still waiting for it, so a photo for a mode the user has left,
+   * or one that lands after the user uploaded their own, is just kept for later.
+   */
+  private defaultPhoto(mode: RenderMode): HTMLImageElement {
+    const known = this.defaultPhotos[mode];
+    if (known) {
+      return known;
+    }
     const image = new Image();
-
-    // Handle successful image load
-    image.onload = () => {
-      this.galaxyImage.set(image);
-      this.isDefaultImage.set(true);
-      this.isImageLoaded.set(true);
-      this.isLoadingDefaultImage.set(false);
-      // Only declare 'Ready' if the star field has also finished — otherwise the
-      // star callback (markStarsReady) will, once it completes.
-      this.settleLoadingState();
-    };
-
-    // Handle load failure gracefully
-    image.onerror = () => {
-      console.error('Failed to load default galaxy image.');
-      this.isLoadingDefaultImage.set(false);
-      // Settle so the user can upload their own image once stars are done.
-      this.settleLoadingState();
-    };
-
-    image.src = DEFAULT_GALAXY_URL;
+    image.addEventListener('load', () => {
+      if (this.isAwaitingDefaultPhoto(mode)) {
+        this.applyDefaultPhoto(image);
+      }
+    });
+    image.addEventListener('error', () => {
+      console.error(`Failed to load the default ${mode} photo.`);
+      // Forget it so the next switch to this mode tries again.
+      this.defaultPhotos = { ...this.defaultPhotos, [mode]: undefined };
+      if (this.isAwaitingDefaultPhoto(mode)) {
+        this.isLoadingDefaultImage.set(false);
+        this.settleLoadingState();
+      }
+    });
+    this.defaultPhotos = { ...this.defaultPhotos, [mode]: image };
+    image.src = DEFAULT_IMAGE_BY_MODE[mode];
+    return image;
   }
 
   /**
@@ -929,6 +1002,8 @@ export class SimulationService implements OnDestroy {
         this.galaxyImage.set(image);
         this.isDefaultImage.set(false); // User image, not default
         this.isImageLoaded.set(true);
+        // A default photo still on its way must not hold the preview in its loading state.
+        this.isLoadingDefaultImage.set(false);
         this.loadingProgress.set('Ready');
       };
 
@@ -1613,29 +1688,48 @@ export class SimulationService implements OnDestroy {
     this.pendingObjectUrl = URL.createObjectURL(blob);
     this.triggerDownload(this.pendingObjectUrl, filename);
 
-    // Track video generation event
+    // Track video generation event, with the settings the clip was made with.
     const videoFormat = extension.substring(1); // Remove leading dot
-    this.analyticsService.trackVideoGeneration('starwizz-user', videoFormat);
+    this.analyticsService.trackVideoGeneration(videoFormat, this.videoSettings());
     this.sharePrompt.notifyExportSucceeded();
   }
 
   /**
-   * Corrects the duration headers of an MP4 recording so Android galleries
-   * and Instagram see its real length. A failed repair must never cost the
-   * user their recording, so the untouched blob is used instead.
+   * The settings the current clip is made with, for the video analytics event: the 3D
+   * settings in 3D, the 2D ones otherwise.
+   */
+  private videoSettings(): VideoSettings {
+    if (this.is3dMode()) {
+      return videoSettings3d(this.scene3d.settings());
+    }
+    return videoSettings2d({
+      direction: this.travelDirection(),
+      rotation: this.controls.rotationRate(),
+      hasStars: this.starsEnabled(),
+      hasShootingStars: this.shootingStarsEnabled(),
+    });
+  }
+
+  /**
+   * Makes an MP4 recording state its real length to every app. Browsers
+   * record MP4 in fragments, which Apple and Android software time
+   * differently, so the recording is rewritten as an ordinary MP4. If that
+   * is not possible the duration headers are corrected instead. A failure
+   * must never cost the user their recording, so the untouched blob is the
+   * last resort.
    *
    * @param blob - The assembled recording
    * @param containerMimeType - The recording's bare container type
-   * @returns The repaired blob, or the original when no repair applied
+   * @returns The rewritten blob, or the original when nothing applied
    */
   private async withRepairedDuration(blob: Blob, containerMimeType: string): Promise<Blob> {
     if (containerMimeType !== 'video/mp4') {
       return blob;
     }
     try {
-      return await repairMp4BlobDuration(blob);
+      return (await flattenMp4Blob(blob)) ?? (await repairMp4BlobDuration(blob));
     } catch (e) {
-      console.error('Could not repair the recording duration; saving it unmodified:', e);
+      console.error('Could not finalise the recording; saving it unmodified:', e);
       return blob;
     }
   }

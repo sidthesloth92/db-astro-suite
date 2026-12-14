@@ -155,8 +155,8 @@ test.describe("Starwizz Tool Page", () => {
     await expect(hubTool.getSectionHeading(/OUTPUT/i)).toBeVisible();
   });
 
-  test("lists eleven capabilities and five steps", async () => {
-    await expect(hubTool.getFeatureHeadings()).toHaveCount(11);
+  test("lists twelve capabilities and five steps", async () => {
+    await expect(hubTool.getFeatureHeadings()).toHaveCount(12);
     await expect(hubTool.getStepHeadings()).toHaveCount(5);
   });
 
@@ -166,7 +166,9 @@ test.describe("Starwizz Tool Page", () => {
       "/starwizz/",
     );
     await expect(
-      hubTool.getDemoVideo("Starwizz cinematic starfield demo"),
+      hubTool.getDemoVideo(
+        "Starwizz tour: turning one astrophoto into a 2D or 3D starfield video",
+      ),
     ).toBeVisible();
   });
 });
@@ -293,7 +295,7 @@ test.describe("Sortronomy Tool Page", () => {
   test("should link to the releases page for manual installs", async () => {
     await expect(hubTool.getReleasesLink()).toHaveAttribute(
       "href",
-      "https://github.com/sidthesloth92/db-astro-suite/releases?q=sortronomy",
+      "https://github.com/sidthesloth92/dbastrosuite-releases/releases?q=sortronomy",
     );
   });
 

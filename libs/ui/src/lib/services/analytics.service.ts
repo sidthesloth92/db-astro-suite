@@ -1,3 +1,5 @@
+import { VideoSettings } from './models/video-settings.model';
+
 /**
  * Abstract analytics service defining the contract for tracking user events.
  * Implement this class and provide it as the DI token directly to swap
@@ -21,17 +23,16 @@ export abstract class AnalyticsService {
 
   /**
    * Track image generation in Astrogram.
-   * @param userId Unique identifier for the user (can be anonymized)
    * @param toolsUsed Comma-separated list of tools/features used
    */
-  abstract trackImageGeneration(userId: string, toolsUsed: string): void;
+  abstract trackImageGeneration(toolsUsed: string): void;
 
   /**
    * Track video generation in Starwizz.
-   * @param userId Unique identifier for the user (can be anonymized)
    * @param format Video format/codec used
+   * @param settings The settings the clip was made with, one event parameter each
    */
-  abstract trackVideoGeneration(userId: string, format: string): void;
+  abstract trackVideoGeneration(format: string, settings: VideoSettings): void;
 
   // ====================== ASTROGRAM EVENTS ======================
 

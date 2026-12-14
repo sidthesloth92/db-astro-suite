@@ -5,6 +5,7 @@ import {
   StarMotionDefaults,
   TravelDirection,
 } from '../models/simulation.model';
+import { RenderMode } from '../models/render-mode.model';
 
 /**
  * Control-panel tab definitions, in render order: Scene (format, camera,
@@ -26,7 +27,14 @@ export const CANVAS_DIMENSIONS = {
   height: 1920,
 };
 
-export const DEFAULT_GALAXY_URL = 'Chrismas_Tree_HOO_16_9_full.jpg';
+/**
+ * The photo each mode opens on before the user uploads their own: the Horsehead suits the 2D
+ * starfield, and the star-rich Pleiades shows off stars lifted into depth in 3D.
+ */
+export const DEFAULT_IMAGE_BY_MODE: Readonly<Record<RenderMode, string>> = {
+  '2d': 'default-2d-horsehead.jpg',
+  '3d': 'default-3d-pleiades.jpg',
+};
 
 export const FORMATS = {
   reels: { width: 1080, height: 1920, label: '9:16 · Reels · 1080×1920' },
@@ -65,20 +73,21 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
     min: 1,
     max: 30,
     step: 1,
-    initial: 2,
+    initial: 3,
     precision: 0,
     internalMultiplier: 0.0001,
   },
   rotationRate: {
-    label: 'Rotation Speed',
+    label: 'Rotation',
     description:
-      'Controls how fast the scene rotates. Higher values create a spinning vortex effect.',
-    min: 1,
+      'Turns the scene while you fly forward or backward. Slide right to turn clockwise, left to turn anticlockwise. Further from the middle is faster, and 0 is off.',
+    min: -25,
     max: 25,
     step: 1,
     initial: 3,
     precision: 0,
     internalMultiplier: 0.00005,
+    origin: 0,
   },
   shootingStarSpeed: {
     label: 'Shooting Star Speed',
@@ -87,7 +96,10 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
     min: 1,
     max: 8,
     step: 0.5,
-    initial: 3,
+    // Fast enough that a streak clearly outpaces the field at the default
+    // Forward preset, where streaks spend most of their flight far away and
+    // would otherwise crawl across the screen at the same pace as the stars.
+    initial: 5,
     precision: 1,
   },
   starSpeed: {
@@ -108,7 +120,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
     min: 1,
     max: 40,
     step: 0.5,
-    initial: 10,
+    initial: 12,
     precision: 1,
   },
   starCount: {
@@ -118,7 +130,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
     min: 500,
     max: 2000,
     step: 100,
-    initial: 1000,
+    initial: 1700,
     precision: 0,
   },
   starColorIntensity: {
