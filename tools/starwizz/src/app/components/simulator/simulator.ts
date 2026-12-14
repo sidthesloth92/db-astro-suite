@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import {
   DIRECTION_VECTORS,
+  FREEZE_EASE_DURATION_SECONDS,
   GALAXY_PAN_FACTOR,
   MIN_SCALE,
 } from '../../constants/simulation.constant';
@@ -118,8 +119,22 @@ export class Simulator implements AfterViewInit {
   /** On-screen px the backdrop has glided in the current lateral (Left/Right/Up/Down) loop. */
   private lateralTravelled = 0;
   private starSprites: StarSprites | null = null;
-  /** Twinkle clock captured at the freeze instant, so a held frame is fully static. */
-  private frozenTimeSeconds: number | null = null;
+  /**
+   * Linear freeze progress in [0, 1]: 1 = full motion, 0 = frozen. Advanced
+   * at a fixed rate so the transition always spans
+   * {@link FREEZE_EASE_DURATION_SECONDS}.
+   */
+  private motionRamp = 1;
+  /**
+   * Smoothstep-shaped motion multiplier derived from {@link motionRamp} and
+   * applied to every per-frame delta, so freezes decelerate evenly into a
+   * stop (and accelerate back up on resume) rather than lurching.
+   */
+  private motionScale = 1;
+  /** Virtual scene clock (seconds) advanced by scaled frame time — drives the twinkle. */
+  private sceneTimeSeconds = 0;
+  /** Wall-clock timestamp (ms) of the previous animation frame. */
+  private lastFrameMs: number | null = null;
   private lastShootingStarSpawn = 0;
   private animationFrameId: number | null = null;
 
@@ -172,6 +187,9 @@ export class Simulator implements AfterViewInit {
         this.pathLegStart = performance.now();
         this.simService.playPath();
       }
+      // The recorded clip starts at full speed — no ease-in at frame 0.
+      this.motionRamp = 1;
+      this.motionScale = 1;
       this.simService.resetAndRecordRequested.set(false);
       requestAnimationFrame(() => {
         this.renderFrame();
@@ -198,6 +216,9 @@ export class Simulator implements AfterViewInit {
         this.resetCameraFraming();
       }
       this.simService.restartAnimationRequested.set(false);
+      // A fresh run starts at full speed — easing only shapes mid-run freezes.
+      this.motionRamp = 1;
+      this.motionScale = 1;
       // Every restart plays the clip timeline as a recording would, so the
       // user can preview freeze/duration/loop behaviour without recording.
       this.simService.startClipPreview();
@@ -432,11 +453,26 @@ export class Simulator implements AfterViewInit {
     // The 2D scene is hidden in 3D mode, so it neither advances nor draws.
     if (!this.ctx || this.simService.is3dMode()) return;
 
-    // A frozen scene keeps rendering (an active recording must keep capturing
-    // the held frame) but skips every motion update.
-    if (this.simService.isImageLoaded() && !this.simService.sceneFrozen()) {
+    // Advance the freeze ramp at a fixed rate so the transition always spans
+    // FREEZE_EASE_DURATION_SECONDS, then smoothstep it: motion lingers near
+    // full speed briefly, decelerates evenly, and eases into a full stop
+    // (symmetric on resume). The scene keeps rendering throughout — an active
+    // recording must keep capturing.
+    const nowMs = performance.now();
+    const dt = Math.min(0.05, this.lastFrameMs === null ? 0.016 : (nowMs - this.lastFrameMs) / 1000);
+    this.lastFrameMs = nowMs;
+    const target = this.simService.sceneFrozen() ? 0 : 1;
+    const rampStep = dt / FREEZE_EASE_DURATION_SECONDS;
+    this.motionRamp = Math.max(0, Math.min(1, this.motionRamp + (target === 0 ? -rampStep : rampStep)));
+    // Smoothstep (3t² − 2t³): zero slope at both ends for a gentle in/out.
+    this.motionScale = this.motionRamp * this.motionRamp * (3 - 2 * this.motionRamp);
+    this.sceneTimeSeconds += dt * this.motionScale;
+
+    if (this.simService.isImageLoaded() && this.motionScale > 0) {
       this.updateGlobalState();
-      this.handleShootingStarSpawning();
+      if (!this.simService.sceneFrozen()) {
+        this.handleShootingStarSpawning();
+      }
     }
 
     this.renderFrame();
@@ -503,7 +539,8 @@ export class Simulator implements AfterViewInit {
     if (!glide) {
       return;
     }
-    this.lateralTravelled += this.simService.getInternalValue('starSpeed') * GALAXY_PAN_FACTOR;
+    this.lateralTravelled +=
+      this.simService.getInternalValue('starSpeed') * GALAXY_PAN_FACTOR * this.motionScale;
     if (this.lateralTravelled > glide.travel) {
       this.lateralTravelled = 0;
     }
@@ -517,11 +554,12 @@ export class Simulator implements AfterViewInit {
     }
 
     const dir = DIRECTION_VECTORS[this.simService.travelDirection()];
-    const zoomStep = this.simService.getInternalValue('zoomRate');
+    const zoomStep = this.simService.getInternalValue('zoomRate') * this.motionScale;
+    const rotationStep = this.simService.getInternalValue('rotationRate') * this.motionScale;
 
     if (dir.z < 0) {
       // Forward — spin the vortex and zoom into the object, wrapping to MIN_SCALE.
-      this.currentRotation += this.simService.getInternalValue('rotationRate');
+      this.currentRotation += rotationStep;
       if (this.currentScale < TARGET_SCALE) {
         this.currentScale += zoomStep;
       } else {
@@ -529,7 +567,7 @@ export class Simulator implements AfterViewInit {
       }
     } else if (dir.z > 0) {
       // Backward — spin the vortex and zoom out (recede), wrapping to TARGET_SCALE.
-      this.currentRotation += this.simService.getInternalValue('rotationRate');
+      this.currentRotation += rotationStep;
       if (this.currentScale > MIN_SCALE) {
         this.currentScale -= zoomStep;
       } else {
@@ -854,19 +892,13 @@ export class Simulator implements AfterViewInit {
     // once the path is fixed (finalizePath derives the star motion).
     if (this.simService.isPathMode() && !this.simService.pathFinalized()) return;
 
-    // A frozen scene renders a fully static frame: star positions stop
-    // updating and the twinkle clock holds at the freeze instant.
-    const isFrozen = this.simService.sceneFrozen();
-    const isMoving = this.simService.isImageLoaded() && !isFrozen;
-    if (isFrozen) {
-      this.frozenTimeSeconds ??= performance.now() / 1000;
-    } else {
-      this.frozenTimeSeconds = null;
-    }
-    const timeSeconds = this.frozenTimeSeconds ?? performance.now() / 1000;
+    // Star motion and the twinkle clock both run on the eased motion scale,
+    // so a freeze glides the whole field to a fully static frame.
+    const isMoving = this.simService.isImageLoaded() && this.motionScale > 0;
+    const timeSeconds = this.sceneTimeSeconds;
 
     for (const star of this.simService.stars()) {
-      if (isMoving) star.update();
+      if (isMoving) star.update(this.motionScale);
       star.draw(this.ctx, this.width, this.currentScale, this.starSprites, timeSeconds);
     }
 
@@ -875,7 +907,7 @@ export class Simulator implements AfterViewInit {
       // tinted background field.
       const whiteGlow = this.starSprites?.glow[WHITE_STAR_INDEX] ?? null;
       for (const star of this.simService.shootingStars()) {
-        if (isMoving) star.update();
+        if (isMoving) star.update(this.motionScale);
         star.draw(this.ctx, this.width, this.currentScale, whiteGlow);
       }
     }

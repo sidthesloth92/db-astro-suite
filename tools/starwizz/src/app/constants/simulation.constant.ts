@@ -245,6 +245,14 @@ export const STAR_LATERAL_FACTOR = 1;
 export const STAR_DEPTH_FACTOR = 1;
 
 /**
+ * Seconds the scene takes to glide to a full stop when freezing (and to
+ * spin back up on resume). Motion follows a smoothstep curve over this
+ * window, so it lingers near full speed briefly and then decelerates evenly
+ * into the stop rather than lurching the instant the freeze begins.
+ */
+export const FREEZE_EASE_DURATION_SECONDS = 1;
+
+/**
  * Galaxy (DSO) lateral glide speed for the Left/Right/Up/Down presets, in
  * on-screen px per frame per unit of internal `starSpeed`. Kept below 1 so the
  * backdrop always moves slower than even the most distant star (which drifts at

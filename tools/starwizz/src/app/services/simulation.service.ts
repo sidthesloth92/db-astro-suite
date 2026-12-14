@@ -1421,6 +1421,11 @@ export class SimulationService implements OnDestroy {
    * frame for the configured seconds, then ends the clip (or its preview).
    */
   onPathPassComplete(): void {
+    // A hold is already in progress (the eased stop keeps the frame loop
+    // running for a moment past the boundary) — don't schedule it twice.
+    if (this.sceneFrozen()) {
+      return;
+    }
     const holdSeconds = this.freezeFrameEnabled() ? this.freezeHoldSeconds() : 0;
     if (this.isRecording()) {
       if (holdSeconds > 0) {
