@@ -1,0 +1,26 @@
+<div class="picker" role="group" [attr.aria-label]="label()">
+  <div class="head">
+    <span class="label">{{ label() }}</span>
+    @if (value() === null) {
+      <span class="custom">Custom</span>
+    }
+  </div>
+  <div class="cards">
+    @for (option of options(); track option.id) {
+      <button
+        type="button"
+        class="card"
+        [class.is-active]="option.id === value()"
+        [attr.aria-pressed]="option.id === value()"
+        (click)="presetSelect.emit(option.id)"
+      >
+        @if (thumbTemplate(); as tpl) {
+          <span class="thumb" aria-hidden="true">
+            <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: option }" />
+          </span>
+        }
+        <span class="name">{{ option.label }}</span>
+      </button>
+    }
+  </div>
+</div>

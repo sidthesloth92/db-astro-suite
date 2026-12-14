@@ -35,6 +35,7 @@ export const SCENE3D_CONTROLS: Record<Scene3dControlKey, ControlMetadata> = {
   },
   cloudDepth: {
     label: 'Cloud Depth',
+    shortLabel: 'Cloud depth',
     description:
       'How far the bright parts of the nebula stand out toward you. 0 keeps the nebula flat.',
     min: 0,
@@ -45,6 +46,7 @@ export const SCENE3D_CONTROLS: Record<Scene3dControlKey, ControlMetadata> = {
   },
   starAmount: {
     label: 'Star Amount',
+    shortLabel: 'Count',
     description:
       'How many stars fly past, as a share of the stars in your photo. Above 100 adds more stars like yours.',
     min: 50,
@@ -55,6 +57,7 @@ export const SCENE3D_CONTROLS: Record<Scene3dControlKey, ControlMetadata> = {
   },
   starSize: {
     label: 'Star Size',
+    shortLabel: 'Size',
     description: 'Overall size of the moving stars. 1 matches your photo.',
     min: 0.5,
     max: 3,
@@ -64,6 +67,7 @@ export const SCENE3D_CONTROLS: Record<Scene3dControlKey, ControlMetadata> = {
   },
   starDepth: {
     label: 'Star Depth',
+    shortLabel: 'Depth',
     description:
       'How far in front of the nebula the stars sit. Higher values bring them closer to you, so they sweep past faster and the 3D feels stronger.',
     min: 1,

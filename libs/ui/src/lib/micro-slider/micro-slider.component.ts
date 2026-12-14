@@ -37,6 +37,10 @@ export class MicroSliderComponent {
    * tick marks the point.
    */
   fillFrom = input<number | undefined>(undefined);
+  /** Accessible name for the slider, for consumers that show the label outside it. */
+  ariaLabel = input<string | undefined>(undefined);
+  /** Spoken form of the current value (e.g. "3 clockwise"), when the raw number is unclear. */
+  valueText = input<string | undefined>(undefined);
 
   /** Emits the new numeric value as the user drags. */
   valueChange = output<number>();

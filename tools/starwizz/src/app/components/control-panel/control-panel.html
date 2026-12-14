@@ -1,5 +1,6 @@
 <section class="control-panel" aria-label="Starwizz simulation controls">
-  <div class="panel-scroll">
+  <!-- Top: always visible. Format, Mode and the Scene / Stars tabs. -->
+  <div class="panel-top">
     <header class="panel-header">
       <h2 class="panel-title">System Controls</h2>
       <button
@@ -13,17 +14,10 @@
       </button>
     </header>
 
-    <div class="format-row">
-      <div class="format-label-row">
+    <div class="field-row dba-help-scope">
+      <div class="field-label-row">
         <label class="row-label">Format</label>
-        <span
-          class="help-icon"
-          tabindex="0"
-          [dbaTooltip]="formatHelp"
-          [attr.aria-label]="formatHelp"
-        >
-          <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-        </span>
+        <dba-ui-help-icon [text]="formatHelp" />
       </div>
       <dba-ui-select
         label=""
@@ -34,12 +28,10 @@
       ></dba-ui-select>
     </div>
 
-    <div class="format-row">
-      <div class="format-label-row">
+    <div class="field-row dba-help-scope">
+      <div class="field-label-row">
         <label class="row-label">Mode</label>
-        <span class="help-icon" tabindex="0" [dbaTooltip]="modeHelp" [attr.aria-label]="modeHelp">
-          <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-        </span>
+        <dba-ui-help-icon [text]="modeHelp" />
         @if (isSmoothnessNoticeVisible()) {
           <span
             class="notice-icon"
@@ -60,457 +52,312 @@
       ></dba-ui-segmented-tabs>
     </div>
 
-    @if (!simService.is3dMode()) {
-      <!-- Scene / Stars tabs (2D only; 3D has its own grouped controls). -->
-      <dba-ui-segmented-tabs
-        class="panel-tabs"
-        size="sm"
-        [options]="panelSectionTabs"
-        [value]="simService.activePanelSection()"
-        (valueChange)="onPanelSectionChange($event)"
-      ></dba-ui-segmented-tabs>
+    <dba-ui-segmented-tabs
+      class="panel-tabs"
+      [fullWidth]="true"
+      [options]="panelSectionTabs"
+      [value]="simService.activePanelSection()"
+      (valueChange)="onPanelSectionChange($event)"
+    ></dba-ui-segmented-tabs>
+  </div>
 
-      <!-- Reusable slider-row markup, instantiated once per visible control key. -->
-      <ng-template #sliderRow let-control>
-        <div class="slider-row">
-          <div class="slider-label-row">
-            <label class="row-label">{{ controlMeta(control).label }}</label>
-            <span
-              class="help-icon"
-              tabindex="0"
-              [dbaTooltip]="controlMeta(control).description"
-              [attr.aria-label]="controlMeta(control).description"
-            >
-              <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-            </span>
-            <span class="row-value">{{ formatControlValue(control) }}</span>
-          </div>
-          <dba-ui-micro-slider
-            [value]="getControlValue(control)"
-            [min]="controlMeta(control).min"
-            [max]="controlMeta(control).max"
-            [step]="controlMeta(control).step"
-            [fillFrom]="controlMeta(control).origin"
-            [showReadout]="false"
-            (valueChange)="updateControlValue(control, $event)"
-          ></dba-ui-micro-slider>
-        </div>
-      </ng-template>
+  <!-- Middle: the active tab's settings. Scrolls on desktop. -->
+  <div class="panel-scroll" role="tabpanel">
+    @if (simService.activePanelSection() === 'scene') {
+      @if (!simService.is3dMode()) {
+        <!-- ===================== 2D · Scene ===================== -->
+        @if (!simService.isPathMode()) {
+          <dba-ui-preset-picker
+            [options]="presets.sceneOptions()"
+            [value]="presets.activeSceneId()"
+            [thumbTemplate]="sceneThumb"
+            (presetSelect)="presets.apply('scene', $event)"
+          />
+        }
 
-      @if (simService.activePanelSection() === 'scene') {
-        <div class="format-row">
-          <div class="format-label-row">
-            <label class="row-label">Direction</label>
-            <span
-              class="help-icon"
-              tabindex="0"
-              [dbaTooltip]="directionHelp"
-              [attr.aria-label]="directionHelp"
-            >
-              <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-            </span>
-          </div>
-          <dba-ui-select
-            label=""
-            [noBox]="true"
-            [value]="simService.travelDirection()"
-            [options]="directionOptions"
-            (valueChange)="updateDirection($event)"
-          ></dba-ui-select>
-        </div>
-
-        @if (simService.isPathMode()) {
-          <div class="path-section">
-            <div class="format-label-row">
-              <label class="row-label">Custom Path (A→B)</label>
-              <span class="help-icon" tabindex="0" [dbaTooltip]="pathHelp" [attr.aria-label]="pathHelp">
-                <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-              </span>
+        <dba-ui-control-group title="Camera" [tag]="simService.isPathMode() ? 'Custom path' : undefined">
+          <div class="field-row dba-help-scope">
+            <div class="field-label-row">
+              <label class="row-label">Direction</label>
+              <dba-ui-help-icon [text]="directionHelp" />
             </div>
+            <dba-ui-select
+              label=""
+              [noBox]="true"
+              [value]="simService.travelDirection()"
+              [options]="directionOptions"
+              (valueChange)="updateDirection($event)"
+            ></dba-ui-select>
+          </div>
 
-            @if (!simService.pathFinalized()) {
-              <p class="path-hint">Drag the preview to pan · scroll to zoom</p>
+          @if (simService.isPathMode()) {
+            <div class="path-card dba-help-scope">
+              <div class="field-label-row">
+                <span class="row-label">Custom Path (A→B)</span>
+                <dba-ui-help-icon [text]="pathHelp" />
+              </div>
 
-              <div class="slider-row">
-                <div class="slider-label-row">
-                  <label class="row-label">Zoom</label>
-                  <span class="row-value">{{ liveZoom().toFixed(2) }}×</span>
-                </div>
-                <dba-ui-micro-slider
+              @if (!simService.pathFinalized()) {
+                <p class="path-hint">Drag the preview to pan · scroll to zoom</p>
+
+                <dba-ui-slider-row
+                  label="Zoom"
                   [value]="liveZoom()"
                   [min]="zoomMin"
                   [max]="zoomMax"
                   [step]="zoomStep"
-                  [showReadout]="false"
+                  [valueText]="liveZoom().toFixed(2) + '×'"
                   (valueChange)="updateZoom($event)"
-                ></dba-ui-micro-slider>
-              </div>
+                />
 
-              <div class="path-keyframes">
-                <dba-ui-text-button
-                  [label]="simService.cameraStart() ? 'Start A ✓' : 'Set Start A'"
-                  [variant]="simService.cameraStart() ? 'primary' : 'secondary'"
-                  size="sm"
-                  (clicked)="setStart()"
-                ></dba-ui-text-button>
-                <dba-ui-text-button
-                  [label]="simService.cameraEnd() ? 'End B ✓' : 'Set End B'"
-                  [variant]="simService.cameraEnd() ? 'primary' : 'secondary'"
-                  size="sm"
-                  (clicked)="setEnd()"
-                ></dba-ui-text-button>
-              </div>
+                <div class="button-row">
+                  <dba-ui-text-button
+                    [label]="simService.cameraStart() ? 'Start A ✓' : 'Set Start A'"
+                    [variant]="simService.cameraStart() ? 'primary' : 'secondary'"
+                    size="sm"
+                    (clicked)="setStart()"
+                  ></dba-ui-text-button>
+                  <dba-ui-text-button
+                    [label]="simService.cameraEnd() ? 'End B ✓' : 'Set End B'"
+                    [variant]="simService.cameraEnd() ? 'primary' : 'secondary'"
+                    size="sm"
+                    (clicked)="setEnd()"
+                  ></dba-ui-text-button>
+                </div>
 
-              <div class="panel-actions">
-                <dba-ui-text-button
-                  label="Set Path"
-                  variant="primary"
-                  size="sm"
-                  [disabled]="!simService.canPlayPath()"
-                  (clicked)="fixPath()"
-                ></dba-ui-text-button>
-                <dba-ui-text-button
-                  label="Reset Points"
-                  variant="secondary"
-                  size="sm"
-                  [disabled]="!simService.cameraStart() && !simService.cameraEnd()"
-                  (clicked)="resetPoints()"
-                ></dba-ui-text-button>
-              </div>
-            } @else {
-              <p class="path-hint">Path fixed · plays A→B once. Reset Animation to replay · Edit Path to recompose.</p>
-            }
+                <div class="button-row">
+                  <dba-ui-text-button
+                    label="Set Path"
+                    variant="primary"
+                    size="sm"
+                    [disabled]="!simService.canPlayPath()"
+                    (clicked)="fixPath()"
+                  ></dba-ui-text-button>
+                  <dba-ui-text-button
+                    label="Reset Points"
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="!simService.cameraStart() && !simService.cameraEnd()"
+                    (clicked)="resetPoints()"
+                  ></dba-ui-text-button>
+                </div>
+              } @else {
+                <p class="path-hint">Path fixed · plays A→B once. Reset Animation to replay · Edit Path to recompose.</p>
+                <div class="button-row">
+                  <dba-ui-text-button
+                    label="Edit Path"
+                    variant="secondary"
+                    size="sm"
+                    (clicked)="editPath()"
+                  ></dba-ui-text-button>
+                  <dba-ui-text-button
+                    label="Reset Points"
+                    variant="secondary"
+                    size="sm"
+                    (clicked)="resetPoints()"
+                  ></dba-ui-text-button>
+                </div>
+              }
 
-            <div class="slider-row">
-              <div class="slider-label-row">
-                <label class="row-label">Camera Speed</label>
-                <span
-                  class="help-icon"
-                  tabindex="0"
-                  [dbaTooltip]="cameraSpeedHelp"
-                  [attr.aria-label]="cameraSpeedHelp"
-                >
-                  <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-                </span>
-                <span class="row-value">{{ speedValue() }} px/s</span>
-              </div>
-              <dba-ui-micro-slider
-                [value]="speedValue()"
-                [min]="speedMin"
-                [max]="speedMax"
-                [step]="speedStep"
-                [showReadout]="false"
-                (valueChange)="updateSpeed($event)"
-              ></dba-ui-micro-slider>
-            </div>
-
-            <div class="slider-row">
-              <div class="slider-label-row">
-                <label class="row-label">Duration</label>
-                <span
-                  class="help-icon"
-                  tabindex="0"
-                  [dbaTooltip]="durationHelp"
-                  [attr.aria-label]="durationHelp"
-                >
-                  <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-                </span>
-                <span class="row-value">{{ durationValue() }} s</span>
-              </div>
-              <dba-ui-micro-slider
-                [value]="durationValue()"
-                [min]="durationMin"
-                [max]="durationMax"
-                [step]="durationStep"
-                [showReadout]="false"
-                (valueChange)="updateDuration($event)"
-              ></dba-ui-micro-slider>
-            </div>
-
-            @if (showSidewaysDrift) {
-              <div class="record-aux">
-                <dba-ui-switch
-                  ariaLabel="Sideways star drift"
+              @if (showSidewaysDrift) {
+                <dba-ui-switch-row
+                  label="Sideways drift"
+                  [help]="starDriftHelp"
                   [checked]="simService.starLateralOn()"
                   (checkedChange)="setStarLateral($event)"
-                ></dba-ui-switch>
-                <span class="record-aux-label">Sideways drift</span>
-                <span
-                  class="help-icon"
-                  tabindex="0"
-                  [dbaTooltip]="starDriftHelp"
-                  [attr.aria-label]="starDriftHelp"
-                >
-                  <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-                </span>
-              </div>
-
-              @if (simService.starLateralOn()) {
-                <div class="slider-row">
-                  <div class="slider-label-row">
-                    <label class="row-label">Drift Angle</label>
-                    <span class="row-value">{{ simService.starDirectionDeg() }}°</span>
-                  </div>
-                  <dba-ui-micro-slider
+                />
+                @if (simService.starLateralOn()) {
+                  <dba-ui-slider-row
+                    label="Drift angle"
                     [value]="simService.starDirectionDeg()"
                     [min]="angleMin"
                     [max]="angleMax"
                     [step]="angleStep"
-                    [showReadout]="false"
+                    [valueText]="simService.starDirectionDeg() + '°'"
                     (valueChange)="updateStarDirection($event)"
-                  ></dba-ui-micro-slider>
-                </div>
+                  />
+                }
               }
-            }
-
-            @if (simService.pathFinalized()) {
-              <div class="panel-actions">
-                <dba-ui-text-button
-                  label="Edit Path"
-                  variant="secondary"
-                  size="sm"
-                  (clicked)="editPath()"
-                ></dba-ui-text-button>
-                <dba-ui-text-button
-                  label="Reset Points"
-                  variant="secondary"
-                  size="sm"
-                  (clicked)="resetPoints()"
-                ></dba-ui-text-button>
-              </div>
-            }
-          </div>
-        }
-
-        <!-- Camera / scene sliders (Zoom Speed and Rotation), independent of the stars. -->
-        @for (control of cameraControlNames(); track control) {
-          <ng-container
-            [ngTemplateOutlet]="sliderRow"
-            [ngTemplateOutletContext]="{ $implicit: control }"
-          ></ng-container>
-        }
-
-    <ng-container [ngTemplateOutlet]="clipOptions"></ng-container>
-      }
-
-      @if (simService.activePanelSection() === 'stars') {
-        <!-- Stars: master switch plus every star-related control, grouped together. -->
-        <div class="stars-section">
-          <div class="stars-section-header">
-            <div class="format-label-row">
-              <label class="row-label">Stars</label>
-              <span
-                class="help-icon"
-                tabindex="0"
-                [dbaTooltip]="starsHelp"
-                [attr.aria-label]="starsHelp"
-              >
-                <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-              </span>
             </div>
-            <dba-ui-switch
-              ariaLabel="Show stars"
-              [checked]="simService.starsEnabled()"
-              (checkedChange)="simService.starsEnabled.set($event)"
-            ></dba-ui-switch>
-          </div>
+          }
+        </dba-ui-control-group>
 
-          @if (simService.starsEnabled()) {
-            @for (control of starFieldControlNames(); track control) {
-              <ng-container
-                [ngTemplateOutlet]="sliderRow"
-                [ngTemplateOutletContext]="{ $implicit: control }"
-              ></ng-container>
-            }
-
-            <div class="stars-section-header stars-subheader">
-              <div class="format-label-row">
-                <label class="row-label">Shooting Stars</label>
-                <span
-                  class="help-icon"
-                  tabindex="0"
-                  [dbaTooltip]="shootingStarsHelp"
-                  [attr.aria-label]="shootingStarsHelp"
-                >
-                  <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-                </span>
-              </div>
-              <dba-ui-switch
-                ariaLabel="Shooting stars"
-                [checked]="simService.shootingStarsEnabled()"
-                (checkedChange)="simService.shootingStarsEnabled.set($event)"
-              ></dba-ui-switch>
-            </div>
-
-            @if (isShootingStarSpeedVisible()) {
-              <ng-container
-                [ngTemplateOutlet]="sliderRow"
-                [ngTemplateOutletContext]="{ $implicit: 'shootingStarSpeed' }"
-              ></ng-container>
+        <dba-ui-control-group title="Motion">
+          @if (simService.isPathMode()) {
+            <dba-ui-slider-row
+              label="Camera speed"
+              [help]="cameraSpeedHelp"
+              [value]="speedValue()"
+              [min]="speedMin"
+              [max]="speedMax"
+              [step]="speedStep"
+              [valueText]="speedValue() + ' px/s'"
+              (valueChange)="updateSpeed($event)"
+            />
+          } @else {
+            @for (control of cameraControlNames(); track control) {
+              <ng-container [ngTemplateOutlet]="sliderRow" [ngTemplateOutletContext]="{ $implicit: control }" />
             }
           }
-        </div>
+        </dba-ui-control-group>
+
+        <dba-ui-control-group title="Timing">
+          <ng-container [ngTemplateOutlet]="clipOptions" />
+        </dba-ui-control-group>
+      } @else {
+        <!-- ===================== 3D · Scene ===================== -->
+        <dba-ui-preset-picker
+          [options]="presets.sceneOptions()"
+          [value]="presets.activeSceneId()"
+          [thumbTemplate]="sceneThumb"
+          (presetSelect)="presets.apply('scene', $event)"
+        />
+
+        <dba-ui-control-group title="Camera">
+          <div class="field-row dba-help-scope">
+            <div class="field-label-row">
+              <label class="row-label">Style</label>
+              <dba-ui-help-icon [text]="styleHelp" />
+            </div>
+            <dba-ui-select
+              label=""
+              [noBox]="true"
+              [value]="scene3d.style()"
+              [options]="sceneStyleOptions"
+              (valueChange)="updateSceneStyle($event)"
+            ></dba-ui-select>
+          </div>
+
+          @if (scene3d.style() === 'travel') {
+            <div class="field-row dba-help-scope">
+              <div class="field-label-row">
+                <label class="row-label">Direction</label>
+                <dba-ui-help-icon [text]="sceneDirectionHelp" />
+              </div>
+              <dba-ui-select
+                label=""
+                [noBox]="true"
+                [value]="scene3d.direction()"
+                [options]="sceneDirectionOptions"
+                (valueChange)="updateSceneDirection($event)"
+              ></dba-ui-select>
+            </div>
+            @if (scene3d.direction() === 'custom') {
+              <p class="path-hint">Drag the marker on the preview to choose where the camera heads.</p>
+            }
+          }
+        </dba-ui-control-group>
+
+        <dba-ui-control-group title="Motion">
+          @for (control of sceneMotionControls(); track control) {
+            <ng-container [ngTemplateOutlet]="sceneSliderRow" [ngTemplateOutletContext]="{ $implicit: control }" />
+          }
+        </dba-ui-control-group>
+
+        @if (scene3d.style() === 'arrive') {
+          <dba-ui-control-group title="Arrive" tag="Style options">
+            <ng-container [ngTemplateOutlet]="sceneSliderRow" [ngTemplateOutletContext]="{ $implicit: 'cloudDepth' }" />
+            <dba-ui-switch-row
+              label="Zoom in"
+              [help]="zoomInHelp"
+              [checked]="scene3d.zoomIn()"
+              (checkedChange)="scene3d.zoomIn.set($event)"
+            />
+            <dba-ui-switch-row
+              label="Stars return at end"
+              [help]="starsReturnHelp"
+              [checked]="scene3d.starsReturn()"
+              (checkedChange)="scene3d.starsReturn.set($event)"
+            />
+          </dba-ui-control-group>
+        }
+
+        <dba-ui-control-group title="Timing">
+          <ng-container [ngTemplateOutlet]="clipOptions" />
+        </dba-ui-control-group>
       }
     } @else {
-      <!-- Reusable 3D slider row, instantiated once per visible 3D control key. -->
-      <ng-template #sceneSliderRow let-control>
-        <div class="slider-row">
-          <div class="slider-label-row">
-            <label class="row-label">{{ sceneControlMeta(control).label }}</label>
-            <span
-              class="help-icon"
-              tabindex="0"
-              [dbaTooltip]="sceneControlMeta(control).description"
-              [attr.aria-label]="sceneControlMeta(control).description"
-            >
-              <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-            </span>
-            <span class="row-value">{{ formatSceneControlValue(control) }}</span>
-          </div>
-          <dba-ui-micro-slider
-            [value]="getSceneControlValue(control)"
-            [min]="sceneControlMeta(control).min"
-            [max]="sceneControlMeta(control).max"
-            [step]="sceneControlMeta(control).step"
-            [fillFrom]="sceneControlMeta(control).origin"
-            [showReadout]="false"
-            (valueChange)="updateSceneControl(control, $event)"
-          ></dba-ui-micro-slider>
+      @if (!simService.is3dMode()) {
+        <!-- ===================== 2D · Stars ===================== -->
+        <div class="master-row">
+          <dba-ui-switch-row
+            label="Show stars"
+            [help]="starsHelp"
+            [checked]="simService.starsEnabled()"
+            (checkedChange)="simService.starsEnabled.set($event)"
+          />
         </div>
-      </ng-template>
 
-      <!-- Motion: how the camera moves. Plain rows, like the 2D camera controls. -->
-      <div class="format-row">
-        <div class="format-label-row">
-          <label class="row-label">Style</label>
-          <span class="help-icon" tabindex="0" [dbaTooltip]="styleHelp" [attr.aria-label]="styleHelp">
-            <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-          </span>
-        </div>
-        <dba-ui-select
-          label=""
-          [noBox]="true"
-          [value]="scene3d.style()"
-          [options]="sceneStyleOptions"
-          (valueChange)="updateSceneStyle($event)"
-        ></dba-ui-select>
-      </div>
+        @if (simService.starsEnabled()) {
+          <dba-ui-preset-picker
+            [options]="presets.starOptions()"
+            [value]="presets.activeStarId()"
+            [thumbTemplate]="starsThumb"
+            (presetSelect)="presets.apply('stars', $event)"
+          />
 
-      @if (scene3d.style() === 'travel') {
-        <div class="format-row">
-          <div class="format-label-row">
-            <label class="row-label">Direction</label>
-            <span
-              class="help-icon"
-              tabindex="0"
-              [dbaTooltip]="sceneDirectionHelp"
-              [attr.aria-label]="sceneDirectionHelp"
-            >
-              <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-            </span>
-          </div>
-          <dba-ui-select
-            label=""
-            [noBox]="true"
-            [value]="scene3d.direction()"
-            [options]="sceneDirectionOptions"
-            (valueChange)="updateSceneDirection($event)"
-          ></dba-ui-select>
-        </div>
-        @if (scene3d.direction() === 'custom') {
-          <p class="path-hint">Drag the marker on the preview to choose where the camera heads.</p>
+          <dba-ui-control-group title="Field">
+            @for (control of starFieldGroups.field; track control) {
+              <ng-container [ngTemplateOutlet]="sliderRow" [ngTemplateOutletContext]="{ $implicit: control }" />
+            }
+          </dba-ui-control-group>
+
+          <dba-ui-control-group title="Look">
+            @for (control of starFieldGroups.look; track control) {
+              <ng-container [ngTemplateOutlet]="sliderRow" [ngTemplateOutletContext]="{ $implicit: control }" />
+            }
+          </dba-ui-control-group>
+
+          <dba-ui-control-group title="Motion">
+            @for (control of starFieldGroups.motion; track control) {
+              <ng-container [ngTemplateOutlet]="sliderRow" [ngTemplateOutletContext]="{ $implicit: control }" />
+            }
+          </dba-ui-control-group>
+
+          <dba-ui-control-group title="Extras">
+            <dba-ui-switch-row
+              label="Shooting stars"
+              [help]="shootingStarsHelp"
+              [checked]="simService.shootingStarsEnabled()"
+              (checkedChange)="simService.shootingStarsEnabled.set($event)"
+            />
+            @if (isShootingStarSpeedVisible()) {
+              <ng-container [ngTemplateOutlet]="sliderRow" [ngTemplateOutletContext]="{ $implicit: 'shootingStarSpeed' }" />
+            }
+          </dba-ui-control-group>
         }
-      }
+      } @else {
+        <!-- ===================== 3D · Stars ===================== -->
+        <dba-ui-preset-picker
+          [options]="presets.starOptions()"
+          [value]="presets.activeStarId()"
+          [thumbTemplate]="starsThumb"
+          (presetSelect)="presets.apply('stars', $event)"
+        />
 
-      @for (control of sceneMotionControls(); track control) {
-        <ng-container
-          [ngTemplateOutlet]="sceneSliderRow"
-          [ngTemplateOutletContext]="{ $implicit: control }"
-        ></ng-container>
-      }
+        <dba-ui-control-group title="Field" [tag]="scene3d.style() === 'arrive' ? 'Arrive' : undefined">
+          @for (control of sceneFieldControls(); track control) {
+            <ng-container [ngTemplateOutlet]="sceneSliderRow" [ngTemplateOutletContext]="{ $implicit: control }" />
+          }
+        </dba-ui-control-group>
 
-      @if (scene3d.style() === 'arrive') {
-        <div class="record-aux">
-          <dba-ui-switch
-            ariaLabel="Zoom in"
-            [checked]="scene3d.zoomIn()"
-            (checkedChange)="scene3d.zoomIn.set($event)"
-          ></dba-ui-switch>
-          <span class="record-aux-label">Zoom In</span>
-          <span class="help-icon" tabindex="0" [dbaTooltip]="zoomInHelp" [attr.aria-label]="zoomInHelp">
-            <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-          </span>
-        </div>
-        <div class="record-aux">
-          <dba-ui-switch
-            ariaLabel="Stars return at end"
-            [checked]="scene3d.starsReturn()"
-            (checkedChange)="scene3d.starsReturn.set($event)"
-          ></dba-ui-switch>
-          <span class="record-aux-label">Stars Return At End</span>
-          <span
-            class="help-icon"
-            tabindex="0"
-            [dbaTooltip]="starsReturnHelp"
-            [attr.aria-label]="starsReturnHelp"
-          >
-            <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-          </span>
-        </div>
-      }
-
-      <ng-container [ngTemplateOutlet]="clipOptions"></ng-container>
-
-      <!-- Stars: how the moving stars look. -->
-      <div class="stars-section">
-        <div class="stars-section-header">
-          <div class="format-label-row">
-            <label class="row-label">Stars</label>
-            <span
-              class="help-icon"
-              tabindex="0"
-              [dbaTooltip]="sceneStarsHelp"
-              [attr.aria-label]="sceneStarsHelp"
-            >
-              <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-            </span>
-          </div>
-        </div>
-
-        @for (control of sceneStarControls(); track control) {
-          <ng-container
-            [ngTemplateOutlet]="sceneSliderRow"
-            [ngTemplateOutletContext]="{ $implicit: control }"
-          ></ng-container>
-        }
-
-        <div class="record-aux">
-          <dba-ui-switch
-            ariaLabel="Sharp stars"
+        <dba-ui-control-group title="Look">
+          <ng-container [ngTemplateOutlet]="sceneSliderRow" [ngTemplateOutletContext]="{ $implicit: 'starSize' }" />
+          <dba-ui-option-card
+            label="Sharp stars"
+            [help]="sharpStarsHelp"
             [checked]="scene3d.hasSharpStars()"
+            [summary]="'Spikes ' + formatSceneControlValue('spikes')"
             (checkedChange)="scene3d.setSharpStars($event)"
-          ></dba-ui-switch>
-          <span class="record-aux-label">Sharp Stars</span>
-          <span
-            class="help-icon"
-            tabindex="0"
-            [dbaTooltip]="sharpStarsHelp"
-            [attr.aria-label]="sharpStarsHelp"
           >
-            <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-          </span>
-        </div>
-
-        @if (scene3d.hasSharpStars()) {
-          <ng-container
-            [ngTemplateOutlet]="sceneSliderRow"
-            [ngTemplateOutletContext]="{ $implicit: 'spikes' }"
-          ></ng-container>
-        }
-      </div>
+            <ng-container [ngTemplateOutlet]="sceneSliderRow" [ngTemplateOutletContext]="{ $implicit: 'spikes' }" />
+          </dba-ui-option-card>
+        </dba-ui-control-group>
+      }
     }
   </div>
 
+  <!-- Bottom: pinned on desktop. Resets, last video, From beginning and the record button. -->
   <div class="panel-footer">
     <div class="panel-actions">
       <dba-ui-text-button
@@ -541,7 +388,7 @@
             label="Save"
             variant="secondary"
             size="sm"
-            [dbaTooltip]="'Download the last recording again — useful if the automatic download failed'"
+            [dbaTooltip]="'Download the last recording again. Useful if the automatic download failed'"
             (clicked)="saveLastRecording()"
           ></dba-ui-text-button>
           @if (simService.canShareLastRecording()) {
@@ -555,23 +402,14 @@
         </div>
       }
 
-      <div class="record-aux">
-        <dba-ui-switch
-          ariaLabel="Record from beginning"
-          [checked]="simService.recordFromBeginning()"
-          [disabled]="simService.recordingState() !== 'idle'"
-          (checkedChange)="simService.recordFromBeginning.set($event)"
-        ></dba-ui-switch>
-        <span class="record-aux-label">From beginning</span>
-        <span
-          class="help-icon"
-          tabindex="0"
-          [dbaTooltip]="fromBeginningHelp"
-          [attr.aria-label]="fromBeginningHelp"
-        >
-          <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-        </span>
-      </div>
+      <dba-ui-switch-row
+        class="record-aux"
+        label="From beginning"
+        [help]="fromBeginningHelp"
+        [checked]="simService.recordFromBeginning()"
+        [disabled]="simService.recordingState() !== 'idle'"
+        (checkedChange)="simService.recordFromBeginning.set($event)"
+      />
 
       @if (simService.recordingError(); as recordingError) {
         <p class="record-error" role="alert">{{ recordingError }}</p>
@@ -587,101 +425,137 @@
         [disabled]="isRecordDisabled()"
         [menuDisabled]="isRecordingActive()"
         [dataState]="recordingState()"
-        [dbaTooltip]="simService.is3dMode() ? 'Record up to 30 seconds of the animation as a video file' : 'Record the animation as a video file. Set the clip length with the Duration option in the Scene tab'"
+        [dbaTooltip]="recordTooltip()"
         (mainClick)="toggleRecording()"
         (menuSelect)="selectPreset($event)"
       ></dba-ui-split-button>
     </div>
   </div>
+
+  <!-- ===================== Reusable pieces ===================== -->
+
+  <!-- One inline 2D slider row per control key. -->
+  <ng-template #sliderRow let-control>
+    <dba-ui-slider-row
+      [label]="controlLabel(control)"
+      [help]="controlMeta(control).description"
+      [value]="getControlValue(control)"
+      [min]="controlMeta(control).min"
+      [max]="controlMeta(control).max"
+      [step]="controlMeta(control).step"
+      [fillFrom]="controlMeta(control).origin"
+      [valueText]="formatControlValue(control)"
+      (valueChange)="updateControlValue(control, $event)"
+    />
+  </ng-template>
+
+  <!-- One inline 3D slider row per control key. -->
+  <ng-template #sceneSliderRow let-control>
+    <dba-ui-slider-row
+      [label]="sceneControlLabel(control)"
+      [help]="sceneControlMeta(control).description"
+      [value]="getSceneControlValue(control)"
+      [min]="sceneControlMeta(control).min"
+      [max]="sceneControlMeta(control).max"
+      [step]="sceneControlMeta(control).step"
+      [fillFrom]="sceneControlMeta(control).origin"
+      [valueText]="formatSceneControlValue(control)"
+      (valueChange)="updateSceneControl(control, $event)"
+    />
+  </ng-template>
+
+  <!-- Preset card previews, one template per tab. -->
+  <ng-template #sceneThumb let-option>
+    <dba-sw-preset-thumb [glyph]="presets.glyphFor('scene', option.id)" />
+  </ng-template>
+  <ng-template #starsThumb let-option>
+    <dba-sw-preset-thumb [glyph]="presets.glyphFor('stars', option.id)" />
+  </ng-template>
+
+  <!-- Timing: how the clip ends. Shared by 2D and 3D; pass clips (Custom Path, Arrive) hold at the end. -->
   <ng-template #clipOptions>
-  <!-- Recording options: how the clip ends. Shared by the 2D Scene tab and the 3D panel. -->
-  <div class="record-options">
     @if (!simService.isArriveClip()) {
-      <div class="record-aux">
-        <dba-ui-switch
-          ariaLabel="Loop animation when the clip ends"
-          [checked]="simService.loopEnabled()"
-          [disabled]="simService.recordingState() !== 'idle'"
-          (checkedChange)="simService.setLoopEnabled($event)"
-        ></dba-ui-switch>
-        <span class="record-aux-label">Loop</span>
-        <span class="help-icon" tabindex="0" [dbaTooltip]="loopHelp" [attr.aria-label]="loopHelp">
-          <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-        </span>
-      </div>
+      <dba-ui-switch-row
+        label="Loop"
+        [help]="loopHelp"
+        [checked]="simService.loopEnabled()"
+        [disabled]="simService.recordingState() !== 'idle'"
+        (checkedChange)="simService.setLoopEnabled($event)"
+      />
+    }
+
+    @if (!simService.is3dMode() && simService.isPathMode()) {
+      <dba-ui-slider-row
+        label="Duration"
+        [help]="durationHelp"
+        [value]="durationValue()"
+        [min]="durationMin"
+        [max]="durationMax"
+        [step]="durationStep"
+        [valueText]="durationValue() + ' s'"
+        (valueChange)="updateDuration($event)"
+      />
     }
 
     @if (!simService.isPassMode()) {
-      <div class="record-aux">
-        <dba-ui-switch
-          ariaLabel="Custom recording duration"
-          [checked]="simService.durationEnabled()"
-          [disabled]="simService.recordingState() !== 'idle'"
-          (checkedChange)="onDurationToggle($event)"
-        ></dba-ui-switch>
-        <span class="record-aux-label">Duration</span>
-        @if (simService.durationEnabled()) {
+      <dba-ui-option-card
+        label="Duration"
+        [help]="clipDurationHelp"
+        [checked]="simService.durationEnabled()"
+        [disabled]="simService.recordingState() !== 'idle'"
+        [summary]="simService.recordingDurationSeconds() + ' s'"
+        (checkedChange)="onDurationToggle($event)"
+      >
+        <div class="inline-field">
+          <span class="inline-label">Clip length</span>
           <dba-ui-micro-input
-            class="record-seconds-input"
+            class="seconds-input"
             type="number"
             suffix="s"
-            ariaLabel="Recording duration in seconds"
+            ariaLabel="Clip length in seconds"
             [value]="'' + simService.recordingDurationSeconds()"
             (valueChange)="onDurationSecondsChange($event)"
           ></dba-ui-micro-input>
-        }
-        <span
-          class="help-icon"
-          tabindex="0"
-          [dbaTooltip]="clipDurationHelp"
-          [attr.aria-label]="clipDurationHelp"
-        >
-          <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-        </span>
-      </div>
+        </div>
+      </dba-ui-option-card>
     }
 
-    <div class="record-aux">
-      <dba-ui-switch
-        [ariaLabel]="simService.isPassMode() ? 'Hold the final frame at the end' : 'Freeze frame during the clip'"
-        [checked]="simService.freezeFrameEnabled()"
-        [disabled]="simService.recordingState() !== 'idle'"
-        (checkedChange)="onFreezeToggle($event)"
-      ></dba-ui-switch>
-      <span class="record-aux-label">{{ simService.isPassMode() ? 'Hold at end' : 'Freeze frame' }}</span>
-      @if (simService.freezeFrameEnabled()) {
-        @if (!simService.isPassMode()) {
+    <dba-ui-option-card
+      [label]="simService.isPassMode() ? 'Hold at end' : 'Freeze frame'"
+      [help]="simService.isPassMode() ? holdHelp : freezeHelp"
+      [checked]="simService.freezeFrameEnabled()"
+      [disabled]="simService.recordingState() !== 'idle'"
+      [summary]="freezeSummary()"
+      (checkedChange)="onFreezeToggle($event)"
+    >
+      @if (!simService.isPassMode()) {
+        <div class="inline-field">
+          <span class="inline-label">Starts at</span>
           <dba-ui-micro-input
-            class="record-seconds-input"
+            class="seconds-input"
             type="number"
-            prefix="at"
             suffix="s"
-            ariaLabel="Freeze the animation at this many seconds"
+            ariaLabel="Freeze starts at, in seconds"
             [value]="'' + simService.freezeAtSeconds()"
             (valueChange)="onFreezeAtChange($event)"
           ></dba-ui-micro-input>
-        }
+        </div>
+      }
+      <div class="inline-field">
+        <span class="inline-label">Holds for</span>
         <dba-ui-micro-input
-          class="record-seconds-input"
+          class="seconds-input"
           type="number"
-          prefix="for"
           suffix="s"
-          [ariaLabel]="simService.isPassMode() ? 'Hold the final frame for this many seconds' : 'Hold the frozen frame for this many seconds'"
+          [ariaLabel]="simService.isPassMode() ? 'Hold the final frame for, in seconds' : 'Freeze holds for, in seconds'"
           [value]="'' + simService.freezeHoldSeconds()"
           (valueChange)="onFreezeHoldChange($event)"
         ></dba-ui-micro-input>
-      }
-      <span class="help-icon" tabindex="0" [dbaTooltip]="simService.isPassMode() ? holdHelp : freezeHelp"
-        [attr.aria-label]="simService.isPassMode() ? holdHelp : freezeHelp">
-        <dba-ui-icon [def]="circleHelpIcon" [size]="14" />
-      </span>
-    </div>
+      </div>
+    </dba-ui-option-card>
 
     @if (simService.isLongClipWarning()) {
-      <p class="record-warning">
-        Clips over 60s may lose quality on social platforms. Shorter is recommended.
-      </p>
+      <p class="record-warning">Clips over 60s may lose quality on social platforms. Shorter is recommended.</p>
     }
-  </div>
   </ng-template>
 </section>

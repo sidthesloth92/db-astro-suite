@@ -1,0 +1,21 @@
+<div class="row">
+  <span class="label">
+    <span class="label-text" [title]="label()">{{ label() }}</span>
+    @if (help(); as text) {
+      <dba-ui-help-icon [text]="text" />
+    }
+  </span>
+  <dba-ui-micro-slider
+    class="slider"
+    [value]="value()"
+    [min]="min()"
+    [max]="max()"
+    [step]="step()"
+    [fillFrom]="fillFrom()"
+    [showReadout]="false"
+    [ariaLabel]="label()"
+    [valueText]="valueText() || undefined"
+    (valueChange)="valueChange.emit($event)"
+  />
+  <span class="value" aria-hidden="true">{{ valueText() }}</span>
+</div>

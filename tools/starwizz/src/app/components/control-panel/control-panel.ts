@@ -8,16 +8,19 @@ import {
 } from '@angular/core';
 import {
   BreakpointService,
+  ControlGroupComponent,
+  HelpIconComponent,
   IconComponent,
   MicroInputComponent,
-  MicroSliderComponent,
+  OptionCardComponent,
+  PresetPickerComponent,
   SegmentedTabsComponent,
   SelectComponent,
+  SliderRowComponent,
   SplitButtonComponent,
-  SwitchComponent,
+  SwitchRowComponent,
   TextButtonComponent,
   TooltipDirective,
-  circleHelpIcon,
   playCircleIcon,
   rotateCcwIcon,
   triangleAlertIcon,
@@ -52,7 +55,7 @@ import {
   STAR_ANGLE_MAX,
   STAR_ANGLE_MIN,
   STAR_ANGLE_STEP,
-  STAR_FIELD_CONTROL_KEYS,
+  STAR_FIELD_GROUPS,
 } from '../../constants/simulation.constant';
 import {
   RENDER_MODE_OPTIONS,
@@ -73,6 +76,7 @@ import {
   PanelSection,
   TravelDirection,
 } from '../../models/simulation.model';
+import { LookPresetService } from '../../services/look-preset.service';
 import { Scene3dService } from '../../services/scene3d.service';
 import { SimulationService } from '../../services/simulation.service';
 import { clampSecondsInput } from '../../utils/recording-duration.util';
@@ -82,6 +86,7 @@ import {
 } from '../../utils/recording-size.util';
 import { formatSceneControlValue } from '../../utils/scene3d-control.util';
 import { formatControlValue } from '../../utils/simulation-control.util';
+import { PresetThumb } from '../preset-thumb/preset-thumb';
 
 /** Generic slider controls hidden while the cinematic Custom Path mode is active. */
 const PATH_HIDDEN_CONTROLS: ReadonlySet<ControlKey> = new Set<ControlKey>([
@@ -102,12 +107,17 @@ const PATH_HIDDEN_CONTROLS: ReadonlySet<ControlKey> = new Set<ControlKey>([
   standalone: true,
   imports: [
     NgTemplateOutlet,
+    ControlGroupComponent,
+    HelpIconComponent,
     MicroInputComponent,
-    MicroSliderComponent,
+    OptionCardComponent,
+    PresetPickerComponent,
+    PresetThumb,
     SegmentedTabsComponent,
     SelectComponent,
+    SliderRowComponent,
     SplitButtonComponent,
-    SwitchComponent,
+    SwitchRowComponent,
     TextButtonComponent,
     IconComponent,
     TooltipDirective,
@@ -123,13 +133,14 @@ export class ControlPanel {
   /** 3D mode settings and scene status. */
   protected readonly scene3d = inject(Scene3dService);
 
+  /** Preset cards at the top of the Scene and Stars tabs. */
+  protected readonly presets = inject(LookPresetService);
+
   /** Tells the phone and tablet layout apart from the desktop one. */
   private readonly breakpoints = inject(BreakpointService);
 
   /** Rotate-ccw glyph rendered as leading icon on the reset buttons. */
   protected readonly rotateCcwIcon = rotateCcwIcon;
-  /** Circle-help glyph rendered next to each control as the tooltip affordance. */
-  protected readonly circleHelpIcon = circleHelpIcon;
   /** Warning glyph for the 3D smoothness notice next to the mode switch. */
   protected readonly triangleAlertIcon = triangleAlertIcon;
   /** Play glyph for the "watch the demo" button in the panel header. */
@@ -276,11 +287,8 @@ export class ControlPanel {
     return CAMERA_CONTROL_KEYS.filter((key) => !(pathMode && PATH_HIDDEN_CONTROLS.has(key)));
   });
 
-  /**
-   * Background-starfield slider keys to render inside the "Stars" section
-   * (Star Speed, Size, Count). Shown whenever the starfield is enabled.
-   */
-  readonly starFieldControlNames = computed<ControlKey[]>(() => [...STAR_FIELD_CONTROL_KEYS]);
+  /** 2D Stars-tab sliders in their Field, Look and Motion groups. */
+  protected readonly starFieldGroups = STAR_FIELD_GROUPS;
 
   /**
    * Whether the Shooting Star Speed slider is shown — only while shooting stars
@@ -290,23 +298,32 @@ export class ControlPanel {
     () => this.simService.shootingStarsEnabled() && !this.simService.isPathMode(),
   );
 
-  /**
-   * 3D Motion sliders to render, in order. Cloud Depth only applies to Arrive, where the
-   * nebula stands out toward the viewer.
-   */
-  readonly sceneMotionControls = computed<Scene3dControlKey[]>(() =>
-    this.scene3d.style() === 'arrive' ? ['speed', 'rotation', 'cloudDepth'] : ['speed', 'rotation'],
-  );
+  /** 3D Motion sliders, in order. (Cloud Depth sits in the Arrive group.) */
+  readonly sceneMotionControls = computed<Scene3dControlKey[]>(() => ['speed', 'rotation']);
 
   /**
-   * 3D Stars sliders to render, in order. Star Depth only applies to Travel (Arrive sets the
-   * depth of its star cloud itself). Spikes is not listed: it sits under the Sharp Stars switch.
+   * 3D Stars "Field" sliders, in order. Star Depth only applies to Travel (Arrive sets the
+   * depth of its star cloud itself). Size and Spikes sit in the "Look" group.
    */
-  readonly sceneStarControls = computed<Scene3dControlKey[]>(() =>
+  readonly sceneFieldControls = computed<Scene3dControlKey[]>(() =>
     this.scene3d.style() === 'travel'
-      ? ['starAmount', 'starSize', 'starDepth', 'twinkle']
-      : ['starAmount', 'starSize', 'twinkle'],
+      ? ['starAmount', 'starDepth', 'twinkle']
+      : ['starAmount', 'twinkle'],
   );
+
+  /** Header summary of the Freeze frame / Hold at end card while it is on. */
+  readonly freezeSummary = computed<string>(() => {
+    const hold = `${this.simService.freezeHoldSeconds()} s`;
+    return this.simService.isPassMode() ? hold : `${this.simService.freezeAtSeconds()} s → ${hold}`;
+  });
+
+  /** Tooltip on the record button: where the clip length comes from in the current mode. */
+  readonly recordTooltip = computed<string>(() => {
+    if (this.simService.isPassMode()) {
+      return 'Record the camera move as a video file. The move sets the length, plus any hold at the end';
+    }
+    return 'Record the animation as a video file. Set the clip length with Duration under Timing';
+  });
 
   /** Label rendered inside the record button — varies with recording state. */
   readonly buttonText = computed<string>(() => {
@@ -386,6 +403,18 @@ export class ControlPanel {
       const mode: RenderMode = value;
       this.simService.setRenderMode(mode);
     }
+  }
+
+  /** Label of a 2D slider in the compact inline rows. */
+  controlLabel(control: ControlKey): string {
+    const meta = this.controlConfig[control];
+    return meta.shortLabel ?? meta.label;
+  }
+
+  /** Label of a 3D slider in the compact inline rows. */
+  sceneControlLabel(control: Scene3dControlKey): string {
+    const meta = SCENE3D_CONTROLS[control];
+    return meta.shortLabel ?? meta.label;
   }
 
   /** Slider metadata (label, description, range) for a 3D control key. */

@@ -1,0 +1,14 @@
+<div class="row">
+  <span class="label">
+    <span>{{ label() }}</span>
+    @if (help(); as text) {
+      <dba-ui-help-icon [text]="text" />
+    }
+  </span>
+  <dba-ui-switch
+    [checked]="checked()"
+    [disabled]="disabled()"
+    [ariaLabel]="label()"
+    (checkedChange)="checkedChange.emit($event)"
+  />
+</div>

@@ -4,6 +4,7 @@ import {
   ControlMetadata,
   StarMotionDefaults,
   TravelDirection,
+  StarFieldGroups,
 } from '../models/simulation.model';
 import { RenderMode } from '../models/render-mode.model';
 
@@ -68,6 +69,7 @@ export const FORMAT_GROUPS: readonly { label: string; keys: readonly FormatKey[]
 export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   zoomRate: {
     label: 'Zoom Speed',
+    shortLabel: 'Zoom speed',
     description:
       'Controls how fast the camera zooms into the background. Higher values create a faster, more dramatic zoom.',
     min: 1,
@@ -91,6 +93,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   shootingStarSpeed: {
     label: 'Shooting Star Speed',
+    shortLabel: 'Shooting speed',
     description:
       'How fast shooting stars streak, as a multiple of the background star speed — so they always travel in the same direction as the stars, just faster.',
     min: 1,
@@ -104,6 +107,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   starSpeed: {
     label: 'Star Speed',
+    shortLabel: 'Speed',
     description: 'Controls the movement speed of background stars that create depth.',
     min: 0.5,
     max: 10,
@@ -116,6 +120,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   baseStarSize: {
     label: 'Star Size Multiplier',
+    shortLabel: 'Size',
     description: 'Controls the overall size of all stars in the simulation.',
     min: 1,
     max: 40,
@@ -125,6 +130,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   starCount: {
     label: 'Star Count',
+    shortLabel: 'Count',
     description:
       'Controls how many background stars are generated. Higher values create a denser starfield.',
     min: 500,
@@ -135,6 +141,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   starColorIntensity: {
     label: 'Star Color Intensity',
+    shortLabel: 'Color intensity',
     description:
       'Controls how saturated the star colours are. 1 is a light pastel wash, 3 is the natural default, and higher values push the tints into deep, vivid saturation.',
     min: 1,
@@ -145,6 +152,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   colorfulStarRatio: {
     label: 'Colorful Stars',
+    shortLabel: 'Colorful stars',
     description:
       'Controls how many stars get a colour other than white. 1 keeps the field mostly white; higher values trade white stars for blue, yellow and orange ones.',
     min: 1,
@@ -155,6 +163,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   twinkleStrength: {
     label: 'Star Twinkle',
+    shortLabel: 'Twinkle',
     description:
       'Controls how strongly stars shimmer. 0 disables the twinkle, 1–3 gives a subtle shimmer that survives video export cleanly, and higher values make stars pulse dramatically — at 10 they blink in and out.',
     min: 0,
@@ -165,6 +174,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   spikeAmount: {
     label: 'Diffraction Spikes',
+    shortLabel: 'Spikes',
     description:
       'Controls the four-point spikes on bright stars: how many stars get them and how long and bright the arms grow. 0 disables spikes; at 10 most stars carry prominent crosses.',
     min: 0,
@@ -180,6 +190,13 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
  * motion and stay visible regardless of the master Stars switch.
  */
 export const CAMERA_CONTROL_KEYS: readonly ControlKey[] = ['zoomRate', 'rotationRate'];
+
+/** The 2D Stars-tab sliders in their panel groups (Field, Look, Motion), in render order. */
+export const STAR_FIELD_GROUPS: StarFieldGroups = {
+  field: ['starCount', 'twinkleStrength'],
+  look: ['baseStarSize', 'starColorIntensity', 'colorfulStarRatio', 'spikeAmount'],
+  motion: ['starSpeed'],
+};
 
 /**
  * Background-starfield slider controls, in render order. These live inside the

@@ -24,6 +24,7 @@
   }
 
   /* Stacked layout: the page scrolls, so nothing is pinned. */
+  .panel-top,
   .panel-scroll,
   .panel-footer {
     display: contents;
@@ -72,6 +73,7 @@
 }
 
 /* The bottom sheet scrolls as a whole, so nothing is pinned inside it. */
+:host(.in-sheet) .panel-top,
 :host(.in-sheet) .panel-scroll,
 :host(.in-sheet) .panel-footer {
   display: contents;
@@ -86,9 +88,17 @@
   display: none;
 }
 
-/* The panel is a stretch-aligned flex column — pull the tab pills to the middle. */
+/* Format, Mode and the Scene / Stars tabs: always visible above the scrolling settings. */
+.panel-top {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The Scene / Stars tabs span the panel so the two halves read as equal. */
 .panel-tabs {
-  align-self: center;
+  display: flex;
 }
 
 :host(.in-sheet) .record-row {
@@ -173,25 +183,16 @@
   outline-offset: 2px;
 }
 
-.format-row,
-.slider-row {
+.field-row {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.format-label-row,
-.slider-label-row,
-.record-aux {
+.field-label-row {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.row-value {
-  margin-left: auto;
-  font: 500 11px/1 var(--db-font-mono-code);
-  color: var(--db-color-text-primary);
 }
 
 .row-label {
@@ -201,21 +202,6 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--db-color-text-dim);
-}
-
-.help-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--db-color-text-primary);
-  cursor: help;
-  transition: color 150ms ease;
-}
-
-.help-icon:hover,
-.help-icon:focus-visible {
-  color: var(--db-color-cyan);
-  outline: none;
 }
 
 .notice-icon {
@@ -309,26 +295,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-.record-aux {
+/* "Clip length", "Starts at", "Holds for": a label and a seconds box on one line. */
+.inline-field {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-
-.record-aux-label {
-  font-family: var(--db-font-ui);
-  font-size: 11px;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
   color: var(--db-color-text-dim);
 }
 
-.record-seconds-input {
-  width: 104px;
-}
-
-.record-options {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.seconds-input {
+  width: 84px;
 }
 
 .record-warning {
@@ -337,8 +315,8 @@
   color: var(--db-color-text-muted);
 }
 
-.path-section,
-.stars-section {
+/* The Custom Path framing tools sit in their own card under Direction. */
+.path-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -348,25 +326,12 @@
   background: var(--db-color-surface-hi);
 }
 
-.stars-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-/* Section headers read stronger than the slider labels beneath them. */
-.stars-section-header .row-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--db-color-text-primary);
-}
-
-/* Sub-headers (e.g. Shooting Stars) separate their group from the sliders above. */
-.stars-subheader {
-  margin-top: 4px;
-  padding-top: 12px;
-  border-top: 1px solid var(--db-color-border);
+/* The master "Show stars" switch reads as the headline of the Stars tab. */
+.master-row {
+  padding: 4px 12px;
+  border: 1px solid var(--db-color-border);
+  border-radius: 10px;
+  background: var(--db-color-surface-hi);
 }
 
 .path-hint {
@@ -376,12 +341,12 @@
   color: var(--db-color-text-dim);
 }
 
-.path-keyframes {
+.button-row {
   display: flex;
   gap: 8px;
 }
 
-.path-keyframes dba-ui-text-button {
+.button-row dba-ui-text-button {
   flex: 1;
   min-width: 0;
   display: flex;
