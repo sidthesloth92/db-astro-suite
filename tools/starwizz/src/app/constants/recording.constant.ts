@@ -19,10 +19,10 @@ export const DEFAULT_RECORDING_DURATION_SECONDS = 30;
 export const RECORDING_QUALITY_WARNING_SECONDS = 60;
 
 /** Default freeze point (seconds into the clip) for the Freeze frame option. */
-export const DEFAULT_FREEZE_AT_SECONDS = 15;
+export const DEFAULT_FREEZE_AT_SECONDS = 5;
 
 /** Default number of seconds the frozen frame is held. */
-export const DEFAULT_FREEZE_HOLD_SECONDS = 5;
+export const DEFAULT_FREEZE_HOLD_SECONDS = 3;
 
 /**
  * Runaway safety cap (seconds) for Custom Path recordings, which normally end
