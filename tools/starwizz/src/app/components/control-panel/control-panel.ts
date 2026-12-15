@@ -49,9 +49,6 @@ import {
   PANEL_SECTION_TABS,
   PATH_DURATION_MAX,
   PATH_DURATION_MIN,
-  PATH_SPEED_MAX,
-  PATH_SPEED_MIN,
-  PATH_SPEED_STEP,
   STAR_ANGLE_MAX,
   STAR_ANGLE_MIN,
   STAR_ANGLE_STEP,
@@ -199,15 +196,12 @@ export class ControlPanel {
     '• Click "Set Start A" to save it\n' +
     '• Reframe (pan/zoom) for the end view\n' +
     '• Click "Set End B" to save it\n' +
-    '• Click "Set Path" — the camera glides A→B and loops\n' +
-    '• Tune Camera Speed or Duration to change the pace\n' +
+    '• Click "Set Path" and the camera glides A→B\n' +
+    '• Set Duration to change how long the move takes\n' +
     '• "Reset Points" clears A & B; "Edit Path" re-opens them';
-  /** Tooltip for the Custom Path Camera Speed slider. */
-  protected readonly cameraSpeedHelp =
-    'How fast the camera travels from A to B. Linked to Duration — this is the cinematic move, separate from how fast the stars move (Star Speed).';
   /** Tooltip for the Custom Path Duration slider. */
   protected readonly durationHelp =
-    'Total time for the A→B camera move. Linked to Camera Speed.';
+    'How long the camera takes to glide from A to B. Shorter is faster.';
   /** Tooltip text shown on the help icon next to the Sideways-drift control. */
   protected readonly starDriftHelp =
     'Stars normally fly in/out when the path zooms, or drift along the path when it pans. Turn this on to make the stars drift sideways at a custom angle instead.';
@@ -265,10 +259,6 @@ export class ControlPanel {
   readonly zoomMax = MAX_ZOOM;
   /** Zoom slider step. */
   readonly zoomStep = 0.05;
-  /** Travel-speed slider bounds/step (world px per second). */
-  readonly speedMin = PATH_SPEED_MIN;
-  readonly speedMax = PATH_SPEED_MAX;
-  readonly speedStep = PATH_SPEED_STEP;
   /** Duration slider bounds/step (seconds). */
   readonly durationMin = PATH_DURATION_MIN;
   readonly durationMax = PATH_DURATION_MAX;
@@ -384,9 +374,6 @@ export class ControlPanel {
   /** Live zoom of the framing the user is composing. */
   readonly liveZoom = computed<number>(() => this.simService.liveCamera().scale);
 
-  /** Current travel speed (world px/sec), rounded for display. */
-  readonly speedValue = computed<number>(() => Math.round(this.simService.pathSpeed()));
-
   /** Current A→B duration (seconds), derived from speed + distance, for display. */
   readonly durationValue = computed<number>(
     () => Math.round(this.simService.pathDurationSeconds() * 10) / 10,
@@ -487,12 +474,7 @@ export class ControlPanel {
     this.simService.updateLiveCamera({ scale: value });
   }
 
-  /** Sets the travel speed; the displayed duration recomputes from it. */
-  updateSpeed(value: number): void {
-    this.simService.pathSpeed.set(value);
-  }
-
-  /** Sets the duration; speed is derived (the linked side of the pair). */
+  /** Sets how long the A→B move takes; the camera's pace follows from it. */
   updateDuration(value: number): void {
     this.simService.setPathDuration(value);
   }
