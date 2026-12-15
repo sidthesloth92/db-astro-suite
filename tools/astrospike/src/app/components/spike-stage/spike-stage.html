@@ -30,6 +30,28 @@
 
 
     @if (isStageReady()) {
+      <!-- Undo and redo sit apart from the tool rail, in the opposite corner:
+           two more buttons on the rail would run it off the bottom of a
+           landscape frame on a phone. -->
+      <div class="stage-history">
+        <dba-ui-icon-button
+          title="Undo"
+          [size]="36"
+          [disabled]="!canUndo()"
+          (clicked)="onUndo()"
+        >
+          <dba-ui-icon [def]="undoIcon" [size]="16" />
+        </dba-ui-icon-button>
+        <dba-ui-icon-button
+          title="Redo"
+          [size]="36"
+          [disabled]="!canRedo()"
+          (clicked)="onRedo()"
+        >
+          <dba-ui-icon [def]="redoIcon" [size]="16" />
+        </dba-ui-icon-button>
+      </div>
+
       <div class="stage-tools">
         <dba-ui-icon-button
           class="tool-add-star"

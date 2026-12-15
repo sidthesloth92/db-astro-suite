@@ -1,5 +1,12 @@
 import { DOCUMENT } from '@angular/common';
-import { computed, inject, Injectable, OnDestroy, signal, WritableSignal } from '@angular/core';
+import {
+  computed,
+  inject,
+  Injectable,
+  OnDestroy,
+  signal,
+  WritableSignal,
+} from '@angular/core';
 import { AnalyticsService, MOBILE_BREAKPOINT_PX, SharePromptService } from '@db-astro-suite/ui';
 import { CONTROLS } from '../constants/controls.constants';
 import {
@@ -8,6 +15,10 @@ import {
   EXPORT_NOT_READY,
   IMAGE_LOAD_FAILED,
 } from '../constants/editor-messages.constants';
+import {
+  EDIT_COALESCE_WINDOW_MS,
+  EDIT_HISTORY_LIMIT,
+} from '../constants/edit-history.constants';
 import { DEFAULT_JPEG_QUALITY } from '../constants/export.constants';
 import {
   DEFAULT_PRESET_ID,
@@ -26,9 +37,13 @@ import {
   SAMPLE_IMAGE_URL,
 } from '../constants/sample-image.constants';
 import { DEFAULT_STAR_ADJUSTMENT } from '../constants/star-adjustment.constants';
+import { CustomPreset } from '../models/custom-preset.model';
 import { DetectedStar } from '../models/detected-star.model';
 import { StarDetectionError, SupersededError } from '../models/detection.error';
+import { EditHistory } from '../models/edit-history.model';
 import { EditorControlKey } from '../models/editor-controls.model';
+import { EditorLook } from '../models/editor-look.model';
+import { EditorSnapshot } from '../models/editor-snapshot.model';
 import { ExportFormat, ExportResult } from '../models/export-result.model';
 import { DiffusionModeSnapshot } from '../models/diffusion-mode-snapshot.model';
 import { ImageLoadError } from '../models/image-load.error';
@@ -36,7 +51,10 @@ import { LoadedImage, LoadedImageResult } from '../models/loaded-image.model';
 import { SpikePresetId } from '../models/spike-preset.model';
 import { SpikeRenderParams } from '../models/spike-render-params.model';
 import { StarAdjustment } from '../models/star-adjustment.model';
+import { emptyHistory, recordHistory, redoHistory, undoHistory } from '../utils/edit-history.util';
+import { defaultLook } from '../utils/editor-look.util';
 import { fluxReferenceFor } from '../utils/flux-reference.util';
+import { imageFileFormat } from '../utils/image-format.util';
 import { fluxForManualPeak, fluxSortedInsertIndex } from '../utils/manual-star.util';
 import { refineStar } from '../utils/star-refine.util';
 import { applyOverrides } from '../utils/star-overrides.util';
@@ -63,6 +81,7 @@ import { StarDetectionService } from './star-detection.service';
  * - Expose derived render parameters for the preview stage and export
  * - Manage per-star include/exclude overrides and the compare slider
  * - Orchestrate exports and surface every failure to the UI
+ * - Keep the undo and redo history of the look and the star edits
  */
 @Injectable({ providedIn: 'root' })
 export class SpikeEditorService implements OnDestroy {
@@ -72,6 +91,9 @@ export class SpikeEditorService implements OnDestroy {
   private readonly analyticsService = inject(AnalyticsService);
   private readonly sharePrompt = inject(SharePromptService);
   private readonly document = inject(DOCUMENT);
+
+  /** The look the controls start on: the defaults. */
+  private readonly initialLook: EditorLook = defaultLook();
 
   // ==================== Image State ====================
 
@@ -104,24 +126,32 @@ export class SpikeEditorService implements OnDestroy {
   // ==================== Control State ====================
 
   /** Identifier of the active spike preset. */
-  public readonly presetId = signal<SpikePresetId>(DEFAULT_PRESET_ID);
+  public readonly presetId = signal<SpikePresetId>(this.initialLook.presetId);
+
+  /**
+   * Id of the custom preset the look was last applied from, or null. It only
+   * names the preset in the picker: the look itself lives in the controls, and
+   * moving a slider afterwards does not clear it, exactly as moving a slider
+   * does not clear a built-in preset.
+   */
+  public readonly customPresetId = signal<string | null>(this.initialLook.customPresetId);
 
   /**
    * Config-driven editor slider signals, initialized from CONTROLS metadata:
    * stars (cut), length, chroma, glow, mist, brightness, rotation.
    */
   public readonly controls: Record<EditorControlKey, WritableSignal<number>> = {
-    stars: signal(CONTROLS['stars'].initial),
-    length: signal(CONTROLS['length'].initial),
-    chroma: signal(CONTROLS['chroma'].initial),
-    glow: signal(CONTROLS['glow'].initial),
-    mist: signal(CONTROLS['mist'].initial),
-    brightness: signal(CONTROLS['brightness'].initial),
-    rotation: signal(CONTROLS['rotation'].initial),
+    stars: signal(this.initialLook.controls.stars),
+    length: signal(this.initialLook.controls.length),
+    chroma: signal(this.initialLook.controls.chroma),
+    glow: signal(this.initialLook.controls.glow),
+    mist: signal(this.initialLook.controls.mist),
+    brightness: signal(this.initialLook.controls.brightness),
+    rotation: signal(this.initialLook.controls.rotation),
   };
 
   /** Number of spike arms rendered per star. */
-  public readonly spikeCount = signal<4 | 6>(SPIKE_PRESETS[DEFAULT_PRESET_ID].spikeCount);
+  public readonly spikeCount = signal<4 | 6>(this.initialLook.spikeCount);
 
   // ==================== Interaction State ====================
 
@@ -256,7 +286,7 @@ export class SpikeEditorService implements OnDestroy {
    * away the user's choice of file type.
    */
   public readonly isDirty = computed(() => {
-    if (this.presetId() !== DEFAULT_PRESET_ID) {
+    if (this.presetId() !== DEFAULT_PRESET_ID || this.customPresetId() !== null) {
       return true;
     }
     if (this.spikeCount() !== SPIKE_PRESETS[DEFAULT_PRESET_ID].spikeCount) {
@@ -298,7 +328,49 @@ export class SpikeEditorService implements OnDestroy {
    * those controls, so leaving it restores them — switching back to a spike
    * preset must look the way that preset looked before the detour.
    */
-  private diffusionModeSnapshot: DiffusionModeSnapshot | null = null;
+  private readonly diffusionModeSnapshot = signal<DiffusionModeSnapshot | null>(
+    this.initialLook.diffusionSnapshot,
+  );
+
+  /** Undo and redo history of the look and the star edits. */
+  private readonly history = signal<EditHistory<EditorSnapshot>>(emptyHistory());
+
+  /**
+   * What the last recorded edit changed, or null when it must not be joined.
+   * A change carrying the same tag soon after joins that edit's undo step.
+   */
+  private lastEditTag: string | null = null;
+
+  /** When the last edit was recorded, in `performance.now()` milliseconds. */
+  private lastEditAt = 0;
+
+  // ==================== Look & History (derived) ====================
+
+  /**
+   * The whole look as one value: preset, arm count, every slider, what the
+   * Diffusion mode restores on leaving, and the custom preset it came from.
+   */
+  public readonly look = computed<EditorLook>(() => ({
+    presetId: this.presetId(),
+    spikeCount: this.spikeCount(),
+    controls: {
+      stars: this.controls.stars(),
+      length: this.controls.length(),
+      chroma: this.controls.chroma(),
+      glow: this.controls.glow(),
+      mist: this.controls.mist(),
+      brightness: this.controls.brightness(),
+      rotation: this.controls.rotation(),
+    },
+    diffusionSnapshot: this.diffusionModeSnapshot(),
+    customPresetId: this.customPresetId(),
+  }));
+
+  /** True while there is an edit to undo. */
+  public readonly canUndo = computed(() => this.history().past.length > 0);
+
+  /** True while there is an undone edit to redo. */
+  public readonly canRedo = computed(() => this.history().future.length > 0);
 
   // ==================== Image Lifecycle ====================
 
@@ -353,6 +425,7 @@ export class SpikeEditorService implements OnDestroy {
   async loadImage(file: File, source: 'user' | 'sample' = 'user'): Promise<void> {
     const generation = ++this.loadGeneration;
     this.resetInteractionState();
+    this.clearHistory();
     this.imageError.set(null);
     this.detectionError.set(null);
     this.exportError.set(null);
@@ -386,12 +459,21 @@ export class SpikeEditorService implements OnDestroy {
       const stars = await this.starDetectionService.detect(imageData);
       if (generation === this.loadGeneration) {
         this.allStars.set(stars);
+        // A slider moved while detection was running recorded an undo step
+        // holding an empty star list. Undoing to it would wipe the stars that
+        // just arrived, so the history starts over from the detected field.
+        this.clearHistory();
         this.analyticsService.trackEvent('astrospike_image_loaded', {
           width: loaded.meta.width,
           height: loaded.meta.height,
           starCount: stars.length,
           source,
         });
+        if (imageFileFormat(file) === 'tiff') {
+          this.analyticsService.trackEvent('astrospike_tiff_loaded', {
+            bitsPerSample: loaded.meta.sourceBitsPerSample ?? 8,
+          });
+        }
       }
     } catch (error) {
       // A superseded run is an expected, silent outcome — a newer image load
@@ -406,8 +488,25 @@ export class SpikeEditorService implements OnDestroy {
   }
 
   /**
-   * Clears the loaded image and returns the whole editor to its fresh state:
-   * stars, overrides, controls, preset, export state, and every flag.
+   * Loads an image the user pasted from the clipboard. Identical to a dropped
+   * file apart from the analytics event that counts how often paste is used.
+   * @param file The pasted image file.
+   */
+  async loadPastedImage(file: File): Promise<void> {
+    this.analyticsService.trackEvent('astrospike_image_pasted', {});
+    await this.loadImage(file);
+  }
+
+  /**
+   * Clears the loaded image and everything that belonged to it: stars,
+   * overrides, per-star tweaks, the undo history, export results, and every
+   * flag.
+   *
+   * The look survives: preset, arm count, sliders, and the export format and
+   * quality. Those belong to the user's work, not to the image. On a phone,
+   * removing the image is the only way to load another one, so this keeps
+   * that the same as dropping a new image on desktop, which has always kept
+   * the look. Reset is what returns the look to its defaults.
    */
   clearImage(): void {
     this.loadGeneration++; // Invalidate any in-flight load/detection run.
@@ -416,6 +515,7 @@ export class SpikeEditorService implements OnDestroy {
     this.imageMeta.set(null);
     this.allStars.set([]);
     this.resetInteractionState();
+    this.clearHistory();
     this.imageError.set(null);
     this.detectionError.set(null);
     this.exportError.set(null);
@@ -423,14 +523,6 @@ export class SpikeEditorService implements OnDestroy {
     this.isImageLoading.set(false);
     this.isDetecting.set(false);
     this.isExporting.set(false);
-    this.presetId.set(DEFAULT_PRESET_ID);
-    this.spikeCount.set(SPIKE_PRESETS[DEFAULT_PRESET_ID].spikeCount);
-    this.diffusionModeSnapshot = null;
-    for (const key of Object.keys(this.controls) as EditorControlKey[]) {
-      this.controls[key].set(CONTROLS[key].initial);
-    }
-    this.exportFormat.set('png');
-    this.jpegQuality.set(DEFAULT_JPEG_QUALITY);
   }
 
   // ==================== Control Methods ====================
@@ -452,25 +544,90 @@ export class SpikeEditorService implements OnDestroy {
    */
   applyPreset(id: SpikePresetId): void {
     const previous = this.presetId();
+    const changesNothing =
+      id === previous &&
+      this.spikeCount() === SPIKE_PRESETS[id].spikeCount &&
+      this.customPresetId() === null;
+    if (!changesNothing) {
+      this.recordEdit();
+    }
+    const remembered = this.diffusionModeSnapshot();
     if (id === 'diffusion' && previous !== 'diffusion') {
-      this.diffusionModeSnapshot = {
+      this.diffusionModeSnapshot.set({
         length: this.controls.length(),
         glow: this.controls.glow(),
         brightness: this.controls.brightness(),
-      };
+      });
       this.controls.length.set(0);
       if (this.controls.glow() === 0) {
         this.controls.glow.set(DIFFUSION_PRESET_SEED_AMOUNT);
       }
-    } else if (id !== 'diffusion' && previous === 'diffusion' && this.diffusionModeSnapshot !== null) {
-      this.controls.length.set(this.diffusionModeSnapshot.length);
-      this.controls.glow.set(this.diffusionModeSnapshot.glow);
-      this.controls.brightness.set(this.diffusionModeSnapshot.brightness);
-      this.diffusionModeSnapshot = null;
+    } else if (id !== 'diffusion' && previous === 'diffusion' && remembered !== null) {
+      this.controls.length.set(remembered.length);
+      this.controls.glow.set(remembered.glow);
+      this.controls.brightness.set(remembered.brightness);
+      this.diffusionModeSnapshot.set(null);
     }
     this.presetId.set(id);
     this.spikeCount.set(SPIKE_PRESETS[id].spikeCount);
+    this.customPresetId.set(null);
     this.analyticsService.trackEvent('astrospike_preset_applied', { preset: id });
+  }
+
+  /**
+   * Applies a look the user saved: its preset, arm count and every slider,
+   * all at once, and names it in the picker.
+   * @param preset The custom preset to apply.
+   */
+  applyCustomPreset(preset: CustomPreset): void {
+    const target: EditorLook = { ...preset.look, customPresetId: preset.id };
+    // Re-applying a look that is already on screen changes nothing, so it
+    // must not cost the user an undo step.
+    if (JSON.stringify(target) !== JSON.stringify(this.look())) {
+      this.recordEdit();
+    }
+    this.applyLook(target);
+    this.analyticsService.trackEvent('astrospike_custom_preset_applied', {
+      preset: preset.look.presetId,
+    });
+  }
+
+  /**
+   * Names a just-saved custom preset as the one the current look belongs to.
+   * The look itself is untouched: it is what was saved.
+   * @param preset The preset that was saved.
+   * @param isReplacing True when the save replaced a preset of the same name.
+   */
+  noteCustomPresetSaved(preset: CustomPreset, isReplacing: boolean): void {
+    this.customPresetId.set(preset.id);
+    this.analyticsService.trackEvent('astrospike_custom_preset_saved', {
+      preset: preset.look.presetId,
+      replaced: isReplacing,
+    });
+  }
+
+  /**
+   * Records that the user updated a custom preset with the look on screen.
+   * The look itself is untouched: it is what was saved.
+   * @param preset The preset that was updated.
+   */
+  noteCustomPresetUpdated(preset: CustomPreset): void {
+    this.customPresetId.set(preset.id);
+    this.analyticsService.trackEvent('astrospike_custom_preset_updated', {
+      preset: preset.look.presetId,
+    });
+  }
+
+  /**
+   * Stops naming a custom preset that was deleted. The look it applied stays
+   * exactly as it is; the picker falls back to the built-in preset underneath.
+   * @param id The deleted custom preset's id.
+   */
+  noteCustomPresetDeleted(id: string): void {
+    if (this.customPresetId() === id) {
+      this.customPresetId.set(null);
+    }
+    this.analyticsService.trackEvent('astrospike_custom_preset_deleted', {});
   }
 
   /**
@@ -479,6 +636,10 @@ export class SpikeEditorService implements OnDestroy {
    * @param value The new numeric value.
    */
   updateControl(key: EditorControlKey, value: number): void {
+    if (this.controls[key]() === value) {
+      return;
+    }
+    this.recordEdit(`control:${key}`);
     this.controls[key].set(value);
   }
 
@@ -487,6 +648,10 @@ export class SpikeEditorService implements OnDestroy {
    * @param count The new arm count.
    */
   setSpikeCount(count: 4 | 6): void {
+    if (this.spikeCount() === count) {
+      return;
+    }
+    this.recordEdit();
     this.spikeCount.set(count);
   }
 
@@ -510,6 +675,7 @@ export class SpikeEditorService implements OnDestroy {
     const isRendered = this.renderedStars().some((star) => star.id === id);
     const target = !isRendered;
     const defaultVisible = index < this.visibleStarCount();
+    this.recordEdit();
     this.overrides.update((current) => {
       const next = new Map(current);
       if (target === defaultVisible) {
@@ -562,6 +728,17 @@ export class SpikeEditorService implements OnDestroy {
    * @param patch The fields to change.
    */
   adjustStar(id: number, patch: Partial<StarAdjustment>): void {
+    const before = this.adjustmentFor(id);
+    const after: StarAdjustment = { ...before, ...patch };
+    if (
+      after.lengthFactor === before.lengthFactor &&
+      after.intensityFactor === before.intensityFactor &&
+      after.rotationDeg === before.rotationDeg &&
+      after.glow === before.glow
+    ) {
+      return;
+    }
+    this.recordEdit(`star:${id}:${Object.keys(patch).sort().join(',')}`);
     this.starAdjustments.update((current) => {
       const next = new Map(current);
       const merged: StarAdjustment = { ...this.adjustmentFor(id), ...patch };
@@ -584,6 +761,10 @@ export class SpikeEditorService implements OnDestroy {
    * @param id Id of the star to reset.
    */
   resetStarAdjustment(id: number): void {
+    if (!this.starAdjustments().has(id)) {
+      return;
+    }
+    this.recordEdit();
     this.starAdjustments.update((current) => {
       if (!current.has(id)) {
         return current;
@@ -605,16 +786,14 @@ export class SpikeEditorService implements OnDestroy {
    * the reason given on {@link isDirty}.
    */
   resetAll(): void {
+    if (this.isDirty()) {
+      this.recordEdit();
+    }
     const placed = this.manualStarIds();
     if (placed.size > 0) {
       this.allStars.update((stars) => stars.filter((star) => !placed.has(star.id)));
     }
-    this.presetId.set(DEFAULT_PRESET_ID);
-    this.spikeCount.set(SPIKE_PRESETS[DEFAULT_PRESET_ID].spikeCount);
-    this.diffusionModeSnapshot = null;
-    for (const key of Object.keys(this.controls) as EditorControlKey[]) {
-      this.controls[key].set(CONTROLS[key].initial);
-    }
+    this.applyLook(defaultLook());
     this.resetInteractionState();
     this.analyticsService.trackEvent('astrospike_reset', {});
   }
@@ -692,6 +871,7 @@ export class SpikeEditorService implements OnDestroy {
       color: refined.color,
       haloColor: refined.haloColor,
     };
+    this.recordEdit();
     this.allStars.update((current) => {
       const next = current.slice();
       next.splice(fluxSortedInsertIndex(current, placed.flux), 0, placed);
@@ -720,6 +900,11 @@ export class SpikeEditorService implements OnDestroy {
     }
     const clampedX = Math.min(meta.width, Math.max(0, x));
     const clampedY = Math.min(meta.height, Math.max(0, y));
+    const moving = this.allStars().find((star) => star.id === id);
+    if (moving === undefined || (moving.x === clampedX && moving.y === clampedY)) {
+      return;
+    }
+    this.recordEdit(`move:${id}`);
     this.allStars.update((stars) => {
       const index = stars.findIndex((star) => star.id === id);
       if (index === -1) {
@@ -729,6 +914,43 @@ export class SpikeEditorService implements OnDestroy {
       next[index] = { ...next[index], x: clampedX, y: clampedY };
       return next;
     });
+  }
+
+  // ==================== Undo & Redo ====================
+
+  /**
+   * Steps back one edit: a slider drag, a preset change, a toggled, tuned,
+   * moved or placed star, or a Reset. Does nothing while the editor is busy
+   * or when there is nothing to undo.
+   */
+  undo(): void {
+    if (this.isBusy()) {
+      return;
+    }
+    const step = undoHistory(this.history(), this.captureSnapshot());
+    if (step === null) {
+      return;
+    }
+    this.history.set(step.history);
+    this.restoreSnapshot(step.snapshot);
+    this.analyticsService.trackEvent('astrospike_undo', {});
+  }
+
+  /**
+   * Re-applies the edit most recently undone. Does nothing while the editor
+   * is busy or when there is nothing to redo.
+   */
+  redo(): void {
+    if (this.isBusy()) {
+      return;
+    }
+    const step = redoHistory(this.history(), this.captureSnapshot());
+    if (step === null) {
+      return;
+    }
+    this.history.set(step.history);
+    this.restoreSnapshot(step.snapshot);
+    this.analyticsService.trackEvent('astrospike_redo', {});
   }
 
   // ==================== Export ====================
@@ -775,6 +997,83 @@ export class SpikeEditorService implements OnDestroy {
   }
 
   // ==================== Private Helpers ====================
+
+  /**
+   * Records the state as it is right now as an undo step, and must be called
+   * BEFORE the change it guards.
+   *
+   * A change that carries the same tag as the previous one and follows it
+   * within {@link EDIT_COALESCE_WINDOW_MS} joins that step instead of adding
+   * one, which is what makes a whole slider drag or star drag a single undo.
+   * @param tag What the change touches, or null for a change that always
+   *   stands as its own step.
+   */
+  private recordEdit(tag: string | null = null): void {
+    const now = performance.now();
+    const joinsPrevious =
+      tag !== null && tag === this.lastEditTag && now - this.lastEditAt <= EDIT_COALESCE_WINDOW_MS;
+    this.lastEditTag = tag;
+    this.lastEditAt = now;
+    if (joinsPrevious) {
+      return;
+    }
+    const before = this.captureSnapshot();
+    this.history.update((history) => recordHistory(history, before, EDIT_HISTORY_LIMIT));
+  }
+
+  /** Forgets every undo and redo step. */
+  private clearHistory(): void {
+    this.history.set(emptyHistory());
+    this.lastEditTag = null;
+  }
+
+  /** Captures everything undo restores, by reference. */
+  private captureSnapshot(): EditorSnapshot {
+    return {
+      look: this.look(),
+      stars: this.allStars(),
+      overrides: this.overrides(),
+      starAdjustments: this.starAdjustments(),
+      manualStarIds: this.manualStarIds(),
+    };
+  }
+
+  /**
+   * Puts a captured state back. A star that is selected or hovered but does
+   * not exist in the restored list (a placed star being undone) is let go of.
+   */
+  private restoreSnapshot(snapshot: EditorSnapshot): void {
+    // Whatever comes next is a new edit, never the tail of the one before.
+    this.lastEditTag = null;
+    this.applyLook(snapshot.look);
+    this.allStars.set(snapshot.stars);
+    this.overrides.set(snapshot.overrides);
+    this.starAdjustments.set(snapshot.starAdjustments);
+    this.manualStarIds.set(snapshot.manualStarIds);
+    const exists = (id: number | null) =>
+      id !== null && snapshot.stars.some((star) => star.id === id);
+    if (!exists(this.starControlsId())) {
+      this.starControlsId.set(null);
+    }
+    if (!exists(this.hoveredStarId())) {
+      this.hoveredStarId.set(null);
+    }
+  }
+
+  /** Sets the preset, arm count and every slider from one look. */
+  private applyLook(look: EditorLook): void {
+    this.presetId.set(look.presetId);
+    this.spikeCount.set(look.spikeCount);
+    this.controls.stars.set(look.controls.stars);
+    this.controls.length.set(look.controls.length);
+    this.controls.chroma.set(look.controls.chroma);
+    this.controls.glow.set(look.controls.glow);
+    this.controls.mist.set(look.controls.mist);
+    this.controls.brightness.set(look.controls.brightness);
+    this.controls.rotation.set(look.controls.rotation);
+    this.diffusionModeSnapshot.set(look.diffusionSnapshot);
+    this.customPresetId.set(look.customPresetId);
+  }
 
   /** Clears overrides, hover, and the compare divider for a fresh image. */
   private resetInteractionState(): void {

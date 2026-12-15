@@ -62,7 +62,8 @@ export const SPIKE_PRESETS: Record<SpikePresetId, SpikePreset> = {
   jwst: {
     id: 'jwst',
     label: 'JWST',
-    description: 'The 6-spike look of the James Webb Space Telescope.',
+    description:
+      'The James Webb Space Telescope look: six large spikes and its two small horizontal ones.',
     spikeCount: 6,
     lengthScale: 0.16,
     intensityScale: 0.9,
@@ -72,6 +73,17 @@ export const SPIKE_PRESETS: Record<SpikePresetId, SpikePreset> = {
     glowIntensity: 0.4,
     rotationOffsetDeg: 90,
     haloProfile: DEFAULT_HALO_PROFILE,
+    // Webb's six large spikes come from the edges of its hexagonal mirror
+    // segments; the short horizontal pair comes from the vertical strut that
+    // holds the secondary mirror. With the main pattern standing on a vertical
+    // arm, the pair sits a quarter turn from it, midway between two main arms.
+    secondaryArms: {
+      count: 2,
+      angleOffsetDeg: 90,
+      lengthRatio: 0.4,
+      intensityRatio: 0.75,
+      thicknessRatio: 0.8,
+    },
   },
   // The arm ratios are Classic's: they only matter if the user re-raises
   // Length from a spike preset later, and matching Classic makes that

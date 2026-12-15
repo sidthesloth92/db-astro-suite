@@ -1,0 +1,7 @@
+import { IconDefinition } from '../icon/icon-definition';
+
+/** Lucide-style "Redo" line icon: an arrow curving forward to the right. */
+export const redoIcon: IconDefinition = {
+  name: 'redo',
+  body: '<path d="m15 14 5-5-5-5" /><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13" />',
+};

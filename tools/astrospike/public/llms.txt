@@ -14,7 +14,8 @@ is uploaded anywhere: every pixel is processed in your browser.
   so nebulosity and gradients do not trigger false detections, thresholds above the noise,
   and measures each connected source. Hot pixels, satellite trails, and large diffuse blobs
   are rejected so only genuine point sources are spiked. Detection runs in a Web Worker.
-- **Four Style Presets**: Subtle, Classic (the four-armed Newtonian look), JWST (six-armed),
+- **Four Style Presets**: Subtle, Classic (the four-armed Newtonian look), JWST (six large
+  arms plus the telescope's two short horizontal ones),
   and Diffusion — a spike-free mode whose Glow blooms the brightest stars into wide, coloured halos,
   the mist-filter look of Milky Way widefields. Each preset bundles the falloff curve, glow
   radius, and thickness.
@@ -29,6 +30,11 @@ is uploaded anywhere: every pixel is processed in your browser.
   it, double-click to tune it alone (length, brightness, rotation, and its own glow),
   place a star detection missed, or drag a detection onto the star's true core. A
   comparison divider wipes between the original and the result.
+- **Custom Presets**: Any look (preset, slider values and arm count) can be saved under a
+  name, applied again later, and updated after further edits. Presets are stored in the
+  browser only.
+- **Undo and Redo**: Every slider change, preset change and star edit can be stepped back
+  and forward, with buttons on the canvas or Ctrl/Cmd+Z.
 - **Export**: PNG (lossless) or JPEG (adjustable quality) at the source image's original
   resolution, or the spikes alone as a transparent PNG layer for compositing over a 16-bit
   master in another editor.
@@ -37,7 +43,10 @@ is uploaded anywhere: every pixel is processed in your browser.
 - **100% Client-Side**: No backend, no account, no uploads. Works offline once loaded.
 
 ## Supported Input
-PNG and JPEG. Large frames (60+ megapixels) are supported: the preview is downscaled for
+PNG, JPEG and TIFF, by drag and drop, file picker, or paste from the clipboard. TIFF covers
+8, 16 and 32-bit integer and 16, 32 and 64-bit floating point files, uncompressed or with
+LZW, ZIP or PackBits compression. A TIFF is edited and exported at 8 bits per channel.
+Large frames (60+ megapixels) are supported: the preview is downscaled for
 responsiveness while the export renders at native resolution.
 
 ## Tech Stack

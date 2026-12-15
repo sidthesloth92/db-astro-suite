@@ -124,3 +124,257 @@
   flex: 0 0 auto;
   color: var(--db-color-neon-pink);
 }
+
+/* Long lists scroll inside the menu instead of running off the pane. */
+.preset-menu {
+  max-height: min(70vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.preset-group-label {
+  margin: 6px 4px 1px;
+  font-family: var(--db-font-ui);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--db-color-text-dim);
+}
+
+.preset-custom-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A saved look and its delete button share one row. */
+.preset-custom-row {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+}
+
+.preset-option--custom {
+  flex: 1;
+  min-width: 0;
+}
+
+.preset-option--custom .preset-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preset-delete {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--db-color-surface-hi);
+  color: var(--db-color-text-dim);
+  font-family: var(--db-font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preset-delete:hover,
+.preset-delete.is-armed {
+  border-color: color-mix(in srgb, var(--db-color-red) 45%, transparent);
+  color: var(--db-color-red);
+}
+
+/* Pinned to the foot of the menu, so saving stays in reach however many
+   looks are listed above it. The negative offset covers the menu's padding. */
+.preset-save {
+  position: sticky;
+  bottom: -6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 3px;
+  padding: 6px 0;
+  border-top: 1px solid var(--db-color-border);
+  background: var(--db-color-surface-raised);
+}
+
+.preset-save-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px dashed var(--db-color-border-strong);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--db-color-cyan);
+  font-family: var(--db-font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.preset-save-trigger:hover {
+  border-color: var(--db-color-cyan);
+}
+
+.preset-save-form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.preset-name-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--db-color-border-strong);
+  border-radius: 7px;
+  background: var(--db-color-surface-bg);
+  color: var(--db-color-text-primary);
+  font-family: var(--db-font-ui);
+  /* 16px keeps iOS from zooming the page when the field takes focus. */
+  font-size: 16px;
+}
+
+.preset-name-input::placeholder {
+  color: var(--db-color-text-dim);
+}
+
+.preset-save-button,
+.preset-cancel-button {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-family: var(--db-font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preset-save-button {
+  border: 1px solid var(--db-color-cyan);
+  background: color-mix(in srgb, var(--db-color-cyan) 18%, transparent);
+  color: var(--db-color-cyan);
+}
+
+.preset-save-button:disabled {
+  border-color: var(--db-color-border);
+  background: transparent;
+  color: var(--db-color-text-dim);
+  cursor: not-allowed;
+}
+
+.preset-cancel-button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--db-color-text-dim);
+}
+
+.preset-cancel-button:hover {
+  color: var(--db-color-text-primary);
+}
+
+.preset-save-hint {
+  margin: 0;
+  font-family: var(--db-font-mono-code);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--db-color-text-dim);
+  text-wrap: pretty;
+}
+
+.preset-delete:focus-visible,
+.preset-save-trigger:focus-visible,
+.preset-name-input:focus-visible,
+.preset-save-button:focus-visible,
+.preset-cancel-button:focus-visible {
+  outline: 2px solid var(--db-color-cyan);
+  outline-offset: 2px;
+}
+
+/* Marks a saved look that no longer matches what is on screen. */
+.preset-edited {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--db-color-border-strong);
+  border-radius: 4px;
+  font-family: var(--db-font-mono-code);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+  color: var(--db-color-text-dim);
+}
+
+.preset-update-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.preset-update-button,
+.preset-save-new-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-family: var(--db-font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preset-update-button {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--db-color-cyan);
+  background: color-mix(in srgb, var(--db-color-cyan) 14%, transparent);
+  color: var(--db-color-cyan);
+}
+
+.preset-update-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preset-save-new-button {
+  flex: 0 0 auto;
+  border: 1px solid var(--db-color-border-strong);
+  background: transparent;
+  color: var(--db-color-text-dim);
+}
+
+.preset-update-button:hover {
+  background: color-mix(in srgb, var(--db-color-cyan) 24%, transparent);
+}
+
+.preset-save-new-button:hover {
+  color: var(--db-color-text-primary);
+}
+
+.preset-update-button:focus-visible,
+.preset-save-new-button:focus-visible {
+  outline: 2px solid var(--db-color-cyan);
+  outline-offset: 2px;
+}
