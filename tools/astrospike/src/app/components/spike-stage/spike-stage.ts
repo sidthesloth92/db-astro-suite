@@ -13,6 +13,7 @@ import {
   IconButtonComponent,
   IconComponent,
   TextButtonComponent,
+  brushIcon,
   minusIcon,
   plusIcon,
   redoIcon,
@@ -33,11 +34,17 @@ import {
 import { DETECTION_BADGE_LINGER_MS } from '../../constants/detection-badge.constants';
 import { DEFAULT_MIST_PROFILE } from '../../constants/mist.constants';
 import {
+  BRUSH_CURSOR_LINE_WIDTH_CSS_PX,
+  BRUSH_POINT_SPACING_RATIO,
+  EXCLUDE_AREA_TINT_ALPHA,
+} from '../../constants/exclude-area.constants';
+import {
   HOVER_MARKER_RADIUS_CSS_PX,
   MARKER_LINE_WIDTH_CSS_PX,
   SELECTED_MARKER_RADIUS_CSS_PX,
 } from '../../constants/star-marker.constants';
 import { DetectedStar } from '../../models/detected-star.model';
+import { ExcludeStrokePoint } from '../../models/exclude-area.model';
 import { MistDrawRegion } from '../../models/mist-profile.model';
 import { SpriteCache } from '../../models/spike-render-params.model';
 import { StageViewport } from '../../models/stage-viewport.model';
@@ -46,6 +53,7 @@ import { pointerToImagePoint } from '../../utils/canvas-coords.util';
 import { imageFileFromClipboard } from '../../utils/clipboard-image.util';
 import { imageFileFormat } from '../../utils/image-format.util';
 import { findNearestStar } from '../../utils/hit-test.util';
+import { drawExcludedArea } from '../../utils/exclude-area.util';
 import { buildMistLayer, drawMistLayer, mistLayerCacheKey } from '../../utils/mist-layer.util';
 import { renderSpikes } from '../../utils/spike-render.util';
 import {
@@ -57,6 +65,7 @@ import {
 import { releaseArmSprites, releaseSpriteCache } from '../../utils/spike-sprite.util';
 import { drawStarMarkers } from '../../utils/star-markers.util';
 import { isTextEntryTarget } from '../../utils/text-entry-target.util';
+import { BrushBar } from '../brush-bar/brush-bar';
 import { CompareHandle } from '../compare-handle/compare-handle';
 import { ImageDropzone } from '../image-dropzone/image-dropzone';
 import { StarControls } from '../star-controls/star-controls';
@@ -95,6 +104,7 @@ import { StarControls } from '../star-controls/star-controls';
   selector: 'dba-as-spike-stage',
   standalone: true,
   imports: [
+    BrushBar,
     CompareHandle,
     IconButtonComponent,
     IconComponent,
@@ -268,8 +278,13 @@ export class SpikeStage {
     () => this.editor.hasImage() && !this.isProcessing() && this.stageError() === null,
   );
 
-  /** True when the before/after compare divider should render. */
-  protected readonly showCompareHandle = computed(() => this.isStageReady());
+  /**
+   * True when the before/after compare divider should render. Hidden while the
+   * brush is on, so its grip never sits in the way of a stroke.
+   */
+  protected readonly showCompareHandle = computed(
+    () => this.isStageReady() && !this.editor.isBrushing(),
+  );
 
   /**
    * The star whose tuning bar is showing, or null. Resolved to the star rather
@@ -313,6 +328,36 @@ export class SpikeStage {
 
   /** Place-a-star glyph for the canvas tool rail. */
   protected readonly targetIcon = targetIcon;
+
+  /** Brush glyph for the hide-spikes tool on the canvas tool rail. */
+  protected readonly brushIcon = brushIcon;
+
+  /**
+   * Where the brush ring is drawn, in image pixels, or null when the pointer
+   * is off the canvas or the brush is off.
+   */
+  private readonly brushCursor = signal<ExcludeStrokePoint | null>(null);
+
+  /** Pointer id of the brush stroke in progress, or null between strokes. */
+  private brushPointerId: number | null = null;
+
+  /** Last point recorded on the stroke in progress, to space points out. */
+  private lastBrushPoint: ExcludeStrokePoint | null = null;
+
+  /** Offscreen layer the painted areas are drawn on before being tinted in. */
+  private areaLayer: HTMLCanvasElement | null = null;
+
+  /** Resolved CSS colour of the painted-area tint, or '' before it is read. */
+  private excludeAreaColor = '';
+
+  /**
+   * Clip applied to the marker canvas: the same wipe as the after canvas,
+   * except while the brush is on. Painting must reach the whole image, even
+   * the part of it the divider is showing as the original.
+   */
+  protected readonly markerClipPath = computed(() =>
+    this.editor.isBrushing() ? 'none' : this.afterClipPath(),
+  );
 
   /** True once the view is fully zoomed in — disables the zoom-in button. */
   protected readonly isMaxZoom = computed(() => this.viewport().zoom >= STAGE_MAX_ZOOM);
@@ -429,6 +474,12 @@ export class SpikeStage {
     const hoveredId = this.editor.hoveredStarId();
     const editedId = this.editor.starControlsId();
     const stars = this.editor.allStars();
+    // Read so the painted areas and the brush ring repaint as they change.
+    this.editor.excludeStrokes();
+    this.editor.activeStroke();
+    this.editor.isBrushing();
+    this.editor.brushSize();
+    this.brushCursor();
     // Read so the overlay is repainted after a resize cleared its backing
     // store, and after every zoom/pan step so the rings track their stars.
     const scale = this.previewScale();
@@ -492,6 +543,16 @@ export class SpikeStage {
    * field, where the same keys undo their typing.
    */
   protected onDocumentKeyDown(event: KeyboardEvent): void {
+    if (
+      event.key === 'Escape' &&
+      this.editor.isBrushing() &&
+      !event.defaultPrevented &&
+      !isTextEntryTarget(event.target)
+    ) {
+      this.brushCursor.set(null);
+      this.editor.toggleBrushMode();
+      return;
+    }
     if (!(event.metaKey || event.ctrlKey) || event.altKey || isTextEntryTarget(event.target)) {
       return;
     }
@@ -559,6 +620,10 @@ export class SpikeStage {
     if (!this.editor.hasImage() || this.isProcessing()) {
       return;
     }
+    if (this.editor.isBrushing()) {
+      this.startBrushStroke(event);
+      return;
+    }
     this.dragPointerId = event.pointerId;
     // In place-a-star mode a press grabs nothing: dragging pans, releasing
     // places. Picking up a star here would fight the tool.
@@ -576,6 +641,10 @@ export class SpikeStage {
    * drag threshold on a zoomed view, pan the viewport instead.
    */
   protected onStagePointerMove(event: PointerEvent): void {
+    if (this.editor.isBrushing()) {
+      this.moveBrush(event);
+      return;
+    }
     if (this.dragPointerId === event.pointerId) {
       const travel = Math.hypot(event.clientX - this.dragStartX, event.clientY - this.dragStartY);
 
@@ -618,6 +687,10 @@ export class SpikeStage {
    * it; a pan just ends.
    */
   protected onStagePointerUp(event: PointerEvent): void {
+    if (this.brushPointerId === event.pointerId) {
+      this.finishBrushStroke(event);
+      return;
+    }
     if (this.dragPointerId !== event.pointerId) {
       return;
     }
@@ -710,6 +783,9 @@ export class SpikeStage {
   /** Pointer left the preview — nothing is hovered any more. */
   protected onStagePointerLeave(): void {
     this.editor.hoveredStarId.set(null);
+    if (this.brushPointerId === null) {
+      this.brushCursor.set(null);
+    }
   }
 
   /** Wheel over the preview — zoom toward the cursor. */
@@ -769,6 +845,16 @@ export class SpikeStage {
   }
 
   /**
+   * Tool rail: turn the hide-spikes brush on or off. While it is on, dragging
+   * on the canvas paints (or erases) areas whose stars get no spikes.
+   */
+  protected onToggleBrush(): void {
+    this.flushPendingToggle();
+    this.brushCursor.set(null);
+    this.editor.toggleBrushMode();
+  }
+
+  /**
    * Tool rail: enter or leave place-a-star mode. It stays on until switched
    * off, so a field with several missed stars takes one click each.
    */
@@ -824,7 +910,7 @@ export class SpikeStage {
    */
   protected onStageDoubleClick(event: MouseEvent): void {
     this.cancelPendingToggle();
-    if (this.editor.isAddingStar()) {
+    if (this.editor.isAddingStar() || this.editor.isBrushing()) {
       return;
     }
     const star = this.starAt(event.clientX, event.clientY);
@@ -900,6 +986,71 @@ export class SpikeStage {
   /** Divider moved — store the new compare position for the clip-path wipe. */
   protected onComparePositionChange(position: number): void {
     this.editor.comparePosition.set(position);
+  }
+
+  /** Brush radius in full-resolution image pixels for the current zoom. */
+  private brushRadiusImagePx(): number {
+    const canvas = this.markerCanvasRef().nativeElement;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0) {
+      return 0;
+    }
+    return (this.editor.brushSize() * canvas.width) / rect.width / this.effectiveScale();
+  }
+
+  /** Starts a brush stroke where the pointer went down. */
+  private startBrushStroke(event: PointerEvent): void {
+    const point = this.imagePointAt(event.clientX, event.clientY);
+    if (point === null) {
+      return;
+    }
+    this.brushPointerId = event.pointerId;
+    this.lastBrushPoint = point;
+    this.markerCanvasRef().nativeElement.setPointerCapture(event.pointerId);
+    this.brushCursor.set(point);
+    this.editor.beginExcludeStroke(point, this.brushRadiusImagePx());
+  }
+
+  /**
+   * Moves the brush ring, and extends the stroke while one is in progress.
+   * Points closer together than a fraction of the brush radius are skipped:
+   * they add nothing to the stroke's shape and cost work every time the
+   * hidden stars are worked out.
+   */
+  private moveBrush(event: PointerEvent): void {
+    const point = this.imagePointAt(event.clientX, event.clientY);
+    this.brushCursor.set(point);
+    if (point === null || this.brushPointerId !== event.pointerId) {
+      return;
+    }
+    const last = this.lastBrushPoint;
+    const spacing = this.brushRadiusImagePx() * BRUSH_POINT_SPACING_RATIO;
+    if (last !== null && Math.hypot(point.x - last.x, point.y - last.y) < spacing) {
+      return;
+    }
+    this.lastBrushPoint = point;
+    this.editor.extendExcludeStroke(point);
+  }
+
+  /**
+   * Ends the stroke in progress, keeping its final point. A cancelled pointer
+   * (the browser took the gesture over) adds no point: some browsers report
+   * it at the page corner, which would drag the stroke across the image.
+   */
+  private finishBrushStroke(event: PointerEvent): void {
+    const point =
+      event.type === 'pointercancel' ? null : this.imagePointAt(event.clientX, event.clientY);
+    const last = this.lastBrushPoint;
+    if (point !== null && last !== null && (point.x !== last.x || point.y !== last.y)) {
+      this.editor.extendExcludeStroke(point);
+    }
+    this.brushPointerId = null;
+    this.lastBrushPoint = null;
+    const canvas = this.markerCanvasRef().nativeElement;
+    if (canvas.hasPointerCapture(event.pointerId)) {
+      canvas.releasePointerCapture(event.pointerId);
+    }
+    this.editor.endExcludeStroke();
   }
 
   /**
@@ -1113,6 +1264,16 @@ export class SpikeStage {
     const effectiveScale = scale * view.zoom;
     const origin =
       bitmap === null ? { x: 0, y: 0 } : viewportOrigin(view, bitmap.width, bitmap.height);
+    if (this.editor.isBrushing()) {
+      this.drawBrushOverlay(
+        ctx,
+        effectiveScale,
+        -origin.x * effectiveScale,
+        -origin.y * effectiveScale,
+        cssToCanvas,
+      );
+      return;
+    }
     drawStarMarkers(ctx, {
       hoveredStar,
       selectedStar: editedStar,
@@ -1128,6 +1289,55 @@ export class SpikeStage {
   }
 
   /**
+   * Draws what the brush tool shows: the painted areas as a translucent tint,
+   * and a ring the size of the brush under the pointer. Only while the tool is
+   * on; the areas never reach the rendered image or the export.
+   */
+  private drawBrushOverlay(
+    ctx: CanvasRenderingContext2D,
+    scale: number,
+    offsetX: number,
+    offsetY: number,
+    cssToCanvas: number,
+  ): void {
+    const canvas = ctx.canvas;
+    const active = this.editor.activeStroke();
+    const strokes =
+      active === null ? this.editor.excludeStrokes() : [...this.editor.excludeStrokes(), active];
+    if (strokes.length > 0) {
+      if (this.areaLayer === null) {
+        this.areaLayer = document.createElement('canvas');
+      }
+      const layer = this.areaLayer;
+      if (layer.width !== canvas.width || layer.height !== canvas.height) {
+        layer.width = canvas.width;
+        layer.height = canvas.height;
+      }
+      const layerCtx = layer.getContext('2d');
+      if (layerCtx !== null) {
+        layerCtx.clearRect(0, 0, layer.width, layer.height);
+        drawExcludedArea(layerCtx, strokes, scale, offsetX, offsetY, this.excludeAreaColor);
+        ctx.save();
+        ctx.globalAlpha = EXCLUDE_AREA_TINT_ALPHA;
+        ctx.drawImage(layer, 0, 0);
+        ctx.restore();
+      }
+    }
+    const cursor = this.brushCursor();
+    if (cursor === null) {
+      return;
+    }
+    const radius = this.editor.brushSize() * cssToCanvas;
+    ctx.save();
+    ctx.lineWidth = BRUSH_CURSOR_LINE_WIDTH_CSS_PX * cssToCanvas;
+    ctx.strokeStyle = this.editor.brushMode() === 'paint' ? this.excludeAreaColor : this.hoverMarkerColor;
+    ctx.beginPath();
+    ctx.arc(cursor.x * scale + offsetX, cursor.y * scale + offsetY, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
    * Reads the marker colors from the host's computed style so the overlay
    * stays theme-driven and the marker renderer stays DOM-free. Retries until
    * both custom properties resolve, then caches them.
@@ -1139,6 +1349,8 @@ export class SpikeStage {
     const styles = getComputedStyle(this.host.nativeElement);
     this.hoverMarkerColor = styles.getPropertyValue('--as-marker-hover-color').trim();
     this.selectedMarkerColor = styles.getPropertyValue('--as-marker-selected-color').trim();
-    this.hasMarkerColors = this.hoverMarkerColor !== '' && this.selectedMarkerColor !== '';
+    this.excludeAreaColor = styles.getPropertyValue('--as-exclude-area-color').trim();
+    this.hasMarkerColors =
+      this.hoverMarkerColor !== '' && this.selectedMarkerColor !== '' && this.excludeAreaColor !== '';
   }
 }

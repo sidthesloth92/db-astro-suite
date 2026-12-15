@@ -1,5 +1,6 @@
 import { DetectedStar } from './detected-star.model';
 import { EditorLook } from './editor-look.model';
+import { ExcludeStroke } from './exclude-area.model';
 import { StarAdjustment } from './star-adjustment.model';
 
 /**
@@ -18,4 +19,6 @@ export interface EditorSnapshot {
   starAdjustments: ReadonlyMap<number, StarAdjustment>;
   /** Ids of the stars placed by hand. */
   manualStarIds: ReadonlySet<number>;
+  /** Brush strokes marking where stars get no spikes. */
+  excludeStrokes: readonly ExcludeStroke[];
 }

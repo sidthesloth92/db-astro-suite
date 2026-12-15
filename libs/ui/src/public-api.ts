@@ -62,6 +62,7 @@ export * from "./lib/share-prompt/share-prompt.types";
 export * from "./lib/icon/icon-definition";
 export * from "./lib/icon/icon.component";
 export * from "./lib/icons/aperture.icon";
+export * from "./lib/icons/brush.icon";
 export * from "./lib/icons/calendar.icon";
 export * from "./lib/icons/camera.icon";
 export * from "./lib/icons/captions.icon";

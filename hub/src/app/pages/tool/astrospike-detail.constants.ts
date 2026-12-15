@@ -53,7 +53,7 @@ export const ASTROSPIKE_DETAIL: ToolDetailConfig = {
     'Diffraction spikes are what make a star look like a star. Refractor owners never get them, and adding them by hand in a photo editor means masking every star individually — hours of work that rarely survives a second look at full zoom.',
     'AstroSpike does the tedious part for you. It converts your image to luminance, models the background so nebulosity and gradients do not fool it, and finds the genuine point sources — rejecting hot pixels, satellite trails, and galaxy cores along the way. The star list is measured once and cached, so every slider you touch re-renders instantly.',
     'Spikes are composited additively over your original pixels, the way real diffraction behaves. Length and intensity follow each star’s measured brightness, and the colour is sampled from the star’s own core, so a warm orange giant gets warm spikes and a hot blue star gets cool ones. Each arm is graded along its length too — cool at the root, red at the tip — because diffraction spreads light by wavelength.',
-    'Wide fields want the opposite treatment, so the Diffusion preset’s Glow blooms the brightest stars into wide, coloured halos the way a mist filter on the lens does, independently of the spikes — there is a whole Glow preset for that look on its own. Pick a preset, work the sliders, click any star to include or exclude it, double-click one to tune it alone, and place a star yourself if detection missed one. Save a look you like as your own preset, and undo any step you change your mind about. Open a PNG, a JPEG or a 16-bit TIFF straight from your processing software, then export the finished frame, or the spikes on their own as a transparent layer to composite over your 16-bit master.',
+    'Wide fields want the opposite treatment, so the Diffusion preset’s Glow blooms the brightest stars into wide, coloured halos the way a mist filter on the lens does, independently of the spikes — there is a whole Glow preset for that look on its own. Pick a preset, work the sliders, click any star to include or exclude it, double-click one to tune it alone, place a star yourself if detection missed one, or paint over a galaxy core or the Moon to keep spikes off it. Save a look you like as your own preset, and undo any step you change your mind about. Open a PNG, a JPEG or a 16-bit TIFF straight from your processing software, then export the finished frame, or the spikes on their own as a transparent layer to composite over your 16-bit master.',
   ],
   aboutPull: '“Your image never leaves your browser.”',
 
@@ -100,8 +100,8 @@ export const ASTROSPIKE_DETAIL: ToolDetailConfig = {
     },
     {
       icon: targetIcon,
-      name: 'Click any star, or place one',
-      body: 'Toggle spikes per star, drag a detection onto a core, and mark stars the detector missed entirely.',
+      name: 'Click any star, or paint an area',
+      body: 'Toggle spikes per star, drag a detection onto a core, mark stars the detector missed, or brush over a region to keep it spike-free.',
     },
     {
       icon: eyeIcon,
@@ -139,7 +139,7 @@ export const ASTROSPIKE_DETAIL: ToolDetailConfig = {
     },
     {
       title: 'Work star by star',
-      body: 'Double-click a star to tune it alone, or place one the detector missed.',
+      body: 'Double-click a star to tune it alone, place one the detector missed, or paint over an area to keep its stars spike-free.',
     },
     {
       title: 'Export',

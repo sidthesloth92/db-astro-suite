@@ -29,7 +29,8 @@ client-side: your image never leaves your browser and is never uploaded to a ser
 - Before/after comparison divider
 - PNG, JPEG and TIFF input (including 16-bit TIFF), by drag and drop, file picker or paste
 - Custom presets saved under your own names, and updated after further edits
-- Undo and redo for every slider, preset and star edit
+- Brush tool to paint areas whose stars get no spikes (galaxy cores, the Moon, foregrounds)
+- Undo and redo for every slider, preset, star and brush edit
 - PNG and JPEG export at the source image's original resolution, plus a spikes-only
   transparent PNG layer for compositing over 16-bit masters
 - Opens on a bundled Pleiades (desktop) or Cygnus Wall (mobile) sample image

@@ -1,0 +1,136 @@
+/* Floated over the canvas like the per-star bar, so turning the brush on never
+   rescales the image the user is about to paint on. */
+:host {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 30;
+  display: block;
+}
+
+.brush-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--db-color-border-strong);
+  border-radius: 12px;
+  background: var(--db-color-sheet-bg);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: var(--db-shadow-sheet);
+  color: var(--db-color-text-primary);
+  font-family: var(--db-font-ui);
+}
+
+.brush-bar__id {
+  display: flex;
+  flex: 0 1 190px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.brush-bar__title {
+  font-family: var(--db-font-mono-code);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.brush-bar__note {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--db-color-text-faint);
+}
+
+.brush-bar__count {
+  font-family: var(--db-font-mono-code);
+  font-size: 10px;
+  color: var(--db-color-red);
+}
+
+.brush-bar__rule {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 52px;
+  background: var(--db-color-border);
+}
+
+.brush-bar__mode {
+  flex: 0 0 auto;
+}
+
+.brush-bar__field {
+  display: flex;
+  flex: 1 1 160px;
+  min-width: 120px;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.brush-bar__row {
+  display: flex;
+  align-items: center;
+}
+
+.brush-bar__key {
+  flex: 1;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--db-color-text-dim);
+}
+
+.brush-bar__value {
+  font-family: var(--db-font-mono-code);
+  font-size: 11px;
+  color: var(--db-color-text-primary);
+}
+
+.brush-bar__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Phones: no room for one row, so the bar stacks into a compact grid and
+   drops the explanation (the tool's title says what it does). */
+@media (max-width: 1079px) {
+  :host {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+  }
+
+  .brush-bar {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 10px 12px;
+  }
+
+  .brush-bar__id {
+    flex: 1 1 100%;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .brush-bar__note,
+  .brush-bar__rule {
+    display: none;
+  }
+
+  .brush-bar__field {
+    flex: 1 1 120px;
+    min-width: 100px;
+  }
+
+  .brush-bar__actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+}

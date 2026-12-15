@@ -36,6 +36,7 @@ import {
   SAMPLE_IMAGE_MOBILE_URL,
   SAMPLE_IMAGE_URL,
 } from '../constants/sample-image.constants';
+import { BRUSH_SIZE_DEFAULT_CSS_PX } from '../constants/exclude-area.constants';
 import { DEFAULT_STAR_ADJUSTMENT } from '../constants/star-adjustment.constants';
 import { CustomPreset } from '../models/custom-preset.model';
 import { DetectedStar } from '../models/detected-star.model';
@@ -44,6 +45,11 @@ import { EditHistory } from '../models/edit-history.model';
 import { EditorControlKey } from '../models/editor-controls.model';
 import { EditorLook } from '../models/editor-look.model';
 import { EditorSnapshot } from '../models/editor-snapshot.model';
+import {
+  ExcludeStroke,
+  ExcludeStrokeMode,
+  ExcludeStrokePoint,
+} from '../models/exclude-area.model';
 import { ExportFormat, ExportResult } from '../models/export-result.model';
 import { DiffusionModeSnapshot } from '../models/diffusion-mode-snapshot.model';
 import { ImageLoadError } from '../models/image-load.error';
@@ -53,6 +59,12 @@ import { SpikeRenderParams } from '../models/spike-render-params.model';
 import { StarAdjustment } from '../models/star-adjustment.model';
 import { emptyHistory, recordHistory, redoHistory, undoHistory } from '../utils/edit-history.util';
 import { defaultLook } from '../utils/editor-look.util';
+import {
+  applyStrokeToHidden,
+  isSameIdSet,
+  isUnderStroke,
+  starsInExcludedArea,
+} from '../utils/exclude-area.util';
 import { fluxReferenceFor } from '../utils/flux-reference.util';
 import { imageFileFormat } from '../utils/image-format.util';
 import { fluxForManualPeak, fluxSortedInsertIndex } from '../utils/manual-star.util';
@@ -194,6 +206,32 @@ export class SpikeEditorService implements OnDestroy {
    */
   public readonly manualStarIds = signal<ReadonlySet<number>>(new Set());
 
+  /**
+   * True while the canvas is in brush mode, where dragging paints (or erases)
+   * the areas whose stars get no spikes.
+   */
+  public readonly isBrushing = signal<boolean>(false);
+
+  /** Whether the brush paints hidden area or erases it. */
+  public readonly brushMode = signal<ExcludeStrokeMode>('paint');
+
+  /** Brush radius in on-screen CSS pixels, so it feels the same at any zoom. */
+  public readonly brushSize = signal<number>(BRUSH_SIZE_DEFAULT_CSS_PX);
+
+  /**
+   * Finished brush strokes over the current image, oldest first. Together
+   * with {@link activeStroke} they mark the areas whose stars get no spikes
+   * and no glow.
+   */
+  public readonly excludeStrokes = signal<readonly ExcludeStroke[]>([]);
+
+  /**
+   * The stroke being painted right now, or null between strokes. Kept apart
+   * from the finished strokes so that painting only re-tests this one stroke,
+   * and so nothing (an undo, a reset) can ever append to the wrong stroke.
+   */
+  public readonly activeStroke = signal<ExcludeStroke | null>(null);
+
   /** Before/after compare divider position in [0, 1]. */
   public readonly comparePosition = signal<number>(0);
 
@@ -224,9 +262,52 @@ export class SpikeEditorService implements OnDestroy {
     sliceCountForValue(this.controls.stars(), this.allStars().length),
   );
 
-  /** Stars that actually receive spikes: brightness cut plus overrides. */
-  public readonly renderedStars = computed(() =>
+  /** Ids of the stars hidden by the finished strokes alone. */
+  private readonly settledExcludedStarIds = computed(() =>
+    starsInExcludedArea(this.allStars(), this.excludeStrokes()),
+  );
+
+  /**
+   * Ids of the stars inside a painted area, the stroke in progress included.
+   * A brush move that changes no star's state returns an equal set, which
+   * stops the spikes re-rendering on every pointer move.
+   */
+  public readonly excludedStarIds = computed(
+    () => {
+      const settled = this.settledExcludedStarIds();
+      const active = this.activeStroke();
+      return active === null ? settled : applyStrokeToHidden(this.allStars(), settled, active);
+    },
+    { equal: isSameIdSet },
+  );
+
+  /** Stars the brightness cut and the overrides give spikes, before any area. */
+  private readonly cutStars = computed(() =>
     applyOverrides(this.allStars(), this.visibleStarCount(), this.overrides()),
+  );
+
+  /**
+   * Stars that actually receive spikes: the brightness cut plus overrides,
+   * less any star inside a painted area. A star the user explicitly turned on
+   * (clicked, or placed by hand) still shows inside an area: painting clears
+   * that choice for the stars it covers, so only a later click brings one back.
+   */
+  public readonly renderedStars = computed(() => {
+    const overrides = this.overrides();
+    const excluded = this.excludedStarIds();
+    const stars = this.cutStars();
+    return excluded.size === 0
+      ? stars
+      : stars.filter((star) => !excluded.has(star.id) || overrides.get(star.id) === true);
+  });
+
+  /**
+   * How many stars the painted areas are taking spikes away from: stars that
+   * would otherwise have them. Faint stars below the cut are not counted,
+   * since they had no spikes to lose.
+   */
+  public readonly hiddenSpikeCount = computed(
+    () => this.cutStars().length - this.renderedStars().length,
   );
 
   /**
@@ -301,6 +382,8 @@ export class SpikeEditorService implements OnDestroy {
       this.overrides().size > 0 ||
       this.starAdjustments().size > 0 ||
       this.manualStarIds().size > 0 ||
+      this.excludeStrokes().length > 0 ||
+      this.activeStroke() !== null ||
       this.comparePosition() !== 0
     );
   });
@@ -676,9 +759,12 @@ export class SpikeEditorService implements OnDestroy {
     const target = !isRendered;
     const defaultVisible = index < this.visibleStarCount();
     this.recordEdit();
+    // Inside a painted area the cut alone does not show a star, so turning one
+    // on there has to be stored even where the cut would have shown it.
+    const isExcluded = this.excludedStarIds().has(id);
     this.overrides.update((current) => {
       const next = new Map(current);
-      if (target === defaultVisible) {
+      if (target === defaultVisible && !(target && isExcluded)) {
         next.delete(id);
       } else {
         next.set(id, target);
@@ -778,8 +864,8 @@ export class SpikeEditorService implements OnDestroy {
   /**
    * Returns the whole look to how a freshly loaded image arrives: default
    * preset and arm count, every slider back to its initial value, every
-   * per-star toggle and tweak dropped, every hand-placed star removed, and the
-   * compare divider closed.
+   * per-star toggle and tweak dropped, every hand-placed star and painted area
+   * removed, and the compare divider closed.
    *
    * The image itself and its detected stars survive — detection is expensive
    * and its result has not changed. Export format and quality survive too, for
@@ -809,9 +895,90 @@ export class SpikeEditorService implements OnDestroy {
   toggleAddStarMode(): void {
     const adding = !this.isAddingStar();
     this.isAddingStar.set(adding);
-    if (!adding) {
+    if (adding) {
+      this.isBrushing.set(false);
+    } else {
       this.closeStarControls();
     }
+  }
+
+  // ==================== Hidden Areas (brush) ====================
+
+  /**
+   * Enters or leaves brush mode. Entering leaves place-a-star mode and closes
+   * any star's controls, since the brush bar takes their place.
+   */
+  toggleBrushMode(): void {
+    const brushing = !this.isBrushing();
+    this.isBrushing.set(brushing);
+    if (brushing) {
+      this.isAddingStar.set(false);
+      this.closeStarControls();
+      this.hoveredStarId.set(null);
+      this.analyticsService.trackEvent('astrospike_brush_opened', {});
+    }
+  }
+
+  /**
+   * Starts a stroke at a point, recording one undo step for the whole stroke.
+   * @param point Where the brush touched, in image pixels.
+   * @param radius Brush radius in image pixels.
+   */
+  beginExcludeStroke(point: ExcludeStrokePoint, radius: number): void {
+    if (this.sourceImage() === null || !(radius > 0)) {
+      return;
+    }
+    this.commitActiveStroke(); // A stroke left open (a lost pointerup) ends here.
+    this.recordEdit();
+    this.activeStroke.set({ mode: this.brushMode(), radius, points: [point] });
+  }
+
+  /**
+   * Continues the stroke in progress to a new point.
+   * @param point The brush's new position, in image pixels.
+   */
+  extendExcludeStroke(point: ExcludeStrokePoint): void {
+    this.activeStroke.update((stroke) =>
+      stroke === null ? null : { ...stroke, points: [...stroke.points, point] },
+    );
+  }
+
+  /**
+   * Finishes the stroke in progress. A painted stroke also drops the "turned
+   * on" choice of every star it covers, so painting over a star hides it
+   * whatever was done to it before.
+   */
+  endExcludeStroke(): void {
+    const stroke = this.commitActiveStroke();
+    if (stroke === null || stroke.mode !== 'paint') {
+      return;
+    }
+    const covered = new Set(
+      this.allStars()
+        .filter((star) => this.overrides().get(star.id) === true && isUnderStroke(stroke, star.x, star.y))
+        .map((star) => star.id),
+    );
+    if (covered.size === 0) {
+      return;
+    }
+    this.overrides.update((current) => {
+      const next = new Map(current);
+      for (const id of covered) {
+        next.delete(id);
+      }
+      return next;
+    });
+  }
+
+  /** Removes every painted area, as one undo step. */
+  clearExcludeAreas(): void {
+    this.commitActiveStroke();
+    if (this.excludeStrokes().length === 0) {
+      return;
+    }
+    this.recordEdit();
+    this.excludeStrokes.set([]);
+    this.analyticsService.trackEvent('astrospike_brush_cleared', {});
   }
 
   /** True when a star was placed by hand rather than found by detection. */
@@ -924,7 +1091,10 @@ export class SpikeEditorService implements OnDestroy {
    * or when there is nothing to undo.
    */
   undo(): void {
-    if (this.isBusy()) {
+    // Not mid-stroke: the stroke's undo step is the state before it began,
+    // and restoring that under a brush still on the canvas would leave the
+    // rest of the stroke painting onto whatever the undo brought back.
+    if (this.isBusy() || this.activeStroke() !== null) {
       return;
     }
     const step = undoHistory(this.history(), this.captureSnapshot());
@@ -941,7 +1111,7 @@ export class SpikeEditorService implements OnDestroy {
    * is busy or when there is nothing to redo.
    */
   redo(): void {
-    if (this.isBusy()) {
+    if (this.isBusy() || this.activeStroke() !== null) {
       return;
     }
     const step = redoHistory(this.history(), this.captureSnapshot());
@@ -999,6 +1169,20 @@ export class SpikeEditorService implements OnDestroy {
   // ==================== Private Helpers ====================
 
   /**
+   * Moves the stroke in progress into the finished strokes.
+   * @returns The stroke that was committed, or null when none was open.
+   */
+  private commitActiveStroke(): ExcludeStroke | null {
+    const stroke = this.activeStroke();
+    if (stroke === null) {
+      return null;
+    }
+    this.activeStroke.set(null);
+    this.excludeStrokes.update((strokes) => [...strokes, stroke]);
+    return stroke;
+  }
+
+  /**
    * Records the state as it is right now as an undo step, and must be called
    * BEFORE the change it guards.
    *
@@ -1035,6 +1219,7 @@ export class SpikeEditorService implements OnDestroy {
       overrides: this.overrides(),
       starAdjustments: this.starAdjustments(),
       manualStarIds: this.manualStarIds(),
+      excludeStrokes: this.excludeStrokes(),
     };
   }
 
@@ -1050,6 +1235,7 @@ export class SpikeEditorService implements OnDestroy {
     this.overrides.set(snapshot.overrides);
     this.starAdjustments.set(snapshot.starAdjustments);
     this.manualStarIds.set(snapshot.manualStarIds);
+    this.excludeStrokes.set(snapshot.excludeStrokes);
     const exists = (id: number | null) =>
       id !== null && snapshot.stars.some((star) => star.id === id);
     if (!exists(this.starControlsId())) {
@@ -1083,6 +1269,9 @@ export class SpikeEditorService implements OnDestroy {
     this.starControlsId.set(null);
     this.manualStarIds.set(new Set());
     this.isAddingStar.set(false);
+    this.isBrushing.set(false);
+    this.excludeStrokes.set([]);
+    this.activeStroke.set(null);
     this.comparePosition.set(0);
   }
 

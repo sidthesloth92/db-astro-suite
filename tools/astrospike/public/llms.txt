@@ -33,6 +33,9 @@ is uploaded anywhere: every pixel is processed in your browser.
 - **Custom Presets**: Any look (preset, slider values and arm count) can be saved under a
   name, applied again later, and updated after further edits. Presets are stored in the
   browser only.
+- **Hide Spikes in an Area**: A brush tool paints regions (a galaxy core, the Moon, a
+  foreground) whose stars get no spikes or glow. Erase mode and Clear all undo it; clicking a
+  star inside a painted area brings that one back.
 - **Undo and Redo**: Every slider change, preset change and star edit can be stepped back
   and forward, with buttons on the canvas or Ctrl/Cmd+Z.
 - **Export**: PNG (lossless) or JPEG (adjustable quality) at the source image's original
