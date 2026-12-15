@@ -44,10 +44,10 @@
   background: var(--db-color-surface);
   border: 1px solid var(--db-color-border);
   border-radius: 12px;
-  padding: 20px;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   color: var(--db-color-text-primary);
   font-family: var(--db-font-ui);
 }
@@ -93,7 +93,7 @@
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
 }
 
 /* The Scene / Stars tabs span the panel so the two halves read as equal. */
@@ -116,7 +116,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   margin-inline: -8px -14px;
   padding-inline: 8px 14px;
   overflow-y: auto;
@@ -127,15 +127,15 @@
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding-top: 16px;
+  gap: 10px;
+  padding-top: 12px;
   border-top: 1px solid var(--db-color-border);
 }
 
 .panel-header {
   display: flex;
   align-items: center;
-  padding-bottom: 12px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--db-color-border);
 }
 
@@ -189,11 +189,19 @@
   gap: 6px;
 }
 
-/* A label and a compact control on one line (Mode: 2D | 3D), to save height. */
+/* A label and a compact control on one line (Format, Mode), to save height. */
 .field-row.is-inline {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+}
+
+/* The format picker takes the rest of the line beside its label. */
+.field-row.is-inline dba-ui-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 220px;
 }
 
 .field-label-row {

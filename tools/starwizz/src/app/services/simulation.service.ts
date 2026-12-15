@@ -14,6 +14,7 @@ import {
   PATH_SCALE_DISTANCE_WEIGHT,
   PATH_SPEED_DEFAULT,
   PATH_STAR_SPEED_FACTOR,
+  DIRECTION_VECTORS,
 } from '../constants/simulation.constant';
 import {
   DEFAULT_FREEZE_AT_SECONDS,
@@ -135,6 +136,15 @@ export class SimulationService implements OnDestroy {
 
   /** True when the active mode is the cinematic Custom Path (A→B). */
   public readonly isPathMode = computed(() => this.travelDirection() === 'path');
+
+  /**
+   * True for the sideways directions (Left, Right, Up, Down): the backdrop glides instead of
+   * zooming and spinning, so Zoom speed and Rotation do nothing and Star Speed sets the pace.
+   */
+  public readonly isLateralDirection = computed(() => {
+    const vector = DIRECTION_VECTORS[this.travelDirection()];
+    return vector.z === 0 && (vector.x !== 0 || vector.y !== 0);
+  });
 
   /**
    * The framing the user is currently composing in the preview (pan + zoom).

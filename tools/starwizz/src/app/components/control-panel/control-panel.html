@@ -14,7 +14,7 @@
       </button>
     </header>
 
-    <div class="field-row dba-help-scope">
+    <div class="field-row is-inline dba-help-scope">
       <div class="field-label-row">
         <label class="row-label">Format</label>
         <dba-ui-help-icon [text]="formatHelp" />
@@ -66,7 +66,7 @@
     @if (simService.activePanelSection() === 'scene') {
       @if (!simService.is3dMode()) {
         <!-- ===================== 2D · Scene ===================== -->
-        @if (!simService.isPathMode()) {
+        @if (!simService.isPathMode() && !simService.isLateralDirection()) {
           <dba-ui-preset-picker
             [options]="presets.sceneOptions()"
             [value]="presets.activeSceneId()"
@@ -297,11 +297,13 @@
             }
           </dba-ui-control-group>
 
-          <dba-ui-control-group title="Motion">
-            @for (control of starFieldGroups.motion; track control) {
-              <ng-container [ngTemplateOutlet]="sliderRow" [ngTemplateOutletContext]="{ $implicit: control }" />
-            }
-          </dba-ui-control-group>
+          @if (starMotionControls().length > 0) {
+            <dba-ui-control-group title="Motion">
+              @for (control of starMotionControls(); track control) {
+                <ng-container [ngTemplateOutlet]="sliderRow" [ngTemplateOutletContext]="{ $implicit: control }" />
+              }
+            </dba-ui-control-group>
+          }
 
           <dba-ui-control-group title="Extras">
             <dba-ui-switch-row

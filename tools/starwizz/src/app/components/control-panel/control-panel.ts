@@ -273,12 +273,21 @@ export class ControlPanel {
    * Path mode, where the path section supplies its own zoom/speed controls.
    */
   readonly cameraControlNames = computed<ControlKey[]>(() => {
+    // Sideways travel neither zooms nor spins; its pace is the star speed, shown here as "Speed".
+    if (this.simService.isLateralDirection()) {
+      return ['starSpeed'];
+    }
     const pathMode = this.simService.isPathMode();
     return CAMERA_CONTROL_KEYS.filter((key) => !(pathMode && PATH_HIDDEN_CONTROLS.has(key)));
   });
 
   /** 2D Stars-tab sliders in their Field, Look and Motion groups. */
   protected readonly starFieldGroups = STAR_FIELD_GROUPS;
+
+  /** Stars-tab Motion sliders. Empty for sideways travel, where Speed sits on the Scene tab. */
+  readonly starMotionControls = computed<readonly ControlKey[]>(() =>
+    this.simService.isLateralDirection() ? [] : STAR_FIELD_GROUPS.motion,
+  );
 
   /**
    * Whether the Shooting Star Speed slider is shown — only while shooting stars
