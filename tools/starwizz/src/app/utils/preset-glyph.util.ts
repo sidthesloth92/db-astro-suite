@@ -8,7 +8,6 @@ const GLYPH_SEEDS: Record<LookPresetGlyph, number> = {
   drift: 11,
   cruise: 23,
   warp: 37,
-  spin: 41,
   sparse: 53,
   classic: 67,
   dense: 79,
@@ -17,7 +16,7 @@ const GLYPH_SEEDS: Record<LookPresetGlyph, number> = {
 
 /**
  * The shapes of a preset card's little preview, in a 64 × 38 view box: radiating streaks for
- * the motion presets (longer for Warp), swirl arcs for Spin, and a star scatter for the rest,
+ * the motion presets (longer for Warp) and a star scatter for the rest,
  * with more or bigger stars to match the look.
  */
 export function buildPresetGlyph(kind: LookPresetGlyph): PresetGlyphShape[] {
@@ -39,20 +38,6 @@ export function buildPresetGlyph(kind: LookPresetGlyph): PresetGlyphShape[] {
         y2: cy + Math.sin(angle) * (inner + length),
         opacity: 0.4 + random() * 0.5,
       });
-    }
-    return shapes;
-  }
-
-  if (kind === 'spin') {
-    for (let i = 0; i < 4; i++) {
-      const radius = 6 + i * 4;
-      const d =
-        `M${cx + radius} ${cy} A${radius} ${radius * 0.7} 0 0 1 ` +
-        `${cx - radius * 0.4} ${cy + radius * 0.55}`;
-      shapes.push({ kind: 'arc', d, opacity: 0.25 + i * 0.12 });
-    }
-    for (let i = 0; i < 8; i++) {
-      shapes.push(dot(random() * PRESET_GLYPH_WIDTH, random() * PRESET_GLYPH_HEIGHT, 0.7, 0.6));
     }
     return shapes;
   }
@@ -80,7 +65,3 @@ export function buildPresetGlyph(kind: LookPresetGlyph): PresetGlyphShape[] {
   return shapes;
 }
 
-/** A plain white star. */
-function dot(x: number, y: number, r: number, opacity: number): PresetGlyphShape {
-  return { kind: 'dot', x, y, r, opacity, isTinted: false, hasSpikes: false };
-}

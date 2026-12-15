@@ -3,7 +3,6 @@ export type LookPresetGlyph =
   | 'drift'
   | 'cruise'
   | 'warp'
-  | 'spin'
   | 'sparse'
   | 'classic'
   | 'dense'

@@ -21,12 +21,5 @@ export interface PresetGlyphLine {
   opacity: number;
 }
 
-/** A curved swirl stroke in a preset preview. */
-export interface PresetGlyphArc {
-  kind: 'arc';
-  d: string;
-  opacity: number;
-}
-
 /** One shape of a preset preview. */
-export type PresetGlyphShape = PresetGlyphDot | PresetGlyphLine | PresetGlyphArc;
+export type PresetGlyphShape = PresetGlyphDot | PresetGlyphLine;
