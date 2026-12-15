@@ -30,6 +30,7 @@ import { Scene3dService } from '../../services/scene3d.service';
 import { SimulationService } from '../../services/simulation.service';
 import { easedPassProgress, motionScaleFor, stepMotionRamp } from '../../utils/freeze-ease.util';
 import { computeLateralGlide, lateralGlideFrame } from '../../utils/lateral-glide.util';
+import { wheelZoomFactor } from '../../utils/wheel-zoom.util';
 import { colorMixForIntensity, mixRgb, tintForIntensity } from '../../utils/star-appearance.util';
 import { ClearImageButton } from './clear-image-button/clear-image-button';
 import { HudOverlay } from './hud-overlay/hud-overlay';
@@ -791,7 +792,7 @@ export class Simulator implements AfterViewInit {
       return;
     }
     event.preventDefault();
-    const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+    const factor = wheelZoomFactor(event);
     this.simService.updateLiveCamera({ scale: this.simService.liveCamera().scale * factor });
   }
 

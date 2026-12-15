@@ -325,6 +325,23 @@ export const STAR_ANGLE_STEP = 5;
 /** Maximum zoom scale reachable by the path zoom slider / wheel. */
 export const MAX_ZOOM = 5;
 
+/**
+ * Custom Path wheel zoom: how much the view zooms per pixel of scroll. The zoom follows the
+ * scroll distance, so a trackpad swipe (many small wheel events) zooms as gently as a mouse
+ * wheel; about 5% per mouse notch.
+ */
+export const WHEEL_ZOOM_PER_PIXEL = 0.0005;
+
+/** Same as {@link WHEEL_ZOOM_PER_PIXEL} for a trackpad pinch, which reports far smaller deltas. */
+export const PINCH_ZOOM_PER_PIXEL = 0.006;
+
+/** Largest zoom step one wheel event can make (10%), so a fast flick stays controllable. */
+export const WHEEL_ZOOM_MAX_STEP = 0.1;
+
+/** Pixels per wheel "line" and "page", for browsers that report wheel deltas in those units. */
+export const WHEEL_LINE_PIXELS = 16;
+export const WHEEL_PAGE_PIXELS = 400;
+
 /** Travel-speed bounds for a Custom Path glide, in world px per second. */
 export const PATH_SPEED_MIN = 20;
 export const PATH_SPEED_MAX = 800;
