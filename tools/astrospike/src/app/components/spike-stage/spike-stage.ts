@@ -15,9 +15,11 @@ import {
   TextButtonComponent,
   minusIcon,
   plusIcon,
+  redoIcon,
   rotateCcwIcon,
   targetIcon,
   trashIcon,
+  undoIcon,
 } from '@db-astro-suite/ui';
 import {
   HIT_TEST_RADIUS_CSS_PX,
@@ -41,6 +43,8 @@ import { SpriteCache } from '../../models/spike-render-params.model';
 import { StageViewport } from '../../models/stage-viewport.model';
 import { SpikeEditorService } from '../../services/spike-editor.service';
 import { pointerToImagePoint } from '../../utils/canvas-coords.util';
+import { imageFileFromClipboard } from '../../utils/clipboard-image.util';
+import { imageFileFormat } from '../../utils/image-format.util';
 import { findNearestStar } from '../../utils/hit-test.util';
 import { buildMistLayer, drawMistLayer, mistLayerCacheKey } from '../../utils/mist-layer.util';
 import { renderSpikes } from '../../utils/spike-render.util';
@@ -52,6 +56,7 @@ import {
 } from '../../utils/stage-viewport.util';
 import { releaseArmSprites, releaseSpriteCache } from '../../utils/spike-sprite.util';
 import { drawStarMarkers } from '../../utils/star-markers.util';
+import { isTextEntryTarget } from '../../utils/text-entry-target.util';
 import { CompareHandle } from '../compare-handle/compare-handle';
 import { ImageDropzone } from '../image-dropzone/image-dropzone';
 import { StarControls } from '../star-controls/star-controls';
@@ -84,7 +89,7 @@ import { StarControls } from '../star-controls/star-controls';
  * Also hosts the stage overlays: the image dropzone when empty, the detection
  * progress badge, the error banner, and the before/after tags. Dropping a file
  * anywhere on the stage (even with an image already loaded) loads it as the new
- * source image.
+ * source image, and so does pasting one anywhere on the page.
  */
 @Component({
   selector: 'dba-as-spike-stage',
@@ -100,6 +105,10 @@ import { StarControls } from '../star-controls/star-controls';
   templateUrl: './spike-stage.html',
   styleUrl: './spike-stage.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:paste)': 'onDocumentPaste($event)',
+    '(document:keydown)': 'onDocumentKeyDown($event)',
+  },
 })
 export class SpikeStage {
   /** Shared editor state — image, detection, controls, and render params. */
@@ -287,6 +296,18 @@ export class SpikeStage {
   /** Reset-view glyph for the canvas tool rail. */
   protected readonly rotateCcwIcon = rotateCcwIcon;
 
+  /** Undo glyph for the canvas tool rail. */
+  protected readonly undoIcon = undoIcon;
+
+  /** Redo glyph for the canvas tool rail. */
+  protected readonly redoIcon = redoIcon;
+
+  /** True while Undo can act: there is an edit to step back and nothing is in flight. */
+  protected readonly canUndo = computed(() => this.editor.canUndo() && !this.editor.isBusy());
+
+  /** True while Redo can act: there is an undone edit and nothing is in flight. */
+  protected readonly canRedo = computed(() => this.editor.canRedo() && !this.editor.isBusy());
+
   /** Remove-image glyph for the canvas tool rail. */
   protected readonly trashIcon = trashIcon;
 
@@ -435,7 +456,75 @@ export class SpikeStage {
 
   /** Dropzone or stage picked a file — load it as the (new) source image. */
   protected onFileSelected(file: File): void {
+    this.clearPendingToggleTimer();
     void this.editor.loadImage(file);
+  }
+
+  /**
+   * Paste anywhere on the page: an image on the clipboard loads exactly as a
+   * dropped file does, replacing any current image. A paste into a text field
+   * is left alone, and so is one that carries no image.
+   *
+   * An image of a type the loader cannot read is only reported when there is
+   * nothing loaded to lose. Over a loaded image it is ignored: the load would
+   * fail, and the failure would cost the user the photo and the star edits
+   * they were working on for a paste that could never have worked.
+   */
+  protected onDocumentPaste(event: ClipboardEvent): void {
+    if (isTextEntryTarget(event.target)) {
+      return;
+    }
+    const file = imageFileFromClipboard(event.clipboardData);
+    if (file === null || (this.editor.hasImage() && imageFileFormat(file) === null)) {
+      return;
+    }
+    event.preventDefault();
+    // A star click still waiting out its double-click window belongs to the
+    // image being replaced; it must not land on the new one.
+    this.clearPendingToggleTimer();
+    void this.editor.loadPastedImage(file);
+  }
+
+  /**
+   * Keyboard undo and redo: Cmd or Ctrl with Z undoes, adding Shift redoes,
+   * and Ctrl with Y redoes as well (Ctrl only: Cmd with Y opens the browser
+   * history on a Mac). Left to the browser while the user is typing in a text
+   * field, where the same keys undo their typing.
+   */
+  protected onDocumentKeyDown(event: KeyboardEvent): void {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || isTextEntryTarget(event.target)) {
+      return;
+    }
+    // Some browser-generated key events (form autofill, for one) carry no key.
+    const key = typeof event.key === 'string' ? event.key.toLowerCase() : '';
+    const isUndo = key === 'z' && !event.shiftKey;
+    const isRedo =
+      (key === 'z' && event.shiftKey) ||
+      (key === 'y' && !event.shiftKey && event.ctrlKey && !event.metaKey);
+    if ((!isUndo && !isRedo) || !this.isStageReady()) {
+      return;
+    }
+    event.preventDefault();
+    // A star click still waiting out its double-click window is an edit the
+    // user has already made: it lands first, so the undo that follows can
+    // take it back instead of racing it.
+    this.flushPendingToggle();
+    if (isUndo) {
+      this.editor.undo();
+    } else {
+      this.editor.redo();
+    }
+  }
+
+  /** Tool rail: step back one edit. */
+  protected onUndo(): void {
+    this.flushPendingToggle();
+    this.editor.undo();
+  }
+
+  /** Tool rail: re-apply the edit most recently undone. */
+  protected onRedo(): void {
+    this.editor.redo();
   }
 
   /** Error-banner action — clear the editor back to the empty dropzone. */
@@ -457,6 +546,7 @@ export class SpikeStage {
     event.preventDefault();
     const file = event.dataTransfer?.files.item(0) ?? null;
     if (file !== null) {
+      this.clearPendingToggleTimer();
       void this.editor.loadImage(file);
     }
   }

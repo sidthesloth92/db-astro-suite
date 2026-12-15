@@ -180,6 +180,12 @@ detection missed one, or
 dragged onto the true core. A comparison divider wipes between the original and
 the result.
 
+**Input**: PNG, JPEG or TIFF, including 16-bit TIFF, by drag and drop, file
+picker or paste. A TIFF is edited and exported at 8 bits per channel.
+
+**Presets and history**: Any look can be saved as a named preset and updated
+later, and every edit can be undone and redone.
+
 **Export**: PNG or JPEG at the source resolution, or the spikes alone as a
 transparent PNG layer for compositing over a 16-bit master in another editor.
 The studio opens on a bundled Pleiades (desktop) or Cygnus Wall (mobile) sample

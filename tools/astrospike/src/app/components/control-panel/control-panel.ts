@@ -27,10 +27,13 @@ import {
   SPIKE_COUNT_TABS,
   TAB_ID_BY_SPIKE_COUNT,
 } from '../../constants/spike-count.constants';
+import { CustomPreset } from '../../models/custom-preset.model';
 import { ControlMetadata, EditorControlKey } from '../../models/editor-controls.model';
 import { SpikePresetId } from '../../models/spike-preset.model';
+import { CustomPresetService } from '../../services/custom-preset.service';
 import { SpikeEditorService } from '../../services/spike-editor.service';
 import { formatControlSuffix, formatControlValue } from '../../utils/control-format.util';
+import { isSameLook } from '../../utils/editor-look.util';
 import { ExportControls } from '../export-controls/export-controls';
 import { PresetCards } from '../preset-cards/preset-cards';
 
@@ -76,6 +79,9 @@ export class ControlPanel {
   /** Shared editor state — image meta, stars, controls, and export state. */
   protected readonly editor = inject(SpikeEditorService);
 
+  /** The looks the user saved under their own names. */
+  protected readonly customPresets = inject(CustomPresetService);
+
   /** Circle-help glyph rendered next to each slider as the tooltip affordance. */
   protected readonly circleHelpIcon = circleHelpIcon;
 
@@ -104,6 +110,15 @@ export class ControlPanel {
   protected readonly adjustmentsSub = computed(() =>
     this.isDiffusionMode() ? 'Shape the halos and haze' : 'Shape the spike pattern',
   );
+
+  /**
+   * True when the look on screen came from one of the user's presets and has
+   * been changed since, so that preset can be updated with it.
+   */
+  protected readonly isActiveCustomEdited = computed(() => {
+    const preset = this.customPresets.find(this.editor.customPresetId());
+    return preset !== null && !isSameLook(preset.look, this.editor.look());
+  });
 
   /** Segmented-tab options for the spike arm count. */
   protected readonly spikeCountTabs = SPIKE_COUNT_TABS;
@@ -162,6 +177,47 @@ export class ControlPanel {
    */
   protected onPresetSelected(id: SpikePresetId): void {
     this.editor.applyPreset(id);
+  }
+
+  /**
+   * Applies the saved look the user picked.
+   * @param preset The chosen saved look.
+   */
+  protected onCustomPresetSelected(preset: CustomPreset): void {
+    this.editor.applyCustomPreset(preset);
+  }
+
+  /**
+   * Saves the current look under the name the user typed, and names it as
+   * the active preset. A name already in use replaces that saved look.
+   * @param name The name to save under.
+   */
+  protected onCustomPresetSaved(name: string): void {
+    const isReplacing = this.customPresets.findByName(name) !== null;
+    const saved = this.customPresets.save(name, this.editor.look());
+    if (saved !== null) {
+      this.editor.noteCustomPresetSaved(saved, isReplacing);
+    }
+  }
+
+  /**
+   * Updates a saved look with the look on screen.
+   * @param id The saved look to update.
+   */
+  protected onCustomPresetUpdated(id: string): void {
+    const updated = this.customPresets.update(id, this.editor.look());
+    if (updated !== null) {
+      this.editor.noteCustomPresetUpdated(updated);
+    }
+  }
+
+  /**
+   * Deletes a saved look. The look on screen is left exactly as it is.
+   * @param id The saved look to delete.
+   */
+  protected onCustomPresetDeleted(id: string): void {
+    this.customPresets.remove(id);
+    this.editor.noteCustomPresetDeleted(id);
   }
 
   /**

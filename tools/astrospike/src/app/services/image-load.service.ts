@@ -1,12 +1,13 @@
 import { Injectable } from '@angular/core';
-import { SUPPORTED_IMAGE_MIME_TYPES } from '../constants/image-load.constants';
 import { MAX_CANVAS_DIMENSION } from '../constants/render.constants';
 import {
   ImageDecodeError,
+  ImageLoadError,
   ImageTooLargeError,
   UnsupportedFormatError,
 } from '../models/image-load.error';
-import { LoadedImageResult } from '../models/loaded-image.model';
+import { LoadedImage, LoadedImageResult } from '../models/loaded-image.model';
+import { imageFileFormat } from '../utils/image-format.util';
 
 /**
  * @class ImageLoadService
@@ -16,8 +17,9 @@ import { LoadedImageResult } from '../models/loaded-image.model';
  * {@link ImageLoadError} subclass.
  *
  * @responsibilities
- * - Reject unsupported MIME types before touching the decoder
- * - Decode via `createImageBitmap`, mapping failures to {@link ImageDecodeError}
+ * - Reject unsupported file types before touching a decoder
+ * - Decode PNG and JPEG via `createImageBitmap`, and TIFF via the lazily
+ *   loaded TIFF decoder, mapping failures to {@link ImageLoadError} subclasses
  * - Enforce the browser canvas dimension limit ({@link ImageTooLargeError})
  */
 @Injectable({ providedIn: 'root' })
@@ -27,13 +29,18 @@ export class ImageLoadService {
    *
    * @param file The user-selected file.
    * @returns The decoded bitmap and its metadata.
-   * @throws UnsupportedFormatError when the MIME type is not PNG/JPEG.
-   * @throws ImageDecodeError when the browser cannot decode the data.
+   * @throws UnsupportedFormatError when the file is not a PNG, JPEG or TIFF.
+   * @throws ImageDecodeError when the data cannot be decoded.
    * @throws ImageTooLargeError when a dimension exceeds the canvas limit.
+   * @throws UnsupportedTiffError when a TIFF's pixels cannot be read.
    */
   async loadImageFile(file: File): Promise<LoadedImageResult> {
-    if (!SUPPORTED_IMAGE_MIME_TYPES.includes(file.type)) {
+    const format = imageFileFormat(file);
+    if (format === null) {
       throw new UnsupportedFormatError();
+    }
+    if (format === 'tiff') {
+      return this.loadTiff(file);
     }
 
     const bitmap = await this.decodeBitmap(file);
@@ -52,11 +59,6 @@ export class ImageLoadService {
   /**
    * Decodes the file into an `ImageBitmap`, mapping decode failures to
    * {@link ImageDecodeError}.
-   *
-   * TIFF hook: when TIFF support lands, a `file.type === 'image/tiff'` branch
-   * here will `await import('../utils/tiff-decode.util')` and decode through
-   * that lazily loaded module instead of `createImageBitmap`, keeping the
-   * decoder out of the main bundle.
    */
   private async decodeBitmap(file: File): Promise<ImageBitmap> {
     try {
@@ -64,6 +66,43 @@ export class ImageLoadService {
     } catch {
       // The decoder gives no actionable detail; converted to the typed,
       // user-presentable decode error (not swallowed).
+      throw new ImageDecodeError();
+    }
+  }
+
+  /**
+   * Decodes a TIFF through the lazily imported decoder, which keeps it out of
+   * the main bundle, and wraps the 8-bit result in an `ImageBitmap`.
+   *
+   * The metadata records the file's original depth only when it was deeper
+   * than 8 bits, which is what lets the editor say the image was reduced.
+   */
+  private async loadTiff(file: File): Promise<LoadedImageResult> {
+    try {
+      const { decodeTiff } = await import('../utils/tiff-decode.util');
+      const decoded = await decodeTiff(file);
+      const bitmap = await createImageBitmap(
+        new ImageData(decoded.data, decoded.width, decoded.height),
+      );
+      const meta: LoadedImage = {
+        fileName: file.name,
+        width: decoded.width,
+        height: decoded.height,
+      };
+      return {
+        bitmap,
+        meta:
+          decoded.bitsPerSample > 8
+            ? { ...meta, sourceBitsPerSample: decoded.bitsPerSample }
+            : meta,
+      };
+    } catch (error) {
+      if (error instanceof ImageLoadError) {
+        throw error;
+      }
+      // A failed chunk download or an out-of-memory bitmap carries nothing the
+      // user can act on; converted to the typed decode error (not swallowed).
+      console.error('TIFF load failed:', error);
       throw new ImageDecodeError();
     }
   }

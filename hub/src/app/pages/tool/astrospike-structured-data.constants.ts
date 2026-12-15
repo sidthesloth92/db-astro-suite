@@ -25,6 +25,8 @@ export const ASTROSPIKE_STRUCTURED_DATA = {
         'Spike length and colour driven by each star’s measured brightness',
         'Chromatic arm gradients and per-star tuning',
         'Manual star placement and drag-to-move for missed detections',
+        'PNG, JPEG and TIFF input, including 16-bit TIFF',
+        'Custom presets, and undo and redo',
         'PNG/JPEG export at the original resolution, plus a spikes-only transparent layer',
         '100% client-side processing — images never leave the browser',
       ],
