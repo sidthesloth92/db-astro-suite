@@ -12,7 +12,7 @@ export const SCENE_2D_PRESETS: readonly LookPreset<ControlKey>[] = [
   { id: 'warp', label: 'Warp', glyph: 'warp', values: { zoomRate: 15, rotationRate: 0 } },
 ];
 
-/** Stars-tab presets for 2D. "Classic" is the default look. */
+/** Stars-tab presets for 2D. "Classic" is the default look; "Dense" is Classic with more stars. */
 export const STARS_2D_PRESETS: readonly LookPreset<ControlKey>[] = [
   {
     id: 'sparse',
@@ -30,7 +30,7 @@ export const STARS_2D_PRESETS: readonly LookPreset<ControlKey>[] = [
     id: 'dense',
     label: 'Dense',
     glyph: 'dense',
-    values: { starCount: 2000, twinkleStrength: 5, baseStarSize: 6, spikeAmount: 3, colorfulStarRatio: 6 },
+    values: { starCount: 2000, twinkleStrength: 6, baseStarSize: 12, spikeAmount: 7, colorfulStarRatio: 4 },
   },
   {
     id: 'spiky',
@@ -47,7 +47,7 @@ export const SCENE_3D_PRESETS: readonly LookPreset<Scene3dControlKey>[] = [
   { id: 'hyper', label: 'Hyper', glyph: 'warp', values: { speed: 9, rotation: 0 } },
 ];
 
-/** Stars-tab presets for 3D. "Classic" is the default look. */
+/** Stars-tab presets for 3D. "Classic" is the default look; "Dense" is Classic with more stars. */
 export const STARS_3D_PRESETS: readonly LookPreset<Scene3dControlKey>[] = [
   { id: 'sparse', label: 'Sparse', glyph: 'sparse', values: { starAmount: 60, starSize: 1.4, twinkle: 2 } },
   {
@@ -57,7 +57,13 @@ export const STARS_3D_PRESETS: readonly LookPreset<Scene3dControlKey>[] = [
     values: { starAmount: 100, starSize: 1, twinkle: 0, spikes: 5 },
     sharpStars: true,
   },
-  { id: 'dense', label: 'Dense', glyph: 'dense', values: { starAmount: 280, starSize: 0.7, twinkle: 3 } },
+  {
+    id: 'dense',
+    label: 'Dense',
+    glyph: 'dense',
+    values: { starAmount: 280, starSize: 1, twinkle: 0, spikes: 5 },
+    sharpStars: true,
+  },
   {
     id: 'spiky',
     label: 'Spiky',
