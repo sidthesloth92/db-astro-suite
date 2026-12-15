@@ -67,7 +67,7 @@ export class AnnotationFiltersPanelComponent {
   /** The star class tiles of the "Stars" section (the field star labels button follows them). */
   protected readonly starTiles = ANNOTATION_STAR_FILTER_TILES;
 
-  /** The plain catalogue tiles of the "Catalogs" section (Abell, with its swatch, follows them). */
+  /** The catalogue tiles of the "Catalogs" section. */
   protected readonly catalogTiles = ANNOTATION_CATALOG_FILTER_TILES;
 
   /** Tiles of the "Object types" section: each type's checkbox and colour swatch. */

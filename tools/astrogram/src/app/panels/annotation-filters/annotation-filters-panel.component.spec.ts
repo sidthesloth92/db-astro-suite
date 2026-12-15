@@ -137,7 +137,7 @@ describe('AnnotationFiltersPanelComponent', () => {
     });
 
     it('should follow a filter tile and a display tile as they are clicked', () => {
-      for (const label of ['Quasars', 'Show distance', 'Galaxies', 'Abell']) {
+      for (const label of ['Quasars', 'Show distance', 'Galaxies', 'Galaxy Clusters']) {
         const before = tile(label).getAttribute('aria-pressed');
 
         tile(label).click();
@@ -432,9 +432,9 @@ describe('AnnotationFiltersPanelComponent', () => {
       expect(cell?.querySelector('button.check')?.textContent?.trim()).toBe('Galaxies');
     });
 
-    it('should pair the galaxy clusters swatch with the Abell checkbox', () => {
+    it('should pair the galaxy clusters swatch with the Galaxy Clusters checkbox', () => {
       const cell = swatch('galaxy-cluster').closest('.check-cell');
-      expect(cell?.querySelector('button.check')?.textContent?.trim()).toBe('Abell');
+      expect(cell?.querySelector('button.check')?.textContent?.trim()).toBe('Galaxy Clusters');
     });
 
     it('should keep every swatch reachable by keyboard', () => {

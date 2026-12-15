@@ -211,33 +211,6 @@
           <span class="lbl">{{ tile.label }}</span>
         </button>
       }
-      <!-- Abell is the galaxy-cluster catalogue, so its tile carries the
-           galaxy-cluster colour swatch. The swatch is a sibling of the
-           checkbox button, never a child (no nested interactive elements). -->
-      <div class="check-cell">
-        <button
-          type="button"
-          class="check"
-          [class.is-on]="filters().showAbellClusters"
-          [attr.aria-pressed]="filters().showAbellClusters"
-          [dbaTooltip]="'Show Abell galaxy clusters.'"
-          (click)="toggle('showAbellClusters')"
-        >
-          <span class="box">
-            @if (filters().showAbellClusters) {
-              <dba-ui-icon [def]="checkIcon" [size]="9" />
-            }
-          </span>
-          <span class="lbl">Abell</span>
-        </button>
-        <dba-ui-color-swatch-input
-          [swatchOnly]="true"
-          [value]="kindStyles()['galaxy-cluster'].color"
-          ariaLabel="Color for galaxy clusters"
-          [dbaTooltip]="'Ring and label color of galaxy clusters.'"
-          (valueChange)="setKindColor('galaxy-cluster', $event)"
-        />
-      </div>
     </div>
   </dba-ui-inspector-section>
 
@@ -267,7 +240,7 @@
         type="button"
         class="reset-btn"
         [dbaTooltip]="
-          'Give every object type, stars and galaxy clusters included, its original color again. Also switches Use one color off.'
+          'Give every object type, stars included, its original color again. Also switches Use one color off.'
         "
         (click)="resetKindColors()"
       >

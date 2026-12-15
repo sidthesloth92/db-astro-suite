@@ -43,6 +43,14 @@ export const ANNOTATION_TYPE_FILTER_TILES: readonly AnnotationTypeFilterTile[] =
     swatchTooltip: 'Ring and label color of galaxies.',
   },
   {
+    filter: 'showAbellClusters',
+    kind: 'galaxy-cluster',
+    label: 'Galaxy Clusters',
+    tooltip: 'Show galaxy clusters from the Abell catalogue.',
+    swatchLabel: 'Color for galaxy clusters',
+    swatchTooltip: 'Ring and label color of galaxy clusters.',
+  },
+  {
     filter: 'showOpenClusters',
     kind: 'open-cluster',
     label: 'Open Clusters',
