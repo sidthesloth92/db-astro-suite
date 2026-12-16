@@ -21,6 +21,4 @@ export interface LookPreset<K extends string> {
   glyph: LookPresetGlyph;
   /** Slider values the preset applies. */
   values: Partial<Record<K, number>>;
-  /** 3D only: whether the preset turns Sharp Stars on (true) or off (false). */
-  sharpStars?: boolean;
 }

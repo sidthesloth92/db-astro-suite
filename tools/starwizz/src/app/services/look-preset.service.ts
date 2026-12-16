@@ -41,11 +41,7 @@ export class LookPresetService {
   /** Id of the Stars preset matching the current sliders, or null ("Custom"). */
   readonly activeStarId = computed<string | null>(() =>
     this.simService.is3dMode()
-      ? matchingPresetId(
-          STARS_3D_PRESETS,
-          (key) => this.scene3d.controls[key](),
-          this.scene3d.hasSharpStars(),
-        )
+      ? matchingPresetId(STARS_3D_PRESETS, (key) => this.scene3d.controls[key]())
       : matchingPresetId(STARS_2D_PRESETS, (key) => this.simService.getControlValue(key)),
   );
 
@@ -66,7 +62,6 @@ export class LookPresetService {
         // Object.entries widens keys to string; they come from a Scene3dControlKey record.
         if (value !== undefined) this.scene3d.updateControl(key as keyof typeof preset.values, value);
       }
-      if (preset.sharpStars !== undefined) this.scene3d.setSharpStars(preset.sharpStars);
       return;
     }
     const preset = (section === 'scene' ? SCENE_2D_PRESETS : STARS_2D_PRESETS).find(

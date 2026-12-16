@@ -334,15 +334,7 @@
 
         <dba-ui-control-group title="Look">
           <ng-container [ngTemplateOutlet]="sceneSliderRow" [ngTemplateOutletContext]="{ $implicit: 'starSize' }" />
-          <dba-ui-option-card
-            label="Sharp stars"
-            [help]="sharpStarsHelp"
-            [checked]="scene3d.hasSharpStars()"
-            [summary]="'Spikes ' + formatSceneControlValue('spikes')"
-            (checkedChange)="scene3d.setSharpStars($event)"
-          >
-            <ng-container [ngTemplateOutlet]="sceneSliderRow" [ngTemplateOutletContext]="{ $implicit: 'spikes' }" />
-          </dba-ui-option-card>
+          <ng-container [ngTemplateOutlet]="sceneSliderRow" [ngTemplateOutletContext]="{ $implicit: 'spikes' }" />
         </dba-ui-control-group>
       }
     }

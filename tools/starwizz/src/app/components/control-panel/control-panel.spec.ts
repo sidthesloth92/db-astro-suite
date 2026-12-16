@@ -122,12 +122,6 @@ describe('ControlPanel', () => {
     function host(): HTMLElement {
       return panel();
     }
-    /** The Sharp Stars switch on the 3D Stars tab. */
-    function sharpSwitch(): HTMLButtonElement {
-      // Justification for the non-null assertion: the switch is always rendered on the 3D Stars
-      // tab, and every spec that calls this has opened it first.
-      return host().querySelector<HTMLButtonElement>('[role="switch"][aria-label="Sharp stars"]')!;
-    }
     function enter3d(): void {
       component.updateRenderMode('3d');
       fixture.detectChanges();
@@ -236,27 +230,12 @@ describe('ControlPanel', () => {
       expect(sliderNames()).not.toContain('Depth');
     });
 
-    it('should offer sharp stars as one switch that is on to begin with, with Spikes', () => {
+    it('should draw crisp stars with Spikes as a plain slider, no Sharp stars switch', () => {
       enter3d();
       openTab('stars');
-      expect(sharpSwitch().getAttribute('aria-checked')).toBe('true');
-      expect(scene3d.settings().starStyle).toBe('sharp');
+      expect(switchNames()).not.toContain('Sharp stars');
       expect(sliderNames()).toContain('Spikes');
-    });
-
-    it("should keep the photo's own stars and hide Spikes when Sharp Stars is switched off", () => {
-      enter3d();
-      openTab('stars');
-
-      sharpSwitch().click();
-      fixture.detectChanges();
-      expect(scene3d.settings().starStyle).toBe('original');
-      expect(sliderNames()).not.toContain('Spikes');
-
-      sharpSwitch().click();
-      fixture.detectChanges();
       expect(scene3d.settings().starStyle).toBe('sharp');
-      expect(sliderNames()).toContain('Spikes');
     });
 
     it('should explain how to aim when the Custom direction is chosen', () => {

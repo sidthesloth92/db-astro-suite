@@ -55,21 +55,18 @@ export const STARS_3D_PRESETS: readonly LookPreset<Scene3dControlKey>[] = [
     label: 'Classic',
     glyph: 'classic',
     values: { starAmount: 100, starSize: 1, twinkle: 0, spikes: 5 },
-    sharpStars: true,
   },
   {
     id: 'dense',
     label: 'Dense',
     glyph: 'dense',
     values: { starAmount: 280, starSize: 1, twinkle: 0, spikes: 5 },
-    sharpStars: true,
   },
   {
     id: 'spiky',
     label: 'Spiky',
     glyph: 'spiky',
     values: { starAmount: 80, starSize: 1.6, spikes: 10 },
-    sharpStars: true,
   },
 ];
 
