@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.44.0](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.43.1...db-astro-suite-v1.44.0) (2026-12-21)
+
+
+### Features
+
+* **astrospike:** open TIFF files, paste images, custom presets, undo/redo, JWST's small spikes and a brush to hide spikes ([#168](https://github.com/sidthesloth92/db-astro-suite/issues/168)) ([2843a2e](https://github.com/sidthesloth92/db-astro-suite/commit/2843a2e07d4190077990ed2daf2070e67c96a68c))
+
 ## [1.43.1](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.43.0...db-astro-suite-v1.43.1) (2026-12-13)
 
 
