@@ -83,8 +83,9 @@ function getArmSprite(
  * wide Moffat-tailed skirt in the star's `haloColor` under a compact hot core
  * in its `color` blended toward white — then the central glow at
  * (x * scale, y * scale) and `spikeCount` arms rotated by the preset offset,
- * the user rotation, and the arm index. Every preset draws the halo; there is
- * no other bloom.
+ * the user rotation, and the arm index, followed by the preset's smaller
+ * secondary arms when it has them (the JWST preset's short horizontal pair).
+ * Every preset draws the halo; there is no other bloom.
  *
  * The skirt composites with 'screen', everything else with 'lighter'. A
  * bright star's skirt is wide and strong, and added on top of a bright
@@ -231,6 +232,27 @@ export function renderSpikes(
           geometry.lengthPx,
           geometry.thicknessPx,
         );
+      }
+      // The preset's smaller arms ride on the same sprite, shortened, thinned
+      // and dimmed. They are part of the preset's own pattern: with the arm
+      // count switched away from the preset's, there is no pattern for them
+      // to sit between.
+      const secondary = params.preset.secondaryArms;
+      if (secondary !== undefined && params.spikeCount === params.preset.spikeCount) {
+        const secondaryThicknessPx = geometry.thicknessPx * secondary.thicknessRatio;
+        const firstAngle = baseAngle + (secondary.angleOffsetDeg * Math.PI) / 180;
+        ctx.globalAlpha = geometry.alphaPeak * secondary.intensityRatio;
+        for (let i = 0; i < secondary.count; i++) {
+          ctx.setTransform(1, 0, 0, 1, cx, cy);
+          ctx.rotate(firstAngle + (i * 2 * Math.PI) / secondary.count);
+          ctx.drawImage(
+            armSprite,
+            0,
+            -secondaryThicknessPx / 2,
+            geometry.lengthPx * secondary.lengthRatio,
+            secondaryThicknessPx,
+          );
+        }
       }
     }
   } finally {

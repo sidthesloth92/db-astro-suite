@@ -9,7 +9,7 @@
   <input
     #fileInput
     type="file"
-    accept="image/png,image/jpeg"
+    [accept]="fileAccept"
     hidden
     data-testid="file-input"
     (change)="onFileInputChange($event)"
@@ -20,7 +20,7 @@
   </div>
 
   <p class="dropzone__title">Drop your astrophoto here</p>
-  <p class="dropzone__help">PNG or JPEG · drag &amp; drop, or</p>
+  <p class="dropzone__help">PNG, JPEG or TIFF · drag &amp; drop, paste, or</p>
 
   <dba-ui-text-button label="Select image" size="sm" (clicked)="openFilePicker()">
     <dba-ui-icon slot="leading" [def]="uploadIcon" [size]="14" />

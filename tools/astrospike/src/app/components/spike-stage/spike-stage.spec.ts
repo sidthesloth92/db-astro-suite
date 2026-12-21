@@ -5,6 +5,7 @@ import { ImageLoadService } from '../../services/image-load.service';
 import { SpikeEditorService } from '../../services/spike-editor.service';
 import { SpikeExportService } from '../../services/spike-export.service';
 import { StarDetectionService } from '../../services/star-detection.service';
+import { COMPARE_INITIAL_POSITION } from '../../constants/compare-handle.constants';
 import { STAGE_CLICK_HOLD_MS, STAGE_WHEEL_ZOOM_FACTOR } from '../../constants/render.constants';
 import { SpikeStage } from './spike-stage';
 
@@ -180,12 +181,12 @@ describe('SpikeStage', () => {
   });
 
   describe('before/after comparison', () => {
-    it('should keep the original hidden until the divider is moved', async () => {
+    it('should open the divider at its starting position until it is moved', async () => {
       await loadStubImage();
 
       const after: HTMLElement | null =
         fixture.nativeElement.querySelector('canvas.after-canvas');
-      expect(after?.style.clipPath).toContain('0%');
+      expect(after?.style.clipPath).toContain(`${COMPARE_INITIAL_POSITION * 100}%`);
       expect(after?.style.clipPath).not.toContain('40%');
     });
 
@@ -841,6 +842,214 @@ describe('SpikeStage', () => {
       );
 
       expect(editor.hoveredStarId()).toBeNull();
+    });
+  });
+
+  describe('undo, redo and the brush tool', () => {
+    beforeEach(async () => {
+      await loadStubImage();
+      editor.allStars.set([makeStar(0, 100, 50), makeStar(1, 300, 150)]);
+      fixture.detectChanges();
+    });
+
+    /** Finds an undo/redo button by its title. */
+    function historyButton(title: string): HTMLButtonElement {
+      const button: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+        `.stage-history button[title="${title}"]`,
+      );
+      if (button === null) {
+        throw new Error(`${title} button not rendered`);
+      }
+      return button;
+    }
+
+    /** The tool-rail button that turns the brush on and off. */
+    function brushTool(): HTMLButtonElement {
+      const button: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+        '.stage-tools button[title="Hide spikes in an area"]',
+      );
+      if (button === null) {
+        throw new Error('brush tool not rendered');
+      }
+      return button;
+    }
+
+    /** Presses a key on the page, or in the given element. */
+    function pressKey(init: KeyboardEventInit, target: EventTarget = document): void {
+      target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+      fixture.detectChanges();
+    }
+
+    /** A text field on the page, removed again after the test. */
+    function addTextField(): HTMLInputElement {
+      const field = document.createElement('input');
+      field.type = 'text';
+      document.body.appendChild(field);
+      return field;
+    }
+
+    it('should only enable Undo once there is an edit to take back', () => {
+      expect(historyButton('Undo').disabled).toBeTrue();
+      expect(historyButton('Redo').disabled).toBeTrue();
+
+      editor.updateControl('length', 2);
+      fixture.detectChanges();
+
+      expect(historyButton('Undo').disabled).toBeFalse();
+    });
+
+    it('should step back and forward from the Undo and Redo buttons', () => {
+      const undoSpy = spyOn(editor, 'undo').and.callThrough();
+      const redoSpy = spyOn(editor, 'redo').and.callThrough();
+      editor.updateControl('length', 2);
+      fixture.detectChanges();
+
+      historyButton('Undo').click();
+      fixture.detectChanges();
+      expect(undoSpy).toHaveBeenCalledTimes(1);
+      expect(editor.controls.length()).toBe(1);
+      expect(historyButton('Redo').disabled).toBeFalse();
+
+      historyButton('Redo').click();
+      fixture.detectChanges();
+      expect(redoSpy).toHaveBeenCalledTimes(1);
+      expect(editor.controls.length()).toBe(2);
+    });
+
+    it('should undo with Ctrl+Z and redo with Ctrl+Shift+Z', () => {
+      editor.updateControl('length', 2);
+
+      pressKey({ key: 'z', ctrlKey: true });
+      expect(editor.controls.length()).toBe(1);
+
+      pressKey({ key: 'Z', ctrlKey: true, shiftKey: true });
+      expect(editor.controls.length()).toBe(2);
+    });
+
+    it('should leave Ctrl+Z to a text field the user is typing in', () => {
+      const field = addTextField();
+      try {
+        editor.updateControl('length', 2);
+
+        pressKey({ key: 'z', ctrlKey: true }, field);
+
+        expect(editor.controls.length()).toBe(2);
+      } finally {
+        field.remove();
+      }
+    });
+
+    it('should turn the brush on and off from the tool rail', () => {
+      brushTool().click();
+      fixture.detectChanges();
+
+      expect(editor.isBrushing()).toBeTrue();
+      expect(fixture.nativeElement.querySelector('dba-as-brush-bar')).not.toBeNull();
+      // The divider's grip would sit in the way of a stroke.
+      expect(fixture.nativeElement.querySelector('dba-as-compare-handle')).toBeNull();
+
+      brushTool().click();
+      fixture.detectChanges();
+
+      expect(editor.isBrushing()).toBeFalse();
+      expect(fixture.nativeElement.querySelector('dba-as-brush-bar')).toBeNull();
+      expect(fixture.nativeElement.querySelector('dba-as-compare-handle')).not.toBeNull();
+    });
+
+    it('should leave brush mode on Escape', () => {
+      brushTool().click();
+      fixture.detectChanges();
+
+      pressKey({ key: 'Escape' });
+
+      expect(editor.isBrushing()).toBeFalse();
+    });
+
+    it('should keep brush mode when Escape is pressed in a text field', () => {
+      const field = addTextField();
+      try {
+        brushTool().click();
+        fixture.detectChanges();
+
+        pressKey({ key: 'Escape' }, field);
+
+        expect(editor.isBrushing()).toBeTrue();
+      } finally {
+        field.remove();
+      }
+    });
+  });
+
+  describe('paste', () => {
+    let pasteSpy: jasmine.Spy;
+
+    beforeEach(() => {
+      pasteSpy = spyOn(editor, 'loadPastedImage').and.resolveTo();
+    });
+
+    /** Pastes these files on the page, or in the given element. */
+    function paste(files: readonly File[], target: EventTarget = document): ClipboardEvent {
+      const clipboardData = new DataTransfer();
+      for (const file of files) {
+        clipboardData.items.add(file);
+      }
+      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData });
+      target.dispatchEvent(event);
+      return event;
+    }
+
+    it('should load an image pasted anywhere on the page', () => {
+      const file = new File(['x'], 'clip.png', { type: 'image/png' });
+
+      const event = paste([file]);
+
+      expect(pasteSpy).toHaveBeenCalledOnceWith(file);
+      expect(event.defaultPrevented).toBeTrue();
+    });
+
+    it('should replace a loaded image with a pasted one', async () => {
+      await loadStubImage();
+      const file = new File(['x'], 'next.png', { type: 'image/png' });
+
+      paste([file]);
+
+      expect(pasteSpy).toHaveBeenCalledOnceWith(file);
+    });
+
+    it('should ignore a paste into a text field', () => {
+      const field = document.createElement('input');
+      field.type = 'text';
+      document.body.appendChild(field);
+      try {
+        paste([new File(['x'], 'clip.png', { type: 'image/png' })], field);
+
+        expect(pasteSpy).not.toHaveBeenCalled();
+      } finally {
+        field.remove();
+      }
+    });
+
+    it('should ignore a paste that carries no image', () => {
+      paste([new File(['hello'], 'notes.txt', { type: 'text/plain' })]);
+
+      expect(pasteSpy).not.toHaveBeenCalled();
+    });
+
+    it('should pass an unreadable image type on when there is nothing loaded to lose', () => {
+      const file = new File(['x'], 'clip.gif', { type: 'image/gif' });
+
+      paste([file]);
+
+      // The loader explains that the type is not supported.
+      expect(pasteSpy).toHaveBeenCalledOnceWith(file);
+    });
+
+    it('should not throw a loaded image away for an image type that cannot load', async () => {
+      await loadStubImage();
+
+      paste([new File(['x'], 'clip.gif', { type: 'image/gif' })]);
+
+      expect(pasteSpy).not.toHaveBeenCalled();
     });
   });
 });

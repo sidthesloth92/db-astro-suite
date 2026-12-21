@@ -1,4 +1,6 @@
 import { Locator, Page, expect } from "@playwright/test";
+import { readFileSync } from "fs";
+import path from "path";
 
 /**
  * Slider labels rendered by the AstroSpike controls pane. Values map 1:1 to the
@@ -298,5 +300,225 @@ export class AstroSpikePage {
   /** Locator for the per-star controls docked at the top of the pane. */
   getStarControls(): Locator {
     return this.controlPanel.getByRole("region", { name: /spike controls/i });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Opening images: in-memory files and paste
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Loads an in-memory file through the dropzone's file input, removing
+   * whatever is loaded first, exactly as {@link loadImage} does for a path.
+   */
+  async loadImageBytes(file: {
+    name: string;
+    mimeType: string;
+    buffer: Buffer;
+  }): Promise<void> {
+    if ((await this.fileInput.count()) === 0) {
+      await this.clearImage();
+    }
+    await this.fileInput.waitFor({ state: "attached" });
+    await this.fileInput.setInputFiles(file);
+  }
+
+  /**
+   * Pastes an image file onto the page, as Cmd/Ctrl+V with an image on the
+   * clipboard would. The paste lands on the document, not in a text field.
+   */
+  async pasteImageFile(absolutePath: string, mimeType: string): Promise<void> {
+    const base64 = readFileSync(absolutePath).toString("base64");
+    const name = path.basename(absolutePath);
+    await this.page.evaluate(
+      ({ data, fileName, type }) => {
+        const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([bytes], fileName, { type }));
+        document.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData: transfer,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      },
+      { data: base64, fileName: name, type: mimeType },
+    );
+  }
+
+  /** Pastes plain text onto the page, outside any text field. */
+  async pasteText(text: string): Promise<void> {
+    await this.page.evaluate((value) => {
+      const transfer = new DataTransfer();
+      transfer.setData("text/plain", value);
+      document.dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData: transfer,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    }, text);
+  }
+
+  /** The export panel's line stating the loaded image's size in pixels. */
+  getSourceSizeNote(width: number, height: number): Locator {
+    return this.page.getByText(new RegExp(`^${width} × ${height} px`));
+  }
+
+  /** The export panel's note that a deep source exports at 8 bits. */
+  getBitDepthNote(): Locator {
+    return this.page.getByTestId("bit-depth-note");
+  }
+
+  /** Any error the studio is showing (a failed load, a failed export). */
+  getErrorAlert(): Locator {
+    return this.page.getByRole("alert");
+  }
+
+  // ---------------------------------------------------------------------------
+  // Custom presets
+  // ---------------------------------------------------------------------------
+
+  /** The "Edited" tag the preset card shows while the look has unsaved changes. */
+  getPresetEditedTag(): Locator {
+    // Text content is "Edited"; CSS uppercases what the user sees.
+    return this.getSelectedPreset().getByText("Edited", { exact: true });
+  }
+
+  /** The card footer's button that starts saving a built-in look under a name. */
+  getSaveAsNewLookButton(): Locator {
+    return this.page.getByRole("button", { name: "Save as new look" });
+  }
+
+  /** The card footer's button that saves an edited custom preset as a copy. */
+  getSaveAsNewButton(): Locator {
+    return this.page.getByRole("button", { name: "Save as new", exact: true });
+  }
+
+  /** The card footer's button that overwrites the named custom preset. */
+  getUpdatePresetButton(name: string): Locator {
+    return this.page.getByRole("button", { name: `Update preset ${name}` });
+  }
+
+  /**
+   * Saves the current, edited built-in look as a new preset: Save as new look,
+   * type the name, press Enter.
+   */
+  async saveLookAsNewPreset(name: string): Promise<void> {
+    await this.getSaveAsNewLookButton().click();
+    const field = this.page.getByLabel("Preset name");
+    await field.fill(name);
+    await field.press("Enter");
+  }
+
+  /** Overwrites the active custom preset with the current look. */
+  async updatePreset(name: string): Promise<void> {
+    await this.getUpdatePresetButton(name).click();
+  }
+
+  /** Opens the preset dropdown. */
+  async openPresetMenu(): Promise<void> {
+    await this.presetTrigger.click();
+  }
+
+  /** A saved preset's row in the open dropdown's "Your presets" list. */
+  getSavedPresetOption(name: string): Locator {
+    return this.page
+      .getByRole("list", { name: "Your presets" })
+      .getByRole("button", { name: new RegExp(`^${name}`) });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Undo and redo
+  // ---------------------------------------------------------------------------
+
+  /** The stage's Undo button. */
+  getUndoButton(): Locator {
+    return this.page.getByRole("button", { name: "Undo", exact: true });
+  }
+
+  /** The stage's Redo button. */
+  getRedoButton(): Locator {
+    return this.page.getByRole("button", { name: "Redo", exact: true });
+  }
+
+  /** Steps back one edit with the stage's Undo button. */
+  async undo(): Promise<void> {
+    await this.getUndoButton().click();
+  }
+
+  /** Re-applies the last undone edit with the stage's Redo button. */
+  async redo(): Promise<void> {
+    await this.getRedoButton().click();
+  }
+
+  /** Steps back one edit with Cmd+Z (macOS) or Ctrl+Z (elsewhere). */
+  async undoWithKeyboard(): Promise<void> {
+    await this.page.keyboard.press("ControlOrMeta+z");
+  }
+
+  /** Re-applies the last undone edit with Cmd/Ctrl+Shift+Z. */
+  async redoWithKeyboard(): Promise<void> {
+    await this.page.keyboard.press("ControlOrMeta+Shift+z");
+  }
+
+  // ---------------------------------------------------------------------------
+  // Brush: hide spikes in an area
+  // ---------------------------------------------------------------------------
+
+  /** The canvas rail button that turns the brush tool on and off. */
+  getBrushTool(): Locator {
+    return this.page.getByRole("button", { name: "Hide spikes in an area" });
+  }
+
+  /** The bar shown over the stage while the brush tool is on. */
+  getBrushBar(): Locator {
+    return this.page.getByRole("region", { name: "Hide spikes in an area" });
+  }
+
+  /** Turns the brush tool on from the canvas rail. */
+  async openBrush(): Promise<void> {
+    await this.getBrushTool().click();
+    await expect(this.getBrushBar()).toBeVisible();
+  }
+
+  /**
+   * Paints three horizontal strokes across the middle of the image with the
+   * mouse, covering a broad band of it.
+   */
+  async paintAcrossImage(): Promise<void> {
+    const box = await this.getResultCanvas().boundingBox();
+    if (box === null) {
+      throw new Error("result canvas has no layout");
+    }
+    for (const row of [0.35, 0.5, 0.65]) {
+      const y = box.y + box.height * row;
+      await this.page.mouse.move(box.x + box.width * 0.1, y);
+      await this.page.mouse.down();
+      await this.page.mouse.move(box.x + box.width * 0.9, y, { steps: 20 });
+      await this.page.mouse.up();
+    }
+  }
+
+  /** The brush bar's line reporting how many spikes the painted areas hide. */
+  getHiddenSpikesLine(): Locator {
+    return this.getBrushBar().getByText(/^\d+ spikes? hidden$/);
+  }
+
+  /** Reads how many spikes the painted areas hide, from the brush bar. */
+  async getHiddenSpikeCount(): Promise<number> {
+    const text = (await this.getHiddenSpikesLine().innerText()).trim();
+    return Number.parseInt(text, 10);
+  }
+
+  /** Removes every painted area with the brush bar's Clear all. */
+  async clearBrushAreas(): Promise<void> {
+    await this.getBrushBar().getByRole("button", { name: "Clear all" }).click();
+  }
+
+  /** Leaves the brush tool with the brush bar's Done. */
+  async finishBrushing(): Promise<void> {
+    await this.getBrushBar().getByRole("button", { name: "Done" }).click();
   }
 }

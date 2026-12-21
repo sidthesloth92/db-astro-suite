@@ -206,4 +206,40 @@ describe('ExportControls', () => {
     expect(fixture.nativeElement.textContent).toContain('1600 × 1100 px · same as source');
   });
 
+  describe('bit-depth note', () => {
+    /** The note saying the source was reduced to 8 bits, or null. */
+    function bitDepthNote(): HTMLElement | null {
+      return fixture.nativeElement.querySelector('[data-testid="bit-depth-note"]');
+    }
+
+    it('should say a 16-bit source exports at 8 bits', () => {
+      editor.imageMeta.set({ fileName: 'm42.tif', width: 6, height: 4, sourceBitsPerSample: 16 });
+      fixture.detectChanges();
+
+      expect(bitDepthNote()?.textContent?.trim()).toBe('16-bit source · exports are 8-bit');
+    });
+
+    it('should say nothing about depth for an 8-bit source', () => {
+      editor.imageMeta.set({ fileName: 'm42.png', width: 6, height: 4 });
+      fixture.detectChanges();
+
+      expect(bitDepthNote()).toBeNull();
+      expect(fixture.nativeElement.textContent).not.toContain('exports are 8-bit');
+    });
+
+    it('should say nothing before an image is loaded', () => {
+      expect(bitDepthNote()).toBeNull();
+    });
+
+    it('should drop the note when a deep image is replaced by an 8-bit one', () => {
+      editor.imageMeta.set({ fileName: 'm42.tif', width: 6, height: 4, sourceBitsPerSample: 32 });
+      fixture.detectChanges();
+      expect(bitDepthNote()?.textContent).toContain('32-bit source');
+
+      editor.imageMeta.set({ fileName: 'm42.png', width: 6, height: 4 });
+      fixture.detectChanges();
+
+      expect(bitDepthNote()).toBeNull();
+    });
+  });
 });

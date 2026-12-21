@@ -1,0 +1,44 @@
+<section class="brush-bar" aria-label="Hide spikes in an area">
+  <div class="brush-bar__id">
+    <span class="brush-bar__title">Hide spikes</span>
+    <span class="brush-bar__note">Paint over stars to remove their spikes and glow.</span>
+    <span class="brush-bar__count" aria-live="polite">{{ hiddenLabel() }}</span>
+  </div>
+
+  <span class="brush-bar__rule" aria-hidden="true"></span>
+
+  <dba-ui-segmented-tabs
+    class="brush-bar__mode"
+    size="sm"
+    [options]="modeTabs"
+    [value]="editor.brushMode()"
+    (valueChange)="onModeChange($event)"
+  ></dba-ui-segmented-tabs>
+
+  <div class="brush-bar__field">
+    <div class="brush-bar__row">
+      <span class="brush-bar__key">Size</span>
+      <span class="brush-bar__value">{{ editor.brushSize() }} px</span>
+    </div>
+    <dba-ui-micro-slider
+      [value]="editor.brushSize()"
+      [min]="sizeMin"
+      [max]="sizeMax"
+      [step]="sizeStep"
+      [showReadout]="false"
+      (valueChange)="onSizeChange($event)"
+    ></dba-ui-micro-slider>
+  </div>
+
+  <div class="brush-bar__actions">
+    <dba-ui-text-button
+      label="Clear all"
+      variant="secondary"
+      accent="cyan"
+      size="sm"
+      [disabled]="!hasAreas()"
+      (clicked)="onClear()"
+    />
+    <dba-ui-text-button label="Done" accent="cyan" size="sm" (clicked)="onDone()" />
+  </div>
+</section>
