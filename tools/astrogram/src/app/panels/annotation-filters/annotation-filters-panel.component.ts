@@ -64,7 +64,7 @@ export class AnnotationFiltersPanelComponent {
   /** Counter-clockwise rotate glyph rendered on the reset-colours button. */
   protected readonly rotateCcwIcon = rotateCcwIcon;
 
-  /** The star class tiles of the "Stars" section (the field star labels button follows them). */
+  /** The star class tiles of the "Stars" section (the Other Stars labels button sits beside its tile). */
   protected readonly starTiles = ANNOTATION_STAR_FILTER_TILES;
 
   /** The catalogue tiles of the "Catalogs" section. */
@@ -100,14 +100,14 @@ export class AnnotationFiltersPanelComponent {
   /** Colour of each object type, shown by the legend swatches. */
   readonly kindStyles = computed(() => this.mapData().kindStyles);
 
-  /** Text of the button beside Field Stars: what a click on it will do. */
+  /** Text of the button beside Other Stars: what a click on it will do. */
   readonly fieldStarLabelsAction = computed(() =>
     this.settings().showFieldStarLabels ? 'Hide labels' : 'Show labels',
   );
 
   /** Accessible name of that button, telling it apart from Display's "Show labels". */
   readonly fieldStarLabelsAriaLabel = computed(
-    () => `${this.fieldStarLabelsAction()} on field stars`,
+    () => `${this.fieldStarLabelsAction()} on other stars`,
   );
 
   /** Sets the ring and label colour of one object type from its swatch. */

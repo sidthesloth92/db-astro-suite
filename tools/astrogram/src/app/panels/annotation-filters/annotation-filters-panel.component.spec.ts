@@ -132,7 +132,7 @@ describe('AnnotationFiltersPanelComponent', () => {
       expect(pressed('Show magnitudes')).toBe('true');
       expect(pressed('Show distance')).toBe('true');
       expect(pressed('Named objects only')).toBe('false');
-      expect(pressed('Field Stars')).toBe('false');
+      expect(pressed('Other Stars')).toBe('false');
       expect(pressed('Quasars')).toBe('false');
     });
 
@@ -198,11 +198,11 @@ describe('AnnotationFiltersPanelComponent', () => {
       expect(named?.classList.contains('is-on')).toBeFalse();
     });
 
-    it('should leave Field Stars and Quasars off, and the other types on', () => {
+    it('should leave Other Stars and Quasars off, and the other types on', () => {
       const fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
       fixture.detectChanges();
       const root: HTMLElement = fixture.nativeElement;
-      expect(tile(root, 'Field Stars')?.classList.contains('is-on')).toBeFalse();
+      expect(tile(root, 'Other Stars')?.classList.contains('is-on')).toBeFalse();
       expect(tile(root, 'Quasars')?.classList.contains('is-on')).toBeFalse();
       expect(tile(root, 'Named Stars')?.classList.contains('is-on')).toBeTrue();
       expect(tile(root, 'HD Stars')?.classList.contains('is-on')).toBeTrue();
@@ -300,7 +300,7 @@ describe('AnnotationFiltersPanelComponent', () => {
     /** The button beside Field Stars, found by the accessible name it carries. */
     function labelsButton(action: 'Show' | 'Hide'): HTMLButtonElement | null {
       return root.querySelector<HTMLButtonElement>(
-        `button[aria-label="${action} labels on field stars"]`,
+        `button[aria-label="${action} labels on other stars"]`,
       );
     }
 
@@ -310,12 +310,12 @@ describe('AnnotationFiltersPanelComponent', () => {
       root = fixture.nativeElement;
     });
 
-    it('should not offer the labels button while Field Stars is off', () => {
+    it('should not offer the labels button while Other Stars is off', () => {
       expect(labelsButton('Show')).toBeNull();
       expect(labelsButton('Hide')).toBeNull();
     });
 
-    it('should offer "Show labels" once Field Stars is on, with labels still off', () => {
+    it('should offer "Show labels" once Other Stars is on, with labels still off', () => {
       fixture.componentInstance.toggle('showFieldStars');
       fixture.detectChanges();
 

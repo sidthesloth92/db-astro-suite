@@ -17,9 +17,9 @@ export const ANNOTATION_STAR_FILTER_TILES: readonly AnnotationFilterTile[] = [
   },
   {
     filter: 'showFieldStars',
-    label: 'Field Stars',
+    label: 'Other Stars',
     tooltip:
-      'Show anonymous survey stars (for example Gaia), limited by the magnitude slider. They appear as small marks. Use Show labels beside this option to add their catalogue numbers.',
+      'Show all remaining stars: the ones with no name and no HD number, only a survey number such as Gaia DR3. Limited by the magnitude slider. They appear as small marks. Use Show labels beside this option to add their numbers.',
   },
 ];
 
