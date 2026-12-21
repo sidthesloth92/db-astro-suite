@@ -22,7 +22,9 @@
       <dba-ui-icon [def]="circleHelpIcon" [size]="18" />
     </dba-ui-icon-button>
 
-    @if (!sheetExpanded()) {
+    <!-- Hidden while the brush is on: the brush bar sits along the bottom of
+         the screen and its Done button would be under this one. -->
+    @if (!sheetExpanded() && !editor.isBrushing()) {
       <dba-ui-icon-button
         class="as-mobile-fab"
         accent="cyan"

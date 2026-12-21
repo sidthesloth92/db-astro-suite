@@ -14,11 +14,12 @@
     <canvas
       #markerCanvas
       class="stage-canvas marker-canvas"
-      [style.clip-path]="afterClipPath()"
+      [style.clip-path]="markerClipPath()"
       [class.is-over-star]="isOverStar()"
       [class.is-panning]="isPanning()"
       [class.is-moving-star]="isMovingStar()"
       [class.is-adding-star]="editor.isAddingStar()"
+      [class.is-brushing]="editor.isBrushing()"
       (pointerdown)="onStagePointerDown($event)"
       (pointermove)="onStagePointerMove($event)"
       (pointerup)="onStagePointerUp($event)"
@@ -30,6 +31,28 @@
 
 
     @if (isStageReady()) {
+      <!-- Undo and redo sit apart from the tool rail, in the opposite corner:
+           two more buttons on the rail would run it off the bottom of a
+           landscape frame on a phone. -->
+      <div class="stage-history">
+        <dba-ui-icon-button
+          title="Undo"
+          [size]="36"
+          [disabled]="!canUndo()"
+          (clicked)="onUndo()"
+        >
+          <dba-ui-icon [def]="undoIcon" [size]="16" />
+        </dba-ui-icon-button>
+        <dba-ui-icon-button
+          title="Redo"
+          [size]="36"
+          [disabled]="!canRedo()"
+          (clicked)="onRedo()"
+        >
+          <dba-ui-icon [def]="redoIcon" [size]="16" />
+        </dba-ui-icon-button>
+      </div>
+
       <div class="stage-tools">
         <dba-ui-icon-button
           class="tool-add-star"
@@ -39,6 +62,15 @@
           (clicked)="onToggleAddStar()"
         >
           <dba-ui-icon [def]="targetIcon" [size]="16" />
+        </dba-ui-icon-button>
+        <dba-ui-icon-button
+          class="tool-brush"
+          [class.is-active]="editor.isBrushing()"
+          title="Hide spikes in an area"
+          [size]="36"
+          (clicked)="onToggleBrush()"
+        >
+          <dba-ui-icon [def]="brushIcon" [size]="16" />
         </dba-ui-icon-button>
         <dba-ui-icon-button
           title="Zoom in"
@@ -77,10 +109,16 @@
     }
 
     @if (isStageReady()) {
-      <span class="stage-tag stage-tag--before" [class.is-hidden]="editedStar() !== null">
+      <span
+        class="stage-tag stage-tag--before"
+        [class.is-hidden]="editedStar() !== null || editor.isBrushing()"
+      >
         Original
       </span>
-      <span class="stage-tag stage-tag--after" [class.is-hidden]="editedStar() !== null">
+      <span
+        class="stage-tag stage-tag--after"
+        [class.is-hidden]="editedStar() !== null || editor.isBrushing()"
+      >
         Spiked
       </span>
     }
@@ -95,7 +133,9 @@
 
   </div>
 
-  @if (editedStar(); as star) {
+  @if (editor.isBrushing() && isStageReady()) {
+    <dba-as-brush-bar />
+  } @else if (editedStar(); as star) {
     <dba-as-star-controls [starId]="star.id" (closed)="onStarBarClosed()" />
   }
 

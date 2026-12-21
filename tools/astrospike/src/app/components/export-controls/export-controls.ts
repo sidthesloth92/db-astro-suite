@@ -86,6 +86,16 @@ export class ExportControls {
     return meta === null ? null : `${meta.width} × ${meta.height} px · same as source`;
   });
 
+  /**
+   * Bit-depth line, shown only for a source deeper than 8 bits (a 16-bit TIFF,
+   * for example). The editor works in 8 bits, so the panel says plainly that
+   * the export is 8-bit too rather than letting the depth go unmentioned.
+   */
+  protected readonly bitDepthNote = computed(() => {
+    const depth = this.editor.imageMeta()?.sourceBitsPerSample;
+    return depth === undefined ? null : `${depth}-bit source · exports are 8-bit`;
+  });
+
   /** Exports the current image using the already-selected format. */
   protected onExport(): void {
     void this.editor.exportCurrent();

@@ -20,6 +20,10 @@
     <p class="export-size">{{ size }}</p>
   }
 
+  @if (bitDepthNote(); as note) {
+    <p class="export-size" data-testid="bit-depth-note">{{ note }}</p>
+  }
+
   <dba-ui-split-button
     class="export-split"
     menuPlacement="up"

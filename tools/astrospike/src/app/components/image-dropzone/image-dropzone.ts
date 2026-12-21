@@ -7,10 +7,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { IconComponent, lockIcon, TextButtonComponent, uploadIcon } from '@db-astro-suite/ui';
+import { IMAGE_FILE_ACCEPT } from '../../constants/image-load.constants';
 
 /**
  * Dumb drop-target card shown by the stage when no image is loaded. Accepts a
- * PNG/JPEG via full drag-and-drop or a hidden file input opened by the
+ * PNG, JPEG or TIFF via full drag-and-drop or a hidden file input opened by the
  * "Select image" button, and emits the chosen `File` — it performs no
  * validation or loading itself (the editor service owns that).
  */
@@ -28,6 +29,9 @@ export class ImageDropzone {
 
   /** True while a drag hovers over the dropzone — drives the highlight state. */
   protected readonly isDragging = signal(false);
+
+  /** File types the picker offers, as the input's `accept` value. */
+  protected readonly fileAccept = IMAGE_FILE_ACCEPT;
 
   /** Upload glyph rendered in the card and on the "Select image" button. */
   protected readonly uploadIcon = uploadIcon;

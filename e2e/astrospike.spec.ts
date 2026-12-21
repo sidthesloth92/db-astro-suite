@@ -176,11 +176,12 @@ test.describe("AstroSpike", () => {
 
     const handle = astroSpike.getCompareHandle();
     await expect(handle).toBeVisible();
-    await expect(handle).toHaveAttribute("aria-valuenow", "0");
+    // Starts a quarter of the way in, clear of the phone's swipe-back edge.
+    await expect(handle).toHaveAttribute("aria-valuenow", "25");
 
     await handle.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(handle).not.toHaveAttribute("aria-valuenow", "0");
+    await expect(handle).not.toHaveAttribute("aria-valuenow", "25");
   });
 
   test("should export a file named after the source image and its resolution", async ({

@@ -1,4 +1,11 @@
 /**
+ * Where the compare divider starts, as a fraction of the stage width. Kept in
+ * from the left edge so a phone user grabbing it does not trigger Safari's
+ * swipe-from-the-edge "go back" gesture.
+ */
+export const COMPARE_INITIAL_POSITION = 0.25;
+
+/**
  * Fraction of the stage width the compare divider moves per Arrow key press.
  */
 export const COMPARE_NUDGE_STEP = 0.02;

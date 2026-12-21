@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AnalyticsService } from '@db-astro-suite/ui';
+import { CONTROLS } from '../../constants/controls.constants';
 import { DetectedStar } from '../../models/detected-star.model';
+import { CustomPresetService } from '../../services/custom-preset.service';
 import { ImageLoadService } from '../../services/image-load.service';
 import { SpikeEditorService } from '../../services/spike-editor.service';
 import { SpikeExportService } from '../../services/spike-export.service';
@@ -289,6 +291,160 @@ describe('ControlPanel', () => {
       ]);
       expect(fixture.nativeElement.querySelector('.arms-row')).toBeTruthy();
       expect(fixture.nativeElement.textContent).toContain('Shape the spike pattern');
+    });
+  });
+
+  describe('saved looks and the Edited tag', () => {
+    let presets: CustomPresetService;
+
+    beforeEach(() => {
+      presets = TestBed.inject(CustomPresetService);
+    });
+
+    /** The preset picker's trigger row. */
+    function pickerTrigger(): HTMLButtonElement {
+      const trigger: HTMLButtonElement | null =
+        fixture.nativeElement.querySelector('button.preset-trigger');
+      if (trigger === null) {
+        throw new Error('preset trigger not rendered');
+      }
+      return trigger;
+    }
+
+    /** True while the preset picker shows its Edited tag. */
+    function isEditedShown(): boolean {
+      return pickerTrigger().textContent?.includes('Edited') ?? false;
+    }
+
+    /** The picker footer button whose label is exactly this text. */
+    function footerButton(label: string): HTMLButtonElement {
+      const buttons: NodeListOf<HTMLButtonElement> =
+        fixture.nativeElement.querySelectorAll('.preset-footer button');
+      const match = Array.from(buttons).find((button) => button.textContent?.trim() === label);
+      if (match === undefined) {
+        throw new Error(`picker footer button "${label}" not rendered`);
+      }
+      return match;
+    }
+
+    /** Names the look in the picker footer and presses Enter. */
+    function saveAs(startLabel: string, name: string): void {
+      footerButton(startLabel).click();
+      fixture.detectChanges();
+      const field: HTMLInputElement | null =
+        fixture.nativeElement.querySelector('input[aria-label="Preset name"]');
+      if (field === null) {
+        throw new Error('preset name field not rendered');
+      }
+      field.value = name;
+      field.dispatchEvent(new Event('input'));
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    /** Opens the picker menu and returns the saved-look row with this name. */
+    function savedRow(name: string): HTMLLIElement {
+      presetCard('JWST'); // opens the menu
+      const rows: NodeListOf<HTMLLIElement> =
+        fixture.nativeElement.querySelectorAll('.preset-custom-row');
+      const match = Array.from(rows).find((row) => row.textContent?.includes(name));
+      if (match === undefined) {
+        throw new Error(`saved look "${name}" not listed`);
+      }
+      return match;
+    }
+
+    it('should not mark the default look as edited', () => {
+      expect(isEditedShown()).toBeFalse();
+      expect(fixture.nativeElement.querySelector('.preset-footer')).toBeNull();
+    });
+
+    it('should mark a built-in as edited once a slider moves, and clear it when moved back', () => {
+      dragSliderLabelled('Length', '2');
+      expect(isEditedShown()).toBeTrue();
+
+      dragSliderLabelled('Length', String(CONTROLS.length.initial));
+      expect(isEditedShown()).toBeFalse();
+    });
+
+    it('should not mark a freshly picked built-in as edited', () => {
+      presetCard('JWST').click();
+      fixture.detectChanges();
+
+      expect(isEditedShown()).toBeFalse();
+    });
+
+    it('should mark a built-in as edited when its arm count changes', () => {
+      presetCard('JWST').click();
+      fixture.detectChanges();
+
+      spikeCountTab('4 spikes').click();
+      fixture.detectChanges();
+
+      expect(isEditedShown()).toBeTrue();
+    });
+
+    it('should save the look on screen through the custom preset service', () => {
+      const saveSpy = spyOn(presets, 'save').and.callThrough();
+      dragSliderLabelled('Length', '2');
+      const look = editor.look();
+
+      saveAs('Save as new look', 'Long arms');
+
+      expect(saveSpy).toHaveBeenCalledOnceWith('Long arms', look);
+      const saved = presets.findByName('Long arms');
+      expect(saved).not.toBeNull();
+      expect(editor.customPresetId()).toBe(saved?.id ?? 'missing');
+      expect(isEditedShown()).toBeFalse();
+      expect(pickerTrigger().textContent).toContain('Long arms');
+    });
+
+    it('should mark a saved look as edited after a change, and clear it after Update', () => {
+      dragSliderLabelled('Length', '2');
+      saveAs('Save as new look', 'Long arms');
+      const updateSpy = spyOn(presets, 'update').and.callThrough();
+
+      dragSliderLabelled('Rotation', '30');
+      expect(isEditedShown()).toBeTrue();
+      const id = editor.customPresetId();
+      const look = editor.look();
+
+      footerButton('Update').click();
+      fixture.detectChanges();
+
+      expect(updateSpy).toHaveBeenCalledOnceWith(id ?? 'missing', look);
+      expect(presets.find(id)?.look.controls.rotation).toBe(30);
+      expect(isEditedShown()).toBeFalse();
+    });
+
+    it('should apply a saved look picked from the menu without marking it edited', () => {
+      dragSliderLabelled('Length', '2');
+      saveAs('Save as new look', 'Long arms');
+      dragSliderLabelled('Length', String(CONTROLS.length.initial));
+      expect(isEditedShown()).toBeTrue();
+
+      savedRow('Long arms').querySelector<HTMLButtonElement>('button.preset-option')?.click();
+      fixture.detectChanges();
+
+      expect(editor.controls.length()).toBe(2);
+      expect(isEditedShown()).toBeFalse();
+    });
+
+    it('should delete a saved look through the service and keep the look on screen', () => {
+      dragSliderLabelled('Length', '2');
+      saveAs('Save as new look', 'Long arms');
+      const id = editor.customPresetId();
+      const removeSpy = spyOn(presets, 'remove').and.callThrough();
+
+      savedRow('Long arms').querySelector<HTMLButtonElement>('button.preset-delete')?.click();
+      fixture.detectChanges();
+      savedRow('Long arms').querySelector<HTMLButtonElement>('button.preset-delete')?.click();
+      fixture.detectChanges();
+
+      expect(removeSpy).toHaveBeenCalledOnceWith(id ?? 'missing');
+      expect(presets.presets()).toEqual([]);
+      expect(editor.customPresetId()).toBeNull();
+      expect(editor.controls.length()).toBe(2);
     });
   });
 });
