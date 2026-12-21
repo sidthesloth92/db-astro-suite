@@ -1,46 +1,94 @@
 <div class="preset-picker">
-  <button
-    type="button"
-    class="preset-trigger"
-    [class.is-open]="isOpen()"
-    aria-haspopup="listbox"
-    [attr.aria-expanded]="isOpen()"
-    [title]="activeSummary().description"
-    (click)="onToggle()"
-  >
-    <span class="preset-glyph" aria-hidden="true">
-      <ng-container
-        [ngTemplateOutlet]="starGlyph"
-        [ngTemplateOutletContext]="{ $implicit: activeSummary().glyph, size: 20 }"
-      />
-    </span>
-    <span class="preset-meta">
-      <span class="preset-label">
-        {{ activeSummary().label }}
-        @if (editedCustom() !== null) {
-          <span class="preset-edited">Edited</span>
-        }
+  <!-- One card: the trigger naming the active preset and, while the look has
+       unsaved edits, a footer holding its save actions. -->
+  <div class="preset-card" [class.has-footer]="hasFooter()" [class.is-naming]="hasFooter() && isNaming()">
+    <button
+      type="button"
+      class="preset-trigger"
+      [class.is-open]="isOpen()"
+      aria-haspopup="listbox"
+      [attr.aria-expanded]="isOpen()"
+      [title]="activeSummary().description"
+      (click)="onToggle()"
+    >
+      <span class="preset-glyph" aria-hidden="true">
+        <ng-container
+          [ngTemplateOutlet]="starGlyph"
+          [ngTemplateOutletContext]="{ $implicit: activeSummary().glyph, size: 20 }"
+        />
       </span>
-      <span class="preset-description">{{ activeSummary().description }}</span>
-    </span>
-    <span class="preset-chevron" aria-hidden="true">
-      <dba-ui-icon [def]="chevronIcon" [size]="14" />
-    </span>
-  </button>
+      <span class="preset-meta">
+        <span class="preset-label">
+          {{ activeSummary().label }}
+          @if (isEdited()) {
+            <span class="preset-edited">Edited</span>
+          }
+        </span>
+        <span class="preset-description">{{ activeSummary().description }}</span>
+      </span>
+      <span class="preset-chevron" aria-hidden="true">
+        <dba-ui-icon [def]="chevronIcon" [size]="14" />
+      </span>
+    </button>
 
-  <!-- Shown while a saved look has been changed since it was applied, so
-       keeping the changes is one click away instead of hidden in the menu. -->
-  @if (editedCustom(); as edited) {
-    @if (!isOpen()) {
-      <div class="preset-update-row">
-        <button type="button" class="preset-update-button" (click)="onUpdate(edited.id)">
-          <dba-ui-icon [def]="saveIcon" [size]="14" />
-          <span class="preset-update-text">Update "{{ edited.name }}"</span>
-        </button>
-        <button type="button" class="preset-save-new-button" (click)="onSaveAsNew()">
-          Save as new
-        </button>
-      </div>
+    @if (hasFooter()) {
+      @if (isNaming()) {
+        <form class="preset-footer" (submit)="onSubmitName($event)">
+          <input
+            #nameField
+            class="preset-name-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Name this look"
+            aria-label="Preset name"
+            [attr.maxlength]="nameMaxLength"
+            [value]="typedName()"
+            (input)="onNameInput($event)"
+            (keydown.enter)="onSubmitName($event)"
+            (keydown.escape)="onCancelNaming($event)"
+          />
+          <button type="button" class="preset-footer-button" (click)="onCancelNaming()">
+            Cancel
+          </button>
+          <button type="submit" class="preset-footer-button is-primary" [disabled]="!canSave()">
+            Save
+          </button>
+        </form>
+      } @else if (editedCustom(); as edited) {
+        <div class="preset-footer">
+          <button type="button" class="preset-footer-button" (click)="onSaveAsNew()">
+            Save as new
+          </button>
+          <button
+            type="button"
+            class="preset-footer-button is-primary"
+            [attr.aria-label]="'Update preset ' + edited.name"
+            (click)="onUpdate(edited.id)"
+          >
+            <dba-ui-icon [def]="saveIcon" [size]="14" />
+            <span>Update</span>
+          </button>
+        </div>
+      } @else {
+        <div class="preset-footer">
+          <button type="button" class="preset-footer-button is-primary" (click)="onSaveAsNew()">
+            <dba-ui-icon [def]="saveIcon" [size]="14" />
+            <span>Save as new look</span>
+          </button>
+        </div>
+      }
+    }
+  </div>
+
+  @if (hasFooter() && isNaming()) {
+    @if (nameClash(); as clash) {
+      <p class="preset-save-hint">Saving replaces your preset "{{ clash.name }}".</p>
+    } @else if (isFull()) {
+      <p class="preset-save-hint">
+        You have {{ presetLimit }} presets, which is the most you can keep. Delete one, or type an
+        existing name to replace it.
+      </p>
     }
   }
 
@@ -127,44 +175,6 @@
           }
         </ul>
       }
-
-      <div class="preset-save">
-        @if (isNaming()) {
-          <form class="preset-save-form" (submit)="onSubmitName($event)">
-            <input
-              #nameField
-              class="preset-name-input"
-              type="text"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="Name this look"
-              aria-label="Preset name"
-              [attr.maxlength]="nameMaxLength"
-              [value]="typedName()"
-              (input)="onNameInput($event)"
-              (keydown.enter)="onSubmitName($event)"
-              (keydown.escape)="onCancelNaming()"
-            />
-            <button type="submit" class="preset-save-button" [disabled]="!canSave()">Save</button>
-            <button type="button" class="preset-cancel-button" (click)="onCancelNaming()">
-              Cancel
-            </button>
-          </form>
-          @if (nameClash(); as clash) {
-            <p class="preset-save-hint">Saving replaces your preset "{{ clash.name }}".</p>
-          } @else if (isFull()) {
-            <p class="preset-save-hint">
-              You have {{ presetLimit }} presets, which is the most you can keep. Delete one, or
-              type an existing name to replace it.
-            </p>
-          }
-        } @else {
-          <button type="button" class="preset-save-trigger" (click)="onStartNaming()">
-            <dba-ui-icon [def]="plusIcon" [size]="14" />
-            <span>Save current look as a preset</span>
-          </button>
-        }
-      </div>
     </div>
   }
 </div>

@@ -33,7 +33,7 @@ import { SpikePresetId } from '../../models/spike-preset.model';
 import { CustomPresetService } from '../../services/custom-preset.service';
 import { SpikeEditorService } from '../../services/spike-editor.service';
 import { formatControlSuffix, formatControlValue } from '../../utils/control-format.util';
-import { isSameLook } from '../../utils/editor-look.util';
+import { isSameLook, stockLook } from '../../utils/editor-look.util';
 import { ExportControls } from '../export-controls/export-controls';
 import { PresetCards } from '../preset-cards/preset-cards';
 
@@ -112,12 +112,14 @@ export class ControlPanel {
   );
 
   /**
-   * True when the look on screen came from one of the user's presets and has
-   * been changed since, so that preset can be updated with it.
+   * True when the look on screen differs from the preset the picker names:
+   * the user's saved look it was applied from, or otherwise the built-in's
+   * stock look. Drives the picker's Edited tag and its save footer.
    */
-  protected readonly isActiveCustomEdited = computed(() => {
+  protected readonly isLookEdited = computed(() => {
+    const look = this.editor.look();
     const preset = this.customPresets.find(this.editor.customPresetId());
-    return preset !== null && !isSameLook(preset.look, this.editor.look());
+    return !isSameLook(preset?.look ?? stockLook(look.presetId), look);
   });
 
   /** Segmented-tab options for the spike arm count. */

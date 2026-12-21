@@ -20,7 +20,7 @@
             [activeId]="editor.presetId()"
             [customPresets]="customPresets.presets()"
             [activeCustomId]="editor.customPresetId()"
-            [isActiveCustomEdited]="isActiveCustomEdited()"
+            [isEdited]="isLookEdited()"
             (presetSelected)="onPresetSelected($event)"
             (customPresetSelected)="onCustomPresetSelected($event)"
             (customPresetSaved)="onCustomPresetSaved($event)"

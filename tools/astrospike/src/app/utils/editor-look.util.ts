@@ -1,5 +1,9 @@
 import { CONTROLS } from '../constants/controls.constants';
-import { DEFAULT_PRESET_ID, SPIKE_PRESETS } from '../constants/spike-presets.constants';
+import {
+  DEFAULT_PRESET_ID,
+  DIFFUSION_PRESET_SEED_AMOUNT,
+  SPIKE_PRESETS,
+} from '../constants/spike-presets.constants';
 import { DiffusionModeSnapshot } from '../models/diffusion-mode-snapshot.model';
 import { EditorControlKey } from '../models/editor-controls.model';
 import { EditorLook } from '../models/editor-look.model';
@@ -24,6 +28,39 @@ export function defaultLook(): EditorLook {
     },
     diffusionSnapshot: null,
     customPresetId: null,
+  };
+}
+
+/**
+ * The look a built-in preset gives when picked from the defaults: its own arm
+ * count with every slider at its initial value. Picking Diffusion also zeroes
+ * Length and seeds Glow (see `SpikeEditorService.applyPreset`), so its stock
+ * look does the same. A look that differs from this is an edited built-in,
+ * which the preset picker offers to save.
+ * @param presetId The built-in preset.
+ */
+export function stockLook(presetId: SpikePresetId): EditorLook {
+  const base = defaultLook();
+  const look: EditorLook = {
+    ...base,
+    presetId,
+    spikeCount: SPIKE_PRESETS[presetId].spikeCount,
+  };
+  if (presetId !== 'diffusion') {
+    return look;
+  }
+  return {
+    ...look,
+    controls: {
+      ...base.controls,
+      length: 0,
+      glow: base.controls.glow === 0 ? DIFFUSION_PRESET_SEED_AMOUNT : base.controls.glow,
+    },
+    diffusionSnapshot: {
+      length: base.controls.length,
+      glow: base.controls.glow,
+      brightness: base.controls.brightness,
+    },
   };
 }
 

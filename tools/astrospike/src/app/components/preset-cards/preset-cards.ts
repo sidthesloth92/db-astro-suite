@@ -14,7 +14,6 @@ import {
   IconComponent,
   checkIcon,
   chevronIcon,
-  plusIcon,
   saveIcon,
   trashIcon,
 } from '@db-astro-suite/ui';
@@ -30,12 +29,15 @@ import {
   PresetGlyph,
 } from '../../models/preset-glyph.model';
 import { SpikePreset, SpikePresetId } from '../../models/spike-preset.model';
-import { normalizePresetName } from '../../utils/custom-preset.util';
+import { normalizePresetName, suggestCopyName } from '../../utils/custom-preset.util';
 
 /**
- * Preset picker for the diffraction spike style: a trigger row naming the
- * active preset, which expands a list of the built-ins followed by the looks
- * the user saved, and a row for saving the current look as a new one.
+ * Preset picker for the diffraction spike style: a card naming the active
+ * preset, which expands a list of the built-ins followed by the looks the
+ * user saved. While the look on screen differs from the preset the card
+ * names, the card grows a footer with its save actions: "Save as new look"
+ * for a built-in, "Save as new" and "Update" for a saved look. Naming a new
+ * look happens in that footer, in place, so saving never needs the menu.
  *
  * A dropdown rather than permanent cards because the choice is made once and
  * then rarely revisited, while the sliders beneath it are worked constantly —
@@ -43,7 +45,7 @@ import { normalizePresetName } from '../../utils/custom-preset.util';
  *
  * Dumb component: the active preset and the saved looks are supplied by the
  * parent, and every pick, save and delete is emitted back out. The only state
- * it owns is its own menu: whether it is open, the name being typed, and
+ * it owns is its own: whether the menu is open, the name being typed, and
  * which delete is waiting to be confirmed.
  */
 @Component({
@@ -64,8 +66,11 @@ export class PresetCards {
   /** Id of the saved look the editor was last set from, or null. */
   readonly activeCustomId = input<string | null>(null);
 
-  /** True when the active saved look has been changed since it was applied. */
-  readonly isActiveCustomEdited = input<boolean>(false);
+  /**
+   * True when the look on screen differs from the preset the card names: the
+   * active saved look as it was saved, or the active built-in's stock look.
+   */
+  readonly isEdited = input<boolean>(false);
 
   /** Emits the built-in preset the user picked. */
   readonly presetSelected = output<SpikePresetId>();
@@ -93,10 +98,7 @@ export class PresetCards {
   /** Tick glyph marking the selected option. */
   protected readonly checkIcon = checkIcon;
 
-  /** Plus glyph on the save-as-preset row. */
-  protected readonly plusIcon = plusIcon;
-
-  /** Disk glyph on the update button. */
+  /** Disk glyph on the footer's primary save action. */
   protected readonly saveIcon = saveIcon;
 
   /** Bin glyph on each saved look's delete button. */
@@ -111,7 +113,7 @@ export class PresetCards {
   /** Whether the menu is expanded. */
   protected readonly isOpen = signal(false);
 
-  /** Whether the name field for saving the current look is showing. */
+  /** Whether the footer is showing the name field for saving the current look. */
   protected readonly isNaming = signal(false);
 
   /** Id of the saved look whose delete is waiting for a second click, or null. */
@@ -131,11 +133,13 @@ export class PresetCards {
   private readonly nameField = viewChild<ElementRef<HTMLInputElement>>('nameField');
 
   /**
-   * Effect: put the cursor in the name field the moment it appears, so the
-   * user can type straight after choosing to save.
+   * Effect: put the cursor in the name field the moment it appears, with any
+   * suggested name selected, so the user can type straight over it.
    */
   private readonly _focusNameFieldEffect = effect(() => {
-    this.nameField()?.nativeElement.focus();
+    const field = this.nameField()?.nativeElement;
+    field?.focus();
+    field?.select();
   });
 
   /** The saved look that is active, or null when a built-in is. */
@@ -154,9 +158,18 @@ export class PresetCards {
     })),
   );
 
-  /** The saved look that is active and edited, or null. Drives the update row. */
+  /** The saved look that is active and edited, or null. Offers Update in the footer. */
   protected readonly editedCustom = computed(() =>
-    this.isActiveCustomEdited() ? this.activeCustom() : null,
+    this.isEdited() ? this.activeCustom() : null,
+  );
+
+  /**
+   * True while the card shows its footer: the look has unsaved edits, or a
+   * name is being typed for it. Hidden while the menu is open, which sits
+   * over the same space.
+   */
+  protected readonly hasFooter = computed(
+    () => !this.isOpen() && (this.isEdited() || this.isNaming()),
   );
 
   /** True while a built-in, rather than a saved look, is the active preset. */
@@ -249,21 +262,30 @@ export class PresetCards {
     this.customPresetUpdated.emit(id);
   }
 
-  /** Opens the menu straight onto the name field, to save the look as a new preset. */
+  /**
+   * Turns the footer into the name field, to save the look as a new preset.
+   * A copy of a saved look starts from that look's name with the next free
+   * number; an edited built-in starts empty.
+   */
   protected onSaveAsNew(): void {
-    this.isOpen.set(true);
-    this.onStartNaming();
-  }
-
-  /** Shows the name field for saving the current look. */
-  protected onStartNaming(): void {
-    this.pendingDeleteId.set(null);
-    this.typedName.set('');
+    const custom = this.activeCustom();
+    this.typedName.set(
+      custom === null
+        ? ''
+        : suggestCopyName(
+            custom.name,
+            this.customPresets().map((preset) => preset.name),
+          ),
+    );
     this.isNaming.set(true);
   }
 
-  /** Hides the name field without saving. */
-  protected onCancelNaming(): void {
+  /**
+   * Turns the name field back into the save actions without saving. Escape
+   * is claimed here so it does not also leave a canvas tool.
+   */
+  protected onCancelNaming(event?: Event): void {
+    event?.preventDefault();
     this.isNaming.set(false);
   }
 
@@ -286,7 +308,7 @@ export class PresetCards {
     if (name === null || !this.canSave()) {
       return;
     }
-    this.closeMenu();
+    this.isNaming.set(false);
     this.customPresetSaved.emit(name);
   }
 
