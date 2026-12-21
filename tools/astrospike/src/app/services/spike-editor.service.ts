@@ -8,6 +8,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { AnalyticsService, MOBILE_BREAKPOINT_PX, SharePromptService } from '@db-astro-suite/ui';
+import { COMPARE_INITIAL_POSITION } from '../constants/compare-handle.constants';
 import { CONTROLS } from '../constants/controls.constants';
 import {
   DETECTION_FAILED,
@@ -233,7 +234,7 @@ export class SpikeEditorService implements OnDestroy {
   public readonly activeStroke = signal<ExcludeStroke | null>(null);
 
   /** Before/after compare divider position in [0, 1]. */
-  public readonly comparePosition = signal<number>(0);
+  public readonly comparePosition = signal<number>(COMPARE_INITIAL_POSITION);
 
   // ==================== Export State ====================
 
@@ -384,7 +385,7 @@ export class SpikeEditorService implements OnDestroy {
       this.manualStarIds().size > 0 ||
       this.excludeStrokes().length > 0 ||
       this.activeStroke() !== null ||
-      this.comparePosition() !== 0
+      this.comparePosition() !== COMPARE_INITIAL_POSITION
     );
   });
 
@@ -1272,7 +1273,7 @@ export class SpikeEditorService implements OnDestroy {
     this.isBrushing.set(false);
     this.excludeStrokes.set([]);
     this.activeStroke.set(null);
-    this.comparePosition.set(0);
+    this.comparePosition.set(COMPARE_INITIAL_POSITION);
   }
 
   /**
