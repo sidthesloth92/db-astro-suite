@@ -172,6 +172,12 @@ Object catalogs used for star map labels
     Licensed under Creative Commons Attribution-ShareAlike 4.0
     International (CC BY-SA 4.0).
 
+  - The deep-sky object name list of the Stellarium planetarium
+    (https://stellarium.org, file nebulae/default/names.dat), by the
+    Stellarium contributors, for the popular names of nebulae, clusters
+    and galaxies. Licensed under the GNU General Public License, version 2
+    or later.
+
   - Gaia DR3 (star positions, Gaia labels and star distances), downloaded
     from the ESA Gaia archive. This work has made use of data from the
     European Space Agency (ESA) mission Gaia

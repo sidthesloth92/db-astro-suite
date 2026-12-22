@@ -65,12 +65,12 @@ async function downloadOpenNgc() {
  * there.
  *
  * @param {string} cacheDir
- * @param {() => Promise<string>} download
- * @param {number} minRecords
+ * @param {() => Promise<string>} [download] - Fetches the table (defaults to the OpenNGC repository)
+ * @param {number} [minRecords] - Fewest records a complete table holds (defaults to the source's constant)
  * @returns {Promise<OpenNgcRecord[]>}
  * @throws {CatalogBuildError} When the table cannot be fetched or is too short
  */
-async function readOpenNgc(cacheDir, download, minRecords) {
+export async function readOpenNgc(cacheDir, download = downloadOpenNgc, minRecords = OPEN_NGC_SOURCE.minRecords) {
   const source = CATALOG_SOURCE_KEYS.openNgcFill;
   const file = path.join(cacheDir, OPEN_NGC_SOURCE.cacheFile);
   if (!(await fileExists(file))) {

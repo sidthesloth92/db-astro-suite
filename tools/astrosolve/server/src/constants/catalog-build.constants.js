@@ -56,6 +56,8 @@ export const CATALOG_SOURCE_KEYS = Object.freeze({
   planetaryNebulae: "pn_v1",
   /** Integrated V magnitudes of open clusters (Kharchenko et al. 2009). */
   clusterMagnitudes: "cluster_magnitudes_v1",
+  /** Popular names ("Heart Nebula") put on the rows that have none. */
+  commonNames: "common_names_v1",
   /** The spatial indexes, rebuilt after any source changed the objects. */
   spatialIndexes: "spatial_indexes_v1",
   /**
@@ -125,6 +127,8 @@ export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   [CATALOG_SOURCE_KEYS.planetaryNebulae]: 1_000,
   // Counted in clusters read from the table.
   [CATALOG_SOURCE_KEYS.clusterMagnitudes]: 600,
+  // Counted in rows whose name changed (about 1,100 on the full catalogue).
+  [CATALOG_SOURCE_KEYS.commonNames]: 800,
 });
 
 /** Row minimum of a source that has no entry in {@link CATALOG_SOURCE_MIN_ROWS}. */
@@ -478,6 +482,8 @@ export const OPEN_NGC_SOURCE = Object.freeze({
   cacheFile: "openngc/NGC.csv",
   /** Fewest records a complete table holds. */
   minRecords: 13_000,
+  /** Column of the table that lists an object's popular names, separated by commas. */
+  commonNamesColumn: "Common names",
   /** OpenNGC type of an entry that only repeats another entry. */
   duplicateType: "Dup",
   /** OpenNGC type of an entry for which no object exists. */
@@ -566,4 +572,103 @@ export const CLUSTER_MAGNITUDE_SOURCE = Object.freeze({
   columns: "Name,DM(V),I(M.V)",
   maxRows: 9_999,
   cacheFile: "vizier/J_A+A_504_681_catalog.tsv",
+});
+
+/**
+ * Popular names of deep-sky objects: the name list of the Stellarium
+ * planetarium (`nebulae/default/names.dat`, GPL), which gathers the names
+ * observers use and cites its sources line by line. OpenNGC names only about
+ * 130 of its 14,000 objects, lists an object's names alphabetically (Messier
+ * 17 led with "Checkmark Nebula") and the other catalogues carry no names at
+ * all, so a picture of the Heart Nebula was titled "Sh2 190".
+ */
+export const COMMON_NAME_SOURCE = Object.freeze({
+  /** The list as shipped with a tagged Stellarium release, so a rebuild reads the same names. */
+  url: "https://raw.githubusercontent.com/Stellarium/stellarium/v25.2/nebulae/default/names.dat",
+  /** Cache file, relative to the cache directory. */
+  cacheFile: "stellarium/names.dat",
+  /** Fewest named designations a complete list holds. */
+  minDesignations: 700,
+  /** Socket idle timeout of the download. */
+  timeoutMs: 120_000,
+  /** Most names kept per object; the first one is the one drawn as the label. */
+  maxNamesPerObject: 3,
+  /**
+   * Catalogue prefix of the list, mapped to the start of the designation the
+   * local catalogue uses for the same object. A prefix that is not listed
+   * (Cederblad, RCW, the old PK numbers and so on) has no rows here.
+   */
+  designationPrefixes: Object.freeze({
+    NGC: "NGC ",
+    IC: "IC ",
+    M: "M ",
+    B: "B ",
+    SH2: "Sh2 ",
+    VDB: "vdB ",
+    LDN: "LDN ",
+    LBN: "LBN ",
+    CR: "Collinder ",
+    MEL: "Melotte ",
+    TR: "Trumpler ",
+    ST: "Stock ",
+    PGC: "PGC ",
+    UGC: "UGC ",
+    ESO: "ESO ",
+    ACO: "Abell ",
+    ARP: "Arp ",
+    HCG: "HCG ",
+    PNG: "PN G",
+  }),
+  /**
+   * Catalogues whose rows may take a name. Stars are left out (they have
+   * their own name list), and so are the deep surveys without classical
+   * designations (GLADE+, Milliquas). Messier rows are not matched against
+   * the list: they follow the NGC/IC row they were copied from.
+   */
+  catalogs: Object.freeze([
+    "NGC/IC",
+    "Sh2",
+    "LBN",
+    "LDN",
+    "Barnard",
+    "OCL",
+    "GCL",
+    "PGC",
+    "ACO",
+    "Arp",
+    "HCG",
+    "vdB",
+    "PN",
+  ]),
+  /**
+   * Type codes of a single galaxy, lower-cased. Only these rows are refused
+   * the name of a group ("Markarian's Chain" is not the name of Messier 86);
+   * a pair, a group or a cluster row keeps such a name.
+   */
+  singleGalaxyTypes: Object.freeze(["g", "emg", "sy1", "sy2", "sy*", "liner"]),
+  /** Words that mark the name of a group of galaxies. */
+  groupNameWords: /\b(group|cluster|chain|trio|triplet|quartet|quintet|sextet|septet|nonet)\b/i,
+  /**
+   * A name that ends in the kind of object it names ("Carina Nebula") reads
+   * as a full name. One that does not ("Gem A", "Sculptor Filament") gives
+   * way to the list's name for the same object.
+   */
+  fullNameEnding: /\b(nebula|nebulae|galaxy|galaxies|cluster|cloud|clouds)$/i,
+  /**
+   * A Sharpless region with no name of its own takes the name of the named
+   * NGC/IC nebula it is centred on (Sh2 190 is the Heart Nebula, which the
+   * list names under IC 1805).
+   */
+  inheritance: Object.freeze({
+    /** Catalogue of the regions that may inherit. */
+    regionCatalog: "Sh2",
+    /** Catalogue of the rows a name is inherited from. */
+    donorCatalog: "NGC/IC",
+    /** Type code of a cluster with nebulosity, which may give its name like a nebula. */
+    clusterWithNebulaType: "cl+n",
+    /** The named object's centre lies within this fraction of the region's radius. */
+    centreFraction: 0.5,
+    /** The named object is at least this fraction of the region's size, so a small knot does not name it. */
+    minSizeRatio: 0.2,
+  }),
 });

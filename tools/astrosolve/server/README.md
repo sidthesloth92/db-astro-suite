@@ -172,7 +172,7 @@ swaps the API container; it never builds the catalog.
 The local celestial catalog (`data/local-catalog/celestial.sqlite`: OpenNGC,
 HyperLEDA, GLADE+, Milliquas, the smaller nebula, cluster, planetary nebula,
 supernova remnant, compact group and peculiar galaxy catalogs, Gaia DR3 G≤15,
-plus the R-tree spatial indexes) is built **out-of-band on the server**, never
+popular names from the Stellarium name list, plus the R-tree spatial indexes) is built **out-of-band on the server**, never
 by a deploy and never baked into the image. `rebuild-catalog.sh` runs the build **detached**
 (`docker run -d`), so an SSH disconnect can't interrupt it, and the build is
 **resumable**: each loaded source is recorded and skipped next time, and the

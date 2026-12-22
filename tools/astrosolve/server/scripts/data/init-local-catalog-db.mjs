@@ -27,6 +27,7 @@ import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
 import { ensureCatalogSchema } from "./catalog-schema.util.mjs";
 import { fillOpenClusterDistances } from "./cluster-fill.loader.mjs";
 import { loadClusterMagnitudes } from "./cluster-magnitudes.loader.mjs";
+import { loadCommonNames } from "./common-names.loader.mjs";
 import { backfillDistanceMethods } from "./distance-method.loader.mjs";
 import { crossFillGalaxiesFromHyperLeda } from "./galaxy-crossfill.loader.mjs";
 import { loadGaia, verifyGaia } from "./gaia.loader.mjs";
@@ -505,6 +506,12 @@ async function seed() {
     // Last data step: a deep-sky distance that still has no method is a
     // literature value (distance_method_backfill_v1).
     changed = (await backfillDistanceMethods(db)) || changed;
+
+    // Popular names from the Stellarium name list (common_names_v1): the
+    // most cited name first, on every catalogue, and on the Sharpless regions
+    // centred on a named nebula.
+    changed =
+      (await loadCommonNames(db, { cacheDir: catalogBuildConfig.cacheDir })) || changed;
 
     // Spatial indexes over point positions, so the runtime DAO can prefilter a
     // cone with an R-tree instead of scanning the full table (essential at
