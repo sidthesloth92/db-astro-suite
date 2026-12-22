@@ -27,7 +27,7 @@ export type AnnotationFilterTile =
   | "Named objects only"
   | "Named Stars"
   | "HD Stars"
-  | "Other Stars"
+  | "Unnamed Survey Stars"
   | "Messier"
   | "NGC"
   | "IC"
@@ -376,18 +376,18 @@ export class StellarMapPage {
   }
 
   /**
-   * The "Show labels" / "Hide labels" button beside the Other Stars tile.
-   * It is only on the panel while Other Stars is on, and its accessible name
-   * ("Show labels on other stars") sets it apart from Display's "Show labels".
+   * The "Show labels" / "Hide labels" button beside the Unnamed Survey Stars tile.
+   * It is only on the panel while Unnamed Survey Stars is on, and its accessible name
+   * ("Show labels on unnamed survey stars") sets it apart from Display's "Show labels".
    */
   getFieldStarLabelsButton(action: "Show" | "Hide"): Locator {
     return this.page.getByRole("button", {
-      name: `${action} labels on other stars`,
+      name: `${action} labels on unnamed survey stars`,
       exact: true,
     });
   }
 
-  /** Switches the survey designations of the other stars on, from the Stars section. */
+  /** Switches the survey designations of unnamed survey stars on, from the Stars section. */
   async showFieldStarLabels(): Promise<void> {
     await this.getFieldStarLabelsButton("Show").click();
   }

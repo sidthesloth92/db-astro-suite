@@ -92,13 +92,13 @@ test.describe("Stellar Map found objects", () => {
   });
 
   test.describe("star filters", () => {
-    test("should add unlabelled field star marks when Other Stars is on and the magnitude limit is raised", async () => {
+    test("should add unlabelled field star marks when Unnamed Survey Stars is on and the magnitude limit is raised", async () => {
       const markersBefore = await stellarMap.countMarkers();
 
       // No field star of this frame is brighter than the default magnitude
       // limit, so the toggle alone changes nothing yet: the limit has to
       // come up as well.
-      await stellarMap.toggleAnnotationFilter("Other Stars");
+      await stellarMap.toggleAnnotationFilter("Unnamed Survey Stars");
       await stellarMap.raiseMaxStarMagnitudeToMaximum();
 
       await expect
@@ -113,11 +113,11 @@ test.describe("Stellar Map found objects", () => {
       ).toHaveCount(0);
     });
 
-    test("should label field stars once Show labels beside Other Stars is clicked", async () => {
+    test("should label field stars once Show labels beside Unnamed Survey Stars is clicked", async () => {
       // The button is only offered while field stars are on the map.
       await expect(stellarMap.getFieldStarLabelsButton("Show")).toHaveCount(0);
 
-      await stellarMap.toggleAnnotationFilter("Other Stars");
+      await stellarMap.toggleAnnotationFilter("Unnamed Survey Stars");
       await stellarMap.raiseMaxStarMagnitudeToMaximum();
       await expect
         .poll(() => stellarMap.countAnonymousStarMarks())
@@ -134,7 +134,7 @@ test.describe("Stellar Map found objects", () => {
       await expect(stellarMap.getFieldStarLabelsButton("Hide")).toBeVisible();
     });
 
-    test("should keep field stars off the map at any magnitude until Other Stars is turned on", async () => {
+    test("should keep field stars off the map at any magnitude until Unnamed Survey Stars is turned on", async () => {
       await expect(stellarMap.getAnnotationLabel(FAINT_HD_STAR)).toHaveCount(0);
 
       await stellarMap.raiseMaxStarMagnitudeToMaximum();
@@ -171,7 +171,7 @@ test.describe("Stellar Map found objects", () => {
     test("should leave every star on the map, anonymous field stars included", async () => {
       // Bring in every star of the frame first: the anonymous ones are
       // exactly what a "named only" rule would drop if it applied to stars.
-      await stellarMap.toggleAnnotationFilter("Other Stars");
+      await stellarMap.toggleAnnotationFilter("Unnamed Survey Stars");
       await stellarMap.raiseMaxStarMagnitudeToMaximum();
       await expect
         .poll(() => stellarMap.countAnonymousStarMarks())

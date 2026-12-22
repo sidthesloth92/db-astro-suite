@@ -143,7 +143,7 @@
             </span>
             <span class="lbl">{{ tile.label }}</span>
           </button>
-          <!-- Sits right beside Other Stars, only while field stars are on the
+          <!-- Sits right beside Unnamed Survey Stars, only while field stars are on the
                map. Its accessible name says which labels it means, since
                Display has its own "Show labels". -->
           @if (tile.filter === 'showFieldStars' && filters().showFieldStars) {
@@ -152,7 +152,7 @@
               class="field-star-labels-btn"
               [attr.aria-label]="fieldStarLabelsAriaLabel()"
               [dbaTooltip]="
-                'Show or hide the survey number beside each of the other stars. Needs Show labels in Display to be on.'
+                'Show or hide the survey number beside each unnamed survey star. Needs Show labels in Display to be on.'
               "
               (click)="toggleGlobal('showFieldStarLabels')"
             >
