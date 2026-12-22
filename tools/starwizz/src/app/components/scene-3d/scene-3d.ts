@@ -97,7 +97,9 @@ export class Scene3d implements AfterViewInit {
 
   /**
    * The settings that shape the star volume. A change to any of them rebuilds the stars and
-   * restarts the shot; the rest (speed, size, twinkle, cloud depth) are read live each frame.
+   * restarts the shot; the rest (speed, size, twinkle, cloud depth) are read live each frame,
+   * Spikes is changed in place by its own effect, and Stars return at end only fades the
+   * returning stars in, so neither restarts the shot.
    * Rotation is one of them: how far the frame turns decides how wide the stars are spread and
    * how far the backdrop has to reach past the photo. While the view turns, so is Speed,
    * because it sets how long the shot lasts and so how far the frame turns.
@@ -105,7 +107,6 @@ export class Scene3d implements AfterViewInit {
   private readonly structure = computed(() => {
     const s = this.scene3d.settings();
     const travel = s.style === 'travel';
-    const sharp = s.starStyle === 'sharp';
     // Only settings that matter to the current style take part, so toggling one that has no
     // effect right now does not restart the shot.
     return [
@@ -115,9 +116,7 @@ export class Scene3d implements AfterViewInit {
       s.starStyle,
       s.starAmount,
       travel ? s.starDepth : 0,
-      sharp ? s.spikes : 0,
       travel ? '' : s.zoomIn,
-      !travel && sharp ? s.starsReturn : '',
       s.rotation,
       s.rotation !== 0 ? s.speed : '',
     ].join('|');
@@ -176,6 +175,14 @@ export class Scene3d implements AfterViewInit {
     if (this.viewReady()) {
       untracked(() => this.build(scene, dims.width / dims.height));
     }
+  });
+
+  /** Effect: apply a Spikes change to the stars in place, without restarting the shot. */
+  private readonly _spikesEffect = effect(() => {
+    const spikes = this.scene3d.controls.spikes();
+    untracked(() => {
+      if (this.volume?.setSpikes(spikes)) this.renderer?.refreshStarLooks();
+    });
   });
 
   /** Effect: start or stop the recorder in response to recording state changes. */
@@ -321,7 +328,8 @@ export class Scene3d implements AfterViewInit {
       far,
       start: plan?.start ?? { x: 0, y: 0, z: 0 },
       velocity: plan !== null ? travelVelocity(plan) : { x: 0, y: 0, z: -1 },
-      returnStars: arrive && settings.starsReturn,
+      // Always kept in Arrive: with Stars return at end off they simply never fade in.
+      returnStars: arrive,
       seed: SCENE_SEED,
     });
     if (this.uploadedScene !== scene) {

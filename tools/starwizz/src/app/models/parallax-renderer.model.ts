@@ -142,6 +142,14 @@ export class ParallaxRenderer {
     gl.bufferData(gl.ARRAY_BUFFER, stars.dynamicData.byteLength, gl.DYNAMIC_DRAW);
   }
 
+  /** Uploads the current star volume's looks again, after they changed in place (Spikes). */
+  refreshStarLooks(): void {
+    if (this.stars === null) return;
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.staticBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.stars.staticData);
+  }
+
   /** Draws one frame. Does nothing until a scene has been set. */
   render(frame: ParallaxFrame): void {
     const gl = this.gl;
