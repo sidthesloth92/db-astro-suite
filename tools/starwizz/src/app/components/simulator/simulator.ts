@@ -705,7 +705,12 @@ export class Simulator implements AfterViewInit {
    * a pinch-zoom once a second finger lands (path mode, while authoring).
    */
   protected onCanvasPointerDown(event: PointerEvent) {
-    if (!this.simService.isPathMode() || this.simService.pathFinalized()) {
+    // Framing is locked while recording, like every other setting.
+    if (
+      !this.simService.isPathMode() ||
+      this.simService.pathFinalized() ||
+      this.simService.recordingState() !== 'idle'
+    ) {
       return;
     }
     (event.target as HTMLElement).setPointerCapture?.(event.pointerId);
@@ -788,7 +793,11 @@ export class Simulator implements AfterViewInit {
 
   /** Wheel over the preview — zoom the live camera (path mode, not playing). */
   protected onCanvasWheel(event: WheelEvent) {
-    if (!this.simService.isPathMode() || this.simService.pathFinalized()) {
+    if (
+      !this.simService.isPathMode() ||
+      this.simService.pathFinalized() ||
+      this.simService.recordingState() !== 'idle'
+    ) {
       return;
     }
     event.preventDefault();

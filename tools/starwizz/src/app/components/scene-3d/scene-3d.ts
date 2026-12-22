@@ -249,7 +249,8 @@ export class Scene3d implements AfterViewInit {
 
   /** Pointer down on the preview: start moving the aim point (Custom direction only). */
   protected onPointerDown(event: PointerEvent): void {
-    if (!this.scene3d.isAiming()) return;
+    // The aim is locked while recording: moving it restarts the shot.
+    if (!this.scene3d.isAiming() || this.simService.recordingState() !== 'idle') return;
     this.isDraggingAim = true;
     this.canvasRef().nativeElement.setPointerCapture?.(event.pointerId);
     this.aimAt(event);
@@ -275,6 +276,7 @@ export class Scene3d implements AfterViewInit {
 
   /** Arrow keys on the aim marker nudge the aim point, for keyboard users; Shift moves further. */
   protected onAimKey(event: KeyboardEvent): void {
+    if (this.simService.recordingState() !== 'idle') return;
     const amount = event.shiftKey ? AIM_KEY_STEP_LARGE : AIM_KEY_STEP;
     const step: Record<string, [number, number]> = {
       ArrowLeft: [-amount, 0],

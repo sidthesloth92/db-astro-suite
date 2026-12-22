@@ -24,8 +24,8 @@
     <dba-sw-loading-overlay [progress]="liftingMessage"></dba-sw-loading-overlay>
   }
 
-  <!-- Clear Image Button (Visible when any image is loaded, including demo) -->
-  @if (simService.isImageLoaded()) {
+  <!-- Clear Image Button (visible when any image is loaded, including demo; hidden while recording) -->
+  @if (simService.isImageLoaded() && simService.recordingState() === 'idle') {
     <dba-sw-clear-image-button (clearClicked)="clearImage()"></dba-sw-clear-image-button>
   }
 
