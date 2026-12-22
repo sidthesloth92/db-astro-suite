@@ -33,6 +33,7 @@ export type AnnotationFilterTile =
   | "IC"
   | "Caldwell"
   | "Sharpless"
+  | "LDN / LBN"
   | "Galaxies"
   | "Galaxy Clusters"
   | "Open Clusters"

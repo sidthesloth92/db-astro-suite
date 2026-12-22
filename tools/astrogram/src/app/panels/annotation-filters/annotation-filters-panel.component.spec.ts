@@ -112,7 +112,7 @@ describe('AnnotationFiltersPanelComponent', () => {
     });
 
     it('should expose the state of every tile through aria-pressed', () => {
-      expect(tiles().length).toBe(21);
+      expect(tiles().length).toBe(22);
       for (const button of tiles()) {
         const label = button.textContent?.trim() ?? '';
         const pressed = button.getAttribute('aria-pressed');

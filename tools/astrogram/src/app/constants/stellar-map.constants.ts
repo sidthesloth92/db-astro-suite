@@ -25,6 +25,9 @@ export const DEFAULT_ANNOTATION_FILTERS: Readonly<AnnotationFilters> = {
   showPlanetaryNebulae: true,
   showNebulae: true,
   showSupernovaRemnants: true,
+  // Off by default: the numbered patches of the Lynds catalogues (LDN, LBN)
+  // made up most of the labels on a nebula field and buried the targets.
+  showLyndsNebulae: false,
   // Quasars and anonymous field stars are opt-in: on a wide field they
   // outnumber everything else and bury the deep-sky targets.
   showQuasars: false,

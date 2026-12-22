@@ -24,6 +24,7 @@ const ALL_ON: AnnotationFilters = {
   showFieldStars: true,
   maxStarMagnitude: 15,
   maxDeepSkyMagnitude: 24,
+  showLyndsNebulae: true,
 };
 
 /** A catalogue annotation with the given fields over a survey-number galaxy. */

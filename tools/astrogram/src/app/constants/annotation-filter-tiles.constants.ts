@@ -30,6 +30,12 @@ export const ANNOTATION_CATALOG_FILTER_TILES: readonly AnnotationFilterTile[] = 
   { filter: 'showIC', label: 'IC', tooltip: 'Show Index Catalogue (IC) deep-sky objects.' },
   { filter: 'showCaldwell', label: 'Caldwell', tooltip: 'Show Caldwell catalogue showpiece objects.' },
   { filter: 'showSharpless', label: 'Sharpless', tooltip: 'Show Sharpless (Sh2) emission-nebula regions.' },
+  {
+    filter: 'showLyndsNebulae',
+    label: 'LDN / LBN',
+    tooltip:
+      'Show the numbered dark (LDN) and bright (LBN) nebula patches of the Lynds catalogues. Most have no name, distance or size, so they start off. Nebulae must be on too.',
+  },
 ];
 
 /** Tiles of the Filters panel's "Object types" section, in display order. */

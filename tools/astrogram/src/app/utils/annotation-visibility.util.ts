@@ -13,6 +13,7 @@ import {
   SUPERNOVA_REMNANT_TYPES,
 } from './annotation-kind.constants';
 import { isNamedAnnotation } from './annotation-named.util';
+import { isUnnamedLyndsAnnotation } from './annotation-lynds.util';
 import { classifyStar } from './annotation-star.util';
 
 /**
@@ -21,9 +22,9 @@ import { classifyStar } from './annotation-star.util';
  * first passes the "In my image only" gate, which drops the ones the server
  * looked for in the picture and did not find. Stars are then governed solely
  * by the Stars section (the three star toggles plus the magnitude limit).
- * Deep-sky objects pass the deep-sky magnitude limit, the "Named objects
- * only" gate and then the
- * catalogue and type toggles. The type-code sets are shared with the per-kind
+ * Deep-sky objects pass the deep-sky magnitude limit, the Lynds gate (LDN
+ * and LBN numbers are hidden unless their tile is on), the "Named objects
+ * only" gate and then the catalogue and type toggles. The type-code sets are shared with the per-kind
  * colours (see `annotation-kind.constants.ts`).
  *
  * @param ann The annotation to test.
@@ -67,6 +68,13 @@ export function isAnnotationShown(ann: ImageAnnotation, f: AnnotationFilters): b
     ann.magnitude != null &&
     ann.magnitude > f.maxDeepSkyMagnitude
   ) {
+    return false;
+  }
+
+  // Lynds gate: an object known only by its LDN or LBN number shows only
+  // while the "LDN / LBN" tile is on. Only an explicit `true` opens the gate,
+  // so a filter state that lacks the key behaves as off.
+  if (f.showLyndsNebulae !== true && isUnnamedLyndsAnnotation(ann)) {
     return false;
   }
 

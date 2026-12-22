@@ -114,6 +114,7 @@ const MINIMAL_MAP_DATA: StellarMapData = {
     showFieldStars: true,
     maxStarMagnitude: 7,
     maxDeepSkyMagnitude: 24,
+    showLyndsNebulae: true,
   },
   globalAnnotationSettings: {
     ...DEFAULT_GLOBAL_ANNOTATION_SETTINGS,

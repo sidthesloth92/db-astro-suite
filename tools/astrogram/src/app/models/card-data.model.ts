@@ -151,6 +151,15 @@ export interface AnnotationFilters {
    */
   showSupernovaRemnants: boolean;
   showQuasars: boolean;
+  /**
+   * The Lynds catalogues of bright (LBN) and dark (LDN) nebulae. When not
+   * true, an object known only by its Lynds number is hidden, whatever the
+   * Nebulae toggle says: a nebula field holds dozens of these numbered
+   * patches. One with a popular name, or with an NGC, IC or Sharpless number,
+   * is not affected. Off by default, and a state that lacks the key counts as
+   * off.
+   */
+  showLyndsNebulae: boolean;
   // Stars (OR logic: star shows if a matching checkbox is on AND mag <= slider)
   showNamedStars: boolean;
   showHDStars: boolean;

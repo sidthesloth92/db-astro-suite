@@ -47,6 +47,7 @@ const emptyMap: StellarMapData = {
     showFieldStars: true,
     maxStarMagnitude: 7,
     maxDeepSkyMagnitude: 24,
+    showLyndsNebulae: true,
   },
   globalAnnotationSettings: { ...DEFAULT_GLOBAL_ANNOTATION_SETTINGS },
   kindStyles: buildKindStyles(() => ({ color: '#101010', labelColor: '#202020' })),
