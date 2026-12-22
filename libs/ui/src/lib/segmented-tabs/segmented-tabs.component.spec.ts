@@ -79,4 +79,20 @@ describe('SegmentedTabsComponent', () => {
     (tabs[1] as HTMLButtonElement).click();
     expect(f.componentInstance.emitted).toBe('');
   });
+
+  it('should stretch to the container width only when fullWidth is set', () => {
+    TestBed.configureTestingModule({ imports: [SegmentedTabsComponent] });
+    const f = TestBed.createComponent(SegmentedTabsComponent);
+    f.componentRef.setInput('options', [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'B' },
+    ]);
+    f.componentRef.setInput('value', 'a');
+    f.detectChanges();
+    const host = f.nativeElement as HTMLElement;
+    expect(host.classList.contains('is-full')).toBeFalse();
+    f.componentRef.setInput('fullWidth', true);
+    f.detectChanges();
+    expect(host.classList.contains('is-full')).toBeTrue();
+  });
 });

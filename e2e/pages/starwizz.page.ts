@@ -1,20 +1,22 @@
 import { Locator, Page, expect } from "@playwright/test";
 
 /**
- * Control-panel slider labels rendered by the redesigned starwizz
- * control-panel. Values map 1:1 to the `label` property in
- * `simulation.constant.ts → CONTROLS`. Use these for `setControlValue()`
- * so tests stay decoupled from the underlying control key string.
+ * 2D slider names as the control panel shows them (each slider's accessible
+ * name). Values map to the `shortLabel` in `simulation.constant.ts → CONTROLS`.
+ * Use these for `setControlValue()` so tests stay decoupled from control keys.
  */
 export type StarwizzControlLabel =
-  | "Zoom Speed"
+  | "Zoom speed"
   | "Rotation"
-  | "Shooting Star Speed"
-  | "Star Speed"
-  | "Star Size Multiplier";
+  | "Shooting speed"
+  | "Speed"
+  | "Size";
 
 /** Preview modes offered by the control panel's Mode switch. */
 export type StarwizzMode = "2D" | "3D";
+
+/** The control panel's two tabs of settings. */
+export type StarwizzSection = "Scene" | "Stars";
 
 /**
  * Page Object for the starwizz simulator (control panel + canvas +
@@ -98,6 +100,11 @@ export class StarwizzPage {
     await this.controlPanel.getByRole("tab", { name: mode, exact: true }).click();
   }
 
+  /** Opens the Scene or Stars tab of settings. */
+  async openSection(section: StarwizzSection): Promise<void> {
+    await this.controlPanel.getByRole("tab", { name: section, exact: true }).click();
+  }
+
   /** Locator for a control's label inside the control panel, by its visible text. */
   getControlLabel(label: string): Locator {
     return this.controlPanel.getByText(label, { exact: true });
@@ -108,18 +115,9 @@ export class StarwizzPage {
     await this.getClearButton().click();
   }
 
-  /**
-   * Returns the slider input for the named control. The micro-slider
-   * primitive does not emit an aria-label on its native range input
-   * (BLOCKER for `getByRole("slider", { name })`), so we anchor the
-   * lookup on the row text (the `<label>` rendered next to the
-   * slider) and then descend to the sibling slider role.
-   */
+  /** Returns the slider input for the named control, by its accessible name. */
   private getControlSlider(label: StarwizzControlLabel): Locator {
-    return this.controlPanel
-      .locator(".slider-row")
-      .filter({ hasText: label })
-      .getByRole("slider");
+    return this.controlPanel.getByRole("slider", { name: label, exact: true });
   }
 
   /**

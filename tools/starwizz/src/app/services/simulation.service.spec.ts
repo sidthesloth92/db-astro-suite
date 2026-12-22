@@ -10,6 +10,7 @@ import { FIXTURE_TIMESCALE, fragmentedMp4, readPlainMp4 } from '../../testing/mp
 import { FakeImages } from '../../testing/fake-image.util';
 import { ShootingStar } from '../models/shooting-star.model';
 import { Scene3dService } from './scene3d.service';
+import { planArrive } from '../utils/camera-path.util';
 import { Star } from '../models/star.model';
 import { SimulationService } from './simulation.service';
 
@@ -762,6 +763,50 @@ describe('SimulationService', () => {
       expect(service.restartAnimationRequested()).toBe(true);
       discardPeriodicTasks();
     }));
+
+    it('should hold a 3D Arrive at the end without freezing it, then replay the arrival', fakeAsync(() => {
+      const scene3d = TestBed.inject(Scene3dService);
+      service.setRenderMode('3d');
+      scene3d.style.set('arrive');
+      // Arrive always replays after its clip, even with Loop off.
+      service.setLoopEnabled(false);
+      service.freezeFrameEnabled.set(true);
+      service.freezeHoldSeconds.set(2);
+      service.startClipPreview();
+
+      service.onPassComplete(false);
+      // Repeat reports from the renderer for the same arrival are ignored.
+      service.onPassComplete(false);
+
+      expect(service.sceneFrozen()).toBe(false);
+      expect(service.restartAnimationRequested()).toBe(false);
+      tick(2000);
+      expect(service.restartAnimationRequested()).toBe(true);
+      discardPeriodicTasks();
+    }));
+
+    it('should time a 3D Arrive clip by its arrival rather than the Duration setting', () => {
+      const scene3d = TestBed.inject(Scene3dService);
+      service.setRenderMode('3d');
+      scene3d.style.set('arrive');
+
+      expect(service.isArriveClip()).toBeTrue();
+      expect(service.isPassClip()).toBeTrue();
+      expect(service.passSeconds()).toBeCloseTo(planArrive(scene3d.settings()).duration, 6);
+    });
+  });
+
+  describe('sideways directions', () => {
+    it('should treat Left, Right, Up and Down as sideways travel, and nothing else', () => {
+      for (const direction of ['left', 'right', 'up', 'down'] as const) {
+        service.updateDirection(direction);
+        expect(service.isLateralDirection()).withContext(direction).toBeTrue();
+      }
+      for (const direction of ['forward', 'backward', 'path'] as const) {
+        service.updateDirection(direction);
+        expect(service.isLateralDirection()).withContext(direction).toBeFalse();
+      }
+    });
   });
 
   describe('startRecording', () => {
