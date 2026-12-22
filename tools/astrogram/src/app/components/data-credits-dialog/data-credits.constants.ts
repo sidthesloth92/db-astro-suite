@@ -121,6 +121,14 @@ export const DATA_CREDIT_GROUPS: readonly DataCreditGroup[] = [
           'Hipparcos (I/239), Tycho-2 (I/259) and Tycho-2 HD identifications (III/231).',
       },
       {
+        name: 'Stellarium',
+        usedFor: 'Popular names of nebulae, clusters and galaxies.',
+        credit:
+          'Deep-sky object names from the name list of the Stellarium planetarium ' +
+          '(Stellarium contributors, GNU General Public License).',
+        url: 'https://stellarium.org',
+      },
+      {
         name: 'Published distances',
         usedFor: 'Backup distances for a few famous nebulae.',
         credit: 'Rounded values from published references, including the NASA/IPAC Extragalactic Database (NED).',
