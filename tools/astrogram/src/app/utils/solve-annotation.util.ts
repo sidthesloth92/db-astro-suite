@@ -1,6 +1,7 @@
 import type { AnnotationAlias, ImageAnnotation } from '../models/annotation.models';
 import type { SolveProjection } from '../models/solve-projection.model';
 import type { CatalogObject } from '../services/models/astrosolve.response';
+import { resolveLabelImageScale } from './annotation-label-scale.util';
 import { parseDistanceMethod } from './distance-method.util';
 import { shortenCoordinateDesignation } from './survey-designation.util';
 import {
@@ -13,18 +14,23 @@ import {
  * Ring radius of a solved object in image pixels: half its angular size at the
  * plate scale, kept between the minimum radius and a fraction of the shorter
  * image side. An object of unknown size, or an unknown plate scale, gives the
- * minimum radius. The comparisons are written so that NaN (a bad scale, size or
- * image dimension) also lands on the minimum radius instead of "NaNpx".
+ * minimum radius. The minimum is a size at the base label size: like the
+ * labels and the lines it grows with the picture (see
+ * `resolveLabelImageScale`), so the smallest ring is never thinner than the
+ * line it is drawn with. The comparisons are written so that NaN (a bad scale,
+ * size or image dimension) also lands on a minimum radius instead of "NaNpx".
  */
 function resolveRadius(object: CatalogObject, projection: SolveProjection): number {
   const { arcsecPerPixel, imageWidth, imageHeight } = projection;
+  const shortSide = Math.min(imageWidth, imageHeight);
+  const minRadiusPx = MIN_ANNOTATION_RADIUS_PX * resolveLabelImageScale(shortSide);
   if (!object.sizeArcmin || !(object.sizeArcmin > 0) || !(arcsecPerPixel > 0)) {
-    return MIN_ANNOTATION_RADIUS_PX;
+    return minRadiusPx;
   }
   const radiusPx = (object.sizeArcmin * 60) / (2 * arcsecPerPixel);
-  const maxRadiusPx = Math.min(imageWidth, imageHeight) * MAX_ANNOTATION_RADIUS_IMAGE_FRACTION;
-  const radius = Math.max(MIN_ANNOTATION_RADIUS_PX, Math.min(radiusPx, maxRadiusPx));
-  return Number.isFinite(radius) ? radius : MIN_ANNOTATION_RADIUS_PX;
+  const maxRadiusPx = shortSide * MAX_ANNOTATION_RADIUS_IMAGE_FRACTION;
+  const radius = Math.max(minRadiusPx, Math.min(radiusPx, maxRadiusPx));
+  return Number.isFinite(radius) ? radius : minRadiusPx;
 }
 
 /**
@@ -130,47 +136,6 @@ function mapSolveObject(object: CatalogObject, projection: SolveProjection): Ima
   };
 }
 
-/** Whether an annotation is labelled with its popular name rather than a designation. */
-function isLabelledByCommonName(annotation: ImageAnnotation): boolean {
-  return !!annotation.commonName && annotation.label === annotation.commonName;
-}
-
-/**
- * Draws each popular name once per picture. Catalogues list one sky object
- * several times (the Heart Nebula is the cluster IC 1805 and the nebula
- * Sh2 190; the Antennae are NGC 4038 and NGC 4039), and each entry carries
- * the name. The largest of them keeps it as its label. The others are
- * labelled with their best designation (the server's aliases arrive
- * best-first) and keep the name as a chip the user can pick.
- */
-function keepEachNameOnce(annotations: readonly ImageAnnotation[]): ImageAnnotation[] {
-  const holders = new Map<string, ImageAnnotation>();
-  for (const annotation of annotations) {
-    if (!isLabelledByCommonName(annotation)) {
-      continue;
-    }
-    const key = annotation.label.toLowerCase();
-    const holder = holders.get(key);
-    if (!holder || (annotation.sizeArcmin ?? 0) > (holder.sizeArcmin ?? 0)) {
-      holders.set(key, annotation);
-    }
-  }
-  return annotations.map((annotation) => {
-    if (!isLabelledByCommonName(annotation) || holders.get(annotation.label.toLowerCase()) === annotation) {
-      return annotation;
-    }
-    const name = annotation.label;
-    const aliases = annotation.aliases ?? [];
-    const isListed = aliases.some((alias) => alias.name.toLowerCase() === name.toLowerCase());
-    return {
-      ...annotation,
-      // A server alias carries its catalogue; a chip made from a second popular name does not.
-      label: aliases.find((alias) => alias.catalog !== undefined)?.name ?? annotation.name ?? name,
-      aliases: isListed ? aliases : [...aliases, { name }],
-    };
-  });
-}
-
 /**
  * Gives each annotation whose label is a coordinate-style survey name its short
  * map label, unless another annotation of the same solve would be drawn with
@@ -196,10 +161,12 @@ function assignMapLabels(annotations: readonly ImageAnnotation[]): ImageAnnotati
  * one sits on the image (as a percentage of its width and height), how large
  * its ring is, the catalogue data shown for it, and whether the server found
  * it in the picture. Objects that cannot be placed, or that fall outside the
- * image, are left out. A popular name that several objects carry is drawn on
- * the largest one only (see `keepEachNameOnce`). Coordinate-style survey names get a short map label
- * when it is unique within the solve (see `assignMapLabels`); this is decided
- * here, once per solve, rather than on every render.
+ * image, are left out. Every object that has a popular name is labelled with
+ * it, also when several objects carry the same one: which of them the map
+ * draws it on is decided when the map is drawn, among the objects then
+ * visible (see `resolveSharedNameLabels`). Coordinate-style survey names get a
+ * short map label when it is unique within the solve (see `assignMapLabels`);
+ * this is decided here, once per solve, rather than on every render.
  *
  * @param objects The catalogue objects returned by the solve.
  * @param projection The plate solution of the solved image.
@@ -221,5 +188,5 @@ export function mapSolveObjectsToAnnotations(
       annotations.push(annotation);
     }
   }
-  return assignMapLabels(keepEachNameOnce(annotations));
+  return assignMapLabels(annotations);
 }

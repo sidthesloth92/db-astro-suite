@@ -85,10 +85,24 @@ export class AnnotationFiltersPanelComponent {
   /** Step of the deep-sky magnitude slider. */
   protected readonly deepSkyMagnitudeStep = DEEP_SKY_MAGNITUDE_STEP;
 
-  /** Value shown beside the deep-sky slider: "All" at its top stop. */
-  readonly deepSkyMagnitudeText = computed(() => {
+  /**
+   * Where the deep-sky slider stands: the magnitude limit, or its top stop
+   * when there is none. A filter state that lacks the limit (one saved before
+   * the slider existed) counts as the top stop, as in `isAnnotationShown`.
+   */
+  readonly deepSkyMagnitude = computed(() => {
     const value = this.filters().maxDeepSkyMagnitude;
-    return value >= DEEP_SKY_MAGNITUDE_ALL ? 'All' : value.toFixed(1);
+    // Written so that a missing value also lands on the top stop.
+    return value < DEEP_SKY_MAGNITUDE_ALL ? value : DEEP_SKY_MAGNITUDE_ALL;
+  });
+
+  /**
+   * Value shown beside the deep-sky slider, and read out for it by a screen
+   * reader: "All" at its top stop, else the limit with one decimal.
+   */
+  readonly deepSkyMagnitudeText = computed(() => {
+    const value = this.deepSkyMagnitude();
+    return value < DEEP_SKY_MAGNITUDE_ALL ? value.toFixed(1) : 'All';
   });
 
   /** Global label/magnitude/distance visibility used by the Display toggles. */

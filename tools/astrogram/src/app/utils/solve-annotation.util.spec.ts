@@ -1,4 +1,3 @@
-import type { ImageAnnotation } from '../models/annotation.models';
 import type { SolveProjection } from '../models/solve-projection.model';
 import type { CatalogObject, ObjectAlias } from '../services/models/astrosolve.response';
 import { mapSolveObjectsToAnnotations } from './solve-annotation.util';
@@ -345,6 +344,54 @@ describe('mapSolveObjectsToAnnotations', () => {
       expect(annotation.radiusDb).toBe(200);
     });
 
+    it('should draw the smallest ring larger on a larger photo, in proportion to its short side', () => {
+      // 4320 by 6480 px: four times the 1080 px a label and a line are sized for.
+      const large = makeProjection({ x: 2000, y: 3000 }, { imageWidth: 4320, imageHeight: 6480 });
+
+      const [unknownSize] = mapSolveObjectsToAnnotations([makeObject()], large);
+      const [tiny] = mapSolveObjectsToAnnotations([makeObject({ sizeArcmin: 0.1 })], large);
+
+      expect(unknownSize.radiusDb).toBe(32);
+      expect(tiny.radiusDb).toBe(32);
+    });
+
+    it('should keep the smallest ring at 8 px on a photo up to 1080 px across its short side', () => {
+      const sizes: readonly [number, number][] = [
+        [1000, 800],
+        [1080, 1080],
+        [4000, 1080],
+        [640, 480],
+      ];
+      for (const [imageWidth, imageHeight] of sizes) {
+        const [annotation] = mapSolveObjectsToAnnotations(
+          [makeObject()],
+          makeProjection({ x: 100, y: 100 }, { imageWidth, imageHeight }),
+        );
+
+        expect(annotation.radiusDb).withContext(`${imageWidth}x${imageHeight}`).toBe(8);
+      }
+    });
+
+    it('should leave a ring that is larger than the smallest one as its angular size makes it', () => {
+      // 4 arcminutes at 2 arcseconds per pixel: 60 px, above the 32 px minimum of this photo.
+      const large = makeProjection({ x: 2000, y: 3000 }, { imageWidth: 4320, imageHeight: 6480 });
+
+      const [annotation] = mapSolveObjectsToAnnotations([makeObject({ sizeArcmin: 4 })], large);
+
+      expect(annotation.radiusDb).toBe(60);
+    });
+
+    it('should fall back to the 8 px minimum when an image dimension is not a number', () => {
+      const broken = makeProjection({ x: 0, y: 0 }, { imageWidth: Number.NaN });
+
+      const [annotation] = mapSolveObjectsToAnnotations(
+        [makeObject({ sizeArcmin: 4, position: { x: 0.5, y: 0.5 } })],
+        broken,
+      );
+
+      expect(annotation.radiusDb).toBe(8);
+    });
+
     it('should use the minimum radius when the size or the plate scale is unknown', () => {
       const sizes: Partial<CatalogObject>[] = [{}, { sizeArcmin: null }, { sizeArcmin: 0 }];
       for (const size of sizes) {
@@ -361,7 +408,7 @@ describe('mapSolveObjectsToAnnotations', () => {
   });
 
   describe('a popular name carried by several objects', () => {
-    /** One designation as the server sends it; a chip made from a popular name has no catalogue. */
+    /** One designation as the server sends it. */
     function alias(name: string, catalog?: string): ObjectAlias {
       return { name, type: 'G', magnitude: null, source: 'local', catalog };
     }
@@ -384,186 +431,31 @@ describe('mapSolveObjectsToAnnotations', () => {
       aliases: [alias('Sh2-190', 'Sh2')],
     });
 
-    /** The annotations of the given objects, by annotation id. */
-    function mapById(objects: readonly CatalogObject[]): Map<string, ImageAnnotation> {
-      return new Map(
-        mapSolveObjectsToAnnotations(objects, makeProjection()).map((annotation) => [annotation.id, annotation]),
-      );
-    }
-
-    it('should draw the name on the largest of them only', () => {
+    it('should label each of them with the name: which one the map draws it on is decided when it is drawn', () => {
       const annotations = mapSolveObjectsToAnnotations([cluster, nebula], makeProjection());
 
-      expect(annotations.filter((annotation) => annotation.label === 'Heart Nebula').map((a) => a.id)).toEqual([
-        'SH2-190',
+      expect(annotations.map((annotation) => annotation.label)).toEqual(['Heart Nebula', 'Heart Nebula']);
+      expect(annotations.map((annotation) => annotation.commonName)).toEqual([
+        'Heart Nebula',
+        'Heart Nebula',
       ]);
     });
 
-    it('should label the other object with its best designation, the first alias', () => {
-      expect(mapById([cluster, nebula]).get('IC1805')?.label).toBe('IC 1805');
-    });
+    it('should leave their aliases as the server sent them', () => {
+      const [first, second] = mapSolveObjectsToAnnotations([cluster, nebula], makeProjection());
 
-    it('should add the name to the aliases of the other object, as a chip the user can pick', () => {
-      expect(mapById([cluster, nebula]).get('IC1805')?.aliases).toEqual([
+      expect(first.aliases).toEqual([
         { name: 'IC 1805', catalog: 'NGC/IC', type: 'G', magnitude: null },
         { name: 'Mel 15', catalog: 'Mel', type: 'G', magnitude: null },
-        { name: 'Heart Nebula' },
       ]);
+      expect(second.aliases).toEqual([{ name: 'Sh2-190', catalog: 'Sh2', type: 'G', magnitude: null }]);
     });
 
-    it('should leave the object that keeps the name exactly as it would be on its own', () => {
-      const [alone] = mapSolveObjectsToAnnotations([nebula], makeProjection());
+    it('should map each of them exactly as it would be mapped on its own', () => {
+      const [alone] = mapSolveObjectsToAnnotations([cluster], makeProjection());
+      const [together] = mapSolveObjectsToAnnotations([cluster, nebula], makeProjection());
 
-      expect(mapById([cluster, nebula]).get('SH2-190')).toEqual(alone);
-    });
-
-    it('should give the name to the largest object whichever order they come in', () => {
-      for (const objects of [
-        [cluster, nebula],
-        [nebula, cluster],
-      ]) {
-        const byId = mapById(objects);
-
-        expect(byId.get('SH2-190')?.label).withContext(objects[0].name).toBe('Heart Nebula');
-        expect(byId.get('IC1805')?.label).withContext(objects[0].name).toBe('IC 1805');
-      }
-    });
-
-    it('should keep the objects in the order the server sent them', () => {
-      const annotations = mapSolveObjectsToAnnotations([cluster, nebula], makeProjection());
-
-      expect(annotations.map((annotation) => annotation.id)).toEqual(['IC1805', 'SH2-190']);
-    });
-
-    it('should draw the name once among three objects', () => {
-      const third = makeObject({
-        name: 'NGC 896',
-        entryId: 'NGC0896',
-        type: 'HII',
-        commonName: 'Heart Nebula',
-        sizeArcmin: 27,
-        aliases: [alias('NGC 896', 'NGC/IC')],
-      });
-
-      const byId = mapById([cluster, third, nebula]);
-
-      expect(byId.get('SH2-190')?.label).toBe('Heart Nebula');
-      expect(byId.get('IC1805')?.label).toBe('IC 1805');
-      expect(byId.get('NGC0896')?.label).toBe('NGC 896');
-    });
-
-    it('should match the name whatever its letter case', () => {
-      const shouting = { ...cluster, commonName: 'HEART NEBULA' };
-
-      const byId = mapById([shouting, nebula]);
-
-      expect(byId.get('SH2-190')?.label).toBe('Heart Nebula');
-      expect(byId.get('IC1805')?.label).toBe('IC 1805');
-      expect(byId.get('IC1805')?.aliases?.at(-1)).toEqual({ name: 'HEART NEBULA' });
-    });
-
-    it('should keep the name on the first object when neither is larger', () => {
-      const sameSize = mapById([cluster, { ...nebula, sizeArcmin: 20 }]);
-      const noSizes = mapById([
-        { ...cluster, sizeArcmin: null },
-        { ...nebula, sizeArcmin: undefined },
-      ]);
-
-      expect(sameSize.get('IC1805')?.label).toBe('Heart Nebula');
-      expect(sameSize.get('SH2-190')?.label).toBe('Sh2-190');
-      expect(noSizes.get('IC1805')?.label).toBe('Heart Nebula');
-      expect(noSizes.get('SH2-190')?.label).toBe('Sh2-190');
-    });
-
-    it('should give the name to an object of known size over one of unknown size', () => {
-      const byId = mapById([{ ...cluster, sizeArcmin: null }, { ...nebula, sizeArcmin: 3 }]);
-
-      expect(byId.get('SH2-190')?.label).toBe('Heart Nebula');
-      expect(byId.get('IC1805')?.label).toBe('IC 1805');
-    });
-
-    it('should take the first alias that has a catalogue as the best designation', () => {
-      // The Antennae: two galaxies whose common name lists two names, so each gets a chip without a catalogue.
-      const larger = makeObject({
-        name: 'NGC 4038',
-        entryId: 'NGC4038',
-        commonName: 'Antennae Galaxies,Ringtail Galaxy',
-        sizeArcmin: 5.2,
-        aliases: [alias('NGC 4038', 'NGC/IC')],
-      });
-      const smaller = makeObject({
-        name: 'PGC 37969',
-        entryId: 'NGC4039',
-        commonName: 'Antennae Galaxies,Ringtail Galaxy',
-        sizeArcmin: 3.1,
-        aliases: [alias('Arp 244 B'), alias('NGC 4039', 'NGC/IC'), alias('PGC 37969', 'PGC')],
-      });
-
-      const other = mapById([larger, smaller]).get('NGC4039');
-
-      expect(other?.label).toBe('NGC 4039');
-      expect(other?.aliases?.map((entry) => entry.name)).toEqual([
-        'Arp 244 B',
-        'NGC 4039',
-        'PGC 37969',
-        'Ringtail Galaxy',
-        'Antennae Galaxies',
-      ]);
-    });
-
-    it('should fall back to the catalogue name when no alias has a catalogue', () => {
-      const withoutAliases = mapById([{ ...cluster, aliases: undefined }, nebula]).get('IC1805');
-      const withoutCatalogues = mapById([{ ...cluster, aliases: [alias('Mel 15')] }, nebula]).get('IC1805');
-
-      expect(withoutAliases?.label).toBe('IC 1805');
-      expect(withoutAliases?.aliases).toEqual([{ name: 'Heart Nebula' }]);
-      expect(withoutCatalogues?.label).toBe('IC 1805');
-      expect(withoutCatalogues?.aliases?.map((entry) => entry.name)).toEqual(['Mel 15', 'Heart Nebula']);
-    });
-
-    it('should not list the name twice when it is among the aliases already', () => {
-      const listed = {
-        ...cluster,
-        aliases: [alias('IC 1805', 'NGC/IC'), alias('heart nebula')],
-      };
-
-      const other = mapById([listed, nebula]).get('IC1805');
-
-      expect(other?.label).toBe('IC 1805');
-      expect(other?.aliases?.map((entry) => entry.name)).toEqual(['IC 1805', 'heart nebula']);
-    });
-
-    it('should leave a name that only one object carries as its label', () => {
-      const soul = makeObject({
-        name: 'IC 1848',
-        entryId: 'IC1848',
-        type: 'OCl',
-        commonName: 'Soul Nebula',
-        sizeArcmin: 100,
-        aliases: [alias('IC 1848', 'NGC/IC')],
-      });
-
-      const byId = mapById([nebula, soul]);
-
-      expect(byId.get('SH2-190')?.label).toBe('Heart Nebula');
-      expect(byId.get('IC1848')?.label).toBe('Soul Nebula');
-      expect(byId.get('IC1848')?.aliases).toEqual([
-        { name: 'IC 1848', catalog: 'NGC/IC', type: 'G', magnitude: null },
-      ]);
-    });
-
-    it('should leave objects that are labelled by a designation as they are', () => {
-      const first = makeObject({ name: 'PGC 1', entryId: 'a', aliases: [alias('UGC 12', 'UGC')] });
-      const second = makeObject({ name: 'PGC 2', entryId: 'b', aliases: [alias('UGC 12', 'UGC')] });
-
-      const byId = mapById([first, second]);
-
-      for (const id of ['a', 'b']) {
-        expect(byId.get(id)?.label).withContext(id).toBe('UGC 12');
-        expect(byId.get(id)?.aliases).withContext(id).toEqual([
-          { name: 'UGC 12', catalog: 'UGC', type: 'G', magnitude: null },
-        ]);
-      }
+      expect(together).toEqual(alone);
     });
   });
 });

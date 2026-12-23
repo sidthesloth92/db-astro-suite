@@ -35,4 +35,9 @@ describe('resolveLabelImageScale', () => {
   it('should draw labels at their base size while the image size is unknown', () => {
     expect(resolveLabelImageScale(0)).toBe(1);
   });
+
+  it('should draw labels at their base size for a size that is not a number, never at NaN', () => {
+    expect(resolveLabelImageScale(Number.NaN)).toBe(1);
+    expect(resolveLabelImageScale(-500)).toBe(1);
+  });
 });

@@ -22,8 +22,10 @@ export interface AnnotationMarkerView {
   tier: AnnotationLabelTier;
   /**
    * Inline style of the marker element, which is also the circular hit area:
-   * its size (the ring's diameter) and the marker colour as plain hex
-   * (`color`, drawn by the SVG as `currentColor`).
+   * its size (the ring's diameter), the marker colour as plain hex (`color`,
+   * drawn by the SVG as `currentColor`) and `--ann-line`, the image scale as
+   * a length (1px at the base label size), which sizes the outline of the
+   * selected marker.
    */
   markerStyle: Record<string, string>;
   /**

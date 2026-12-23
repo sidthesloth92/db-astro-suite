@@ -36,18 +36,21 @@ import { DataCreditsDialogService } from '../../services/data-credits-dialog.ser
 import { ExportCoordinatorService } from '../../services/export-coordinator.service';
 import { resolveAnnotationColor } from '../../utils/annotation-color.util';
 import { buildAnnotationDataLine } from '../../utils/annotation-data-line.util';
+import { ANNOTATION_HIT_TOLERANCE_PX } from '../../utils/annotation-hit-test.constants';
 import { findHitAnnotationId } from '../../utils/annotation-hit-test.util';
 import { classifyAnnotationKind } from '../../utils/annotation-kind.util';
 import {
   resolveAnnotationMapLabel,
   resolveAnnotationShowLabel,
 } from '../../utils/annotation-label.util';
-import { resolveLabelImageScale } from '../../utils/annotation-label-scale.util';
 import { chooseLabelAnchors } from '../../utils/annotation-label-declutter.util';
+import { isImageSizeKnown } from '../../utils/annotation-label-layout.util';
+import { resolveLabelImageScale } from '../../utils/annotation-label-scale.util';
 import {
   buildAnnotationMarkerView,
   buildLabelLayoutItem,
 } from '../../utils/annotation-marker-view.util';
+import { resolveSharedNameLabels } from '../../utils/annotation-shared-name.util';
 import {
   formatDistanceSubline,
   formatMagnitudeSubline,
@@ -297,11 +300,13 @@ export class StellarMapPreviewComponent implements OnInit {
 
   /**
    * Single pointerdown handler for the whole map. Selection is driven by the
-   * annotation's RING (`findHitAnnotationId`) or its LABEL — never the filled
-   * centre — so a small circle nested inside a bigger one stays selectable
+   * annotation's RING (`findHitAnnotationId`) or its LABEL, never the filled
+   * centre, so a small circle nested inside a bigger one stays selectable
    * (clicking the big circle's interior no longer always grabs the outer one).
-   * The already-selected annotation can be grabbed anywhere on its body for a
-   * forgiving drag. A press that lands on no annotation pans / pinches the map.
+   * A press on the outline of the already-selected annotation always grabs
+   * it, whatever other marker is near, and it can also be grabbed anywhere on
+   * its body for a forgiving drag. A press that lands on no annotation (the
+   * sky beside a ring included) pans / pinches the map.
    *
    * Pointer events unify mouse + touch; the pointer is captured on the layer so
    * subsequent move/up events keep firing even if the finger drifts away.
@@ -311,12 +316,14 @@ export class StellarMapPreviewComponent implements OnInit {
     const layer = this.annotationsLayerRef().nativeElement as HTMLElement;
     const selectedId = this.dataService.selectedAnnotationId();
 
-    // Label click selects its annotation; otherwise hit-test the ring.
+    // Label click selects its annotation; otherwise hit-test the outlines of
+    // this map's markers, the selected one first.
     const labelMarker = targetEl?.closest?.('.annotation-label')
       ? (targetEl.closest('.annotation-marker') as HTMLElement | null)
       : null;
     let hitId: string | null =
-      labelMarker?.dataset?.['annotationId'] ?? findHitAnnotationId(event, 10);
+      labelMarker?.dataset?.['annotationId'] ??
+      findHitAnnotationId(layer, event, ANNOTATION_HIT_TOLERANCE_PX, selectedId);
 
     // The selected annotation can be grabbed anywhere on its body to drag it.
     if (!hitId && selectedId) {
@@ -703,13 +710,16 @@ export class StellarMapPreviewComponent implements OnInit {
 
   /**
    * Render-ready markers, one per visible annotation, in the chosen label
-   * style. The drawing rules live in `buildAnnotationMarkerView`, and where
-   * each label sits among the others in `chooseLabelAnchors`. A view is
-   * rebuilt only when its annotation object (they are replaced, never
-   * changed), one of its inputs or its label's anchor changes, so dragging
-   * one object of a wide field (thousands of objects) rebuilds that view and
-   * those of the labels that make room for it, and change detection passes
-   * (pan, zoom, hover) rebuild none.
+   * style. The drawing rules live in `buildAnnotationMarkerView`, which
+   * object a shared popular name is drawn on in `resolveSharedNameLabels`,
+   * and where each label sits among the others in `chooseLabelAnchors`. A
+   * view is rebuilt only when its annotation object (they are replaced, never
+   * changed), one of its inputs, its drawn label or its label's anchor
+   * changes, so dragging one object of a wide field (thousands of objects)
+   * rebuilds that view and those of the labels that make room for it, and
+   * change detection passes (pan, zoom, hover) rebuild none. The candidate
+   * places of a label are kept apart from its view and only depend on what
+   * the layout reads, so a colour or opacity change rebuilds no candidates.
    */
   readonly markerViews = computed<AnnotationMarkerView[]>(() => {
     const d = this.mapData();
@@ -718,18 +728,20 @@ export class StellarMapPreviewComponent implements OnInit {
     const imageWidth = d.naturalWidth ?? 0;
     const imageHeight = d.naturalHeight ?? 0;
     const labelScale = resolveLabelImageScale(this.imageShortSide());
-    // Everything every view depends on besides its own annotation (the
-    // label scale follows from the image size).
-    const sharedKey = [
-      g.labelStyle,
-      g.fontSize,
-      g.thickness,
-      g.circleOpacity,
-      g.labelOpacity,
-      imageWidth,
-      imageHeight,
-    ].join('|');
-    const drafts = this.visibleAnnotations().map((annotation) => {
+    const visible = this.visibleAnnotations();
+    // A popular name that several objects carry is drawn on one of them only:
+    // the largest of those whose label is drawn.
+    const sharedNameLabels = resolveSharedNameLabels(
+      visible.filter(
+        (annotation) => !!annotation.commonName && this.effectiveShowLabel(annotation),
+      ),
+    );
+    // What the layout of every label depends on besides its own annotation
+    // (the label scale follows from the image size)...
+    const sharedLayoutKey = [g.labelStyle, g.fontSize, g.thickness, imageWidth, imageHeight].join('|');
+    // ...and what its view depends on besides that.
+    const sharedViewKey = `${g.circleOpacity}|${g.labelOpacity}`;
+    const drafts = visible.map((annotation) => {
       const kind = classifyAnnotationKind(annotation);
       const showLabel = this.effectiveShowLabel(annotation, kind);
       const tier = tiers?.get(annotation.id) ?? 'notable';
@@ -737,13 +749,16 @@ export class StellarMapPreviewComponent implements OnInit {
       const isMagnitudeShown = showLabel && this.effectiveShowMagnitude(annotation);
       const ringColor = resolveAnnotationColor('color', annotation.style, kind, d);
       const textColor = resolveAnnotationColor('labelColor', annotation.style, kind, d);
-      const key = `${sharedKey}|${tier}|${+showLabel}|${+isDistanceShown}|${+isMagnitudeShown}|${ringColor}|${textColor}`;
+      const label = sharedNameLabels.get(annotation.id) ?? resolveAnnotationMapLabel(annotation);
+      // The drawn label comes last: it is free text, so it may hold the separator.
+      const layoutKey = `${sharedLayoutKey}|${tier}|${+showLabel}|${+isDistanceShown}|${+isMagnitudeShown}|${label}`;
+      const viewKey = `${sharedViewKey}|${ringColor}|${textColor}|${layoutKey}`;
       const toInput = (labelAnchor?: AnnotationLabelAnchor): MarkerViewInput => ({
         annotation,
         kind,
         tier,
         showLabel,
-        label: resolveAnnotationMapLabel(annotation),
+        label,
         dataLine: showLabel
           ? buildAnnotationDataLine(annotation, isDistanceShown, isMagnitudeShown)
           : null,
@@ -755,20 +770,26 @@ export class StellarMapPreviewComponent implements OnInit {
         labelScale,
         labelAnchor,
       });
-      return { annotation, key, showLabel, toInput };
+      return { annotation, layoutKey, viewKey, showLabel, toInput };
     });
     // The labels are laid out together, so that they overlap as little as
-    // possible: each gets the anchor that keeps it clear of the others.
-    const anchors = chooseLabelAnchors(
-      drafts
-        .filter((draft) => draft.showLabel)
-        .map((draft) =>
-          this.labelItemMemo(draft.annotation, draft.key, () => buildLabelLayoutItem(draft.toInput())),
-        ),
-    );
+    // possible: each gets the anchor that keeps it clear of the others. While
+    // the size of the image is unknown there is nothing to lay them out on,
+    // and every label takes its usual place.
+    const anchors = isImageSizeKnown(imageWidth, imageHeight)
+      ? chooseLabelAnchors(
+          drafts
+            .filter((draft) => draft.showLabel)
+            .map((draft) =>
+              this.labelItemMemo(draft.annotation, draft.layoutKey, () =>
+                buildLabelLayoutItem(draft.toInput()),
+              ),
+            ),
+        )
+      : new Map<string, AnnotationLabelAnchor>();
     return drafts.map((draft) => {
       const anchor = anchors.get(draft.annotation.id);
-      return this.markerViewMemo(draft.annotation, `${draft.key}|${anchor ?? ''}`, () =>
+      return this.markerViewMemo(draft.annotation, `${anchor ?? ''}|${draft.viewKey}`, () =>
         buildAnnotationMarkerView(draft.toInput(anchor)),
       );
     });

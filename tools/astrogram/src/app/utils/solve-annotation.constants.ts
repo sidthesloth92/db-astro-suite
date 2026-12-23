@@ -1,6 +1,9 @@
 /**
- * Smallest ring radius, in image pixels, given to a solved object. Also the
- * radius of an object whose angular size is unknown.
+ * Smallest ring radius given to a solved object, in image pixels on a photo
+ * at the base label size (1080 px across its short side). A larger photo
+ * gets it larger in proportion, like the labels and the lines (see
+ * `resolveLabelImageScale`). Also the radius of an object whose angular size
+ * is unknown.
  */
 export const MIN_ANNOTATION_RADIUS_PX = 8;
 

@@ -43,21 +43,28 @@ function canvasHalf(mark: AnnotationMarkView): number {
 }
 
 describe('resolveMarkMargin', () => {
-  it('should draw on the radius itself in every style but Signal', () => {
+  it('should draw on the radius itself in every style but Signal, whatever the image scale', () => {
     for (const style of ['minimal', 'atlas', 'callout', 'tag'] as const) {
-      expect(resolveMarkMargin(style, false)).withContext(style).toBe(0);
-      expect(resolveMarkMargin(style, true)).withContext(`${style}, field star`).toBe(0);
+      expect(resolveMarkMargin(style, false, 1)).withContext(style).toBe(0);
+      expect(resolveMarkMargin(style, true, 1)).withContext(`${style}, field star`).toBe(0);
+      expect(resolveMarkMargin(style, false, 5.8)).withContext(`${style}, large photo`).toBe(0);
     }
   });
 
   it('should put the Signal brackets on a square a little outside the ring', () => {
-    expect(resolveMarkMargin('signal', false)).toBe(BRACKET_MARGIN_PX);
+    expect(resolveMarkMargin('signal', false, 1)).toBe(BRACKET_MARGIN_PX);
     expect(BRACKET_MARGIN_PX).toBeGreaterThan(0);
   });
 
   it('should put the Signal brackets closer for a field star', () => {
-    expect(resolveMarkMargin('signal', true)).toBe(FIELD_STAR_BRACKET_MARGIN_PX);
+    expect(resolveMarkMargin('signal', true, 1)).toBe(FIELD_STAR_BRACKET_MARGIN_PX);
     expect(FIELD_STAR_BRACKET_MARGIN_PX).toBeLessThan(BRACKET_MARGIN_PX);
+  });
+
+  it('should move the Signal brackets out in proportion on a larger photo', () => {
+    expect(resolveMarkMargin('signal', false, 2)).toBe(BRACKET_MARGIN_PX * 2);
+    expect(resolveMarkMargin('signal', false, 5.5)).toBe(BRACKET_MARGIN_PX * 5.5);
+    expect(resolveMarkMargin('signal', true, 4)).toBe(FIELD_STAR_BRACKET_MARGIN_PX * 4);
   });
 });
 
@@ -237,6 +244,113 @@ describe('buildAnnotationMark', () => {
       const mark = buildAnnotationMark(markInput({ style: 'signal', radius: 2, isFieldStar: true }));
 
       expect(mark.paths).toEqual([buildBracketGlyph(5, 2.5)]);
+    });
+  });
+
+  describe('on a larger photo', () => {
+    /** A marker of a photo `scale` times the base size: the same marker, every length times the scale. */
+    function scaled(input: MarkInput, scale: number): MarkInput {
+      return { ...input, radius: input.radius * scale, labelScale: scale };
+    }
+
+    /** Every number of a mark's path data, in order. */
+    function numbers(mark: AnnotationMarkView): number[] {
+      return mark.paths.flatMap((path) => (path.d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number));
+    }
+
+    it('should keep the Atlas type symbol on a ring that is small for its photo', () => {
+      // 60 px is past the 28 px limit on a 1080 px photo, but only 15 px at its base size on one four times as large.
+      const mark = buildAnnotationMark(markInput({ style: 'atlas', radius: 60, labelScale: 4 }));
+
+      expect(mark.paths).toEqual(buildKindGlyph('galaxy', 60));
+      expect(buildAnnotationMark(markInput({ style: 'atlas', radius: 60 })).paths).toEqual([
+        { d: circlePath(60) },
+      ]);
+    });
+
+    it('should switch Atlas to a plain ring past 28 px times the image scale', () => {
+      const atLimit = markInput({ style: 'atlas', radius: ATLAS_SYMBOL_MAX_RADIUS_PX * 4, labelScale: 4 });
+      const pastLimit = markInput({ style: 'atlas', radius: ATLAS_SYMBOL_MAX_RADIUS_PX * 4 + 1, labelScale: 4 });
+
+      expect(buildAnnotationMark(atLimit).paths).toEqual(buildKindGlyph('galaxy', 112));
+      expect(buildAnnotationMark(pastLimit).paths).toEqual([{ d: circlePath(113) }]);
+    });
+
+    it('should put the Signal brackets 6 px times the image scale outside the ring', () => {
+      const mark = buildAnnotationMark(markInput({ style: 'signal', radius: 60, labelScale: 3 }));
+
+      // The square is 60 + 18 px from the centre; each leg is 0.4 of that.
+      expect(mark.paths).toEqual([buildBracketGlyph(78, 31.2)]);
+    });
+
+    it('should scale the shortest and the longest Signal bracket leg', () => {
+      const small = buildAnnotationMark(markInput({ style: 'signal', radius: 6, labelScale: 3 }));
+      const large = buildAnnotationMark(markInput({ style: 'signal', radius: 300, labelScale: 3 }));
+
+      // Shortest leg 5 px and longest 20 px at the base size: 15 px and 60 px here.
+      expect(small.paths).toEqual([buildBracketGlyph(24, 15)]);
+      expect(large.paths).toEqual([buildBracketGlyph(318, 60)]);
+    });
+
+    it('should scale the brackets of a field star too', () => {
+      const mark = buildAnnotationMark(
+        markInput({ style: 'signal', radius: 8, isFieldStar: true, labelScale: 4 }),
+      );
+
+      // Margin 3 px and shortest leg 2.5 px at the base size: 12 px and 10 px here.
+      expect(mark.paths).toEqual([buildBracketGlyph(20, 10)]);
+    });
+
+    it('should draw the Signal brackets of a large photo as those of a 1080 px photo, scaled up', () => {
+      const scale = 4;
+      for (const isFieldStar of [false, true]) {
+        for (const radius of [2, 8, 20, 60, 120]) {
+          const base = markInput({ style: 'signal', radius, isFieldStar });
+          const small = numbers(buildAnnotationMark(base));
+          const large = numbers(buildAnnotationMark(scaled(base, scale)));
+
+          expect(large.length).toBe(small.length);
+          large.forEach((value, index) => {
+            expect(value)
+              .withContext(`radius ${radius}, field star ${isFieldStar}`)
+              .toBeCloseTo(small[index] * scale, 1);
+          });
+        }
+      }
+    });
+
+    it('should pick the Atlas symbol or the plain ring as it would on a 1080 px photo', () => {
+      const scale = 4;
+      for (const radius of [4, 20, 28, 28.5, 60]) {
+        const base = markInput({ style: 'atlas', radius, kind: 'nebula' });
+        const atBaseSize = buildAnnotationMark(base).paths;
+        const isRingAtBaseSize = atBaseSize.length === 1 && atBaseSize[0].d === circlePath(radius);
+
+        expect(buildAnnotationMark(scaled(base, scale)).paths)
+          .withContext(`radius ${radius}`)
+          .toEqual(
+            isRingAtBaseSize
+              ? [{ d: circlePath(radius * scale) }]
+              : buildKindGlyph('nebula', radius * scale),
+          );
+      }
+    });
+
+    it('should scale the line, its under-stroke and the canvas with the photo', () => {
+      const base = markInput({ style: 'signal', radius: 20 });
+      const small = buildAnnotationMark(base);
+      const large = buildAnnotationMark(scaled(base, 4));
+
+      expect(large.strokeWidth).toBe(small.strokeWidth * 4);
+      expect(large.underStrokeWidth).toBe(small.underStrokeWidth * 4);
+      expect(large.size).toBeGreaterThan(small.size * 3);
+    });
+
+    it('should leave the marker of a photo up to 1080 px exactly as it was', () => {
+      const mark = buildAnnotationMark(markInput({ style: 'signal', radius: 2, labelScale: 1 }));
+
+      expect(mark.paths).toEqual([buildBracketGlyph(8, 5)]);
+      expect(mark.strokeWidth).toBe(3);
     });
   });
 

@@ -34,6 +34,7 @@ import {
   FovPreset,
 } from '../../services/models/fov-preset.enum';
 import { WcsService } from '../../services/wcs.service';
+import { readImageDataUrl } from '../../utils/image-data-url.util';
 import { mapSolveObjectsToAnnotations } from '../../utils/solve-annotation.util';
 
 /**
@@ -75,6 +76,12 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
   readonly loadLimitsError = signal('');
   /** Mirror flag — true while the upload card should be shown. */
   readonly isEmpty = computed(() => this.mapData().backgroundImage === null);
+  /**
+   * True while a picked photo is being checked, copied for the solve and
+   * loaded onto the map. The upload card then reads "Preparing photo..." and
+   * takes no other photo.
+   */
+  readonly isPreparing = signal(false);
 
   /** Sparkle glyph rendered on the ASTROSOLVE button. */
   protected readonly sparklesIcon = sparklesIcon;
@@ -95,6 +102,13 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
 
   private modalRef: ComponentRef<AccessKeyModalComponent> | null = null;
 
+  /**
+   * Counts the photos picked and the times the map was cleared. A photo whose
+   * count is no longer the latest drops its result, so an older photo can
+   * never land on the map after a newer one or after a clear.
+   */
+  private uploadRun = 0;
+
   /** Hidden file input — clicked programmatically when the upload card is tapped. */
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
 
@@ -107,7 +121,7 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
       .catch(() => {
         // Service already falls back to baked-in defaults; surface a subtle
         // hint so failures are observable in the UI rather than silenced.
-        this.loadLimitsError.set('Could not load latest solve limits — using defaults.');
+        this.loadLimitsError.set('Could not load latest solve limits. Using defaults.');
       });
   }
 
@@ -129,53 +143,64 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Reads the picked file, validates it, then loads it into the stellar map document. */
+  /**
+   * Checks the picked photo, prepares the file to solve (a smaller copy when
+   * the photo is over the server's limits) and loads the photo itself onto
+   * the map. For a very large photo that takes seconds, so the card reads
+   * "Preparing photo..." meanwhile. A photo picked while another is being
+   * prepared is ignored, and a photo whose turn has passed (see `uploadRun`)
+   * drops its result. A failure is shown on the card.
+   */
   async onImageUpload(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
-    if (!input.files || !input.files[0]) {
+    const file = input.files?.[0];
+    if (!file || this.isPreparing()) {
       return;
     }
-    const file = input.files[0];
-
-    const validation = await this.astrosolveService.validateForUpload(file);
-    if (!validation.ok) {
-      this.uploadError.set(validation.reason);
-      input.value = '';
-      return;
-    }
-    // The map shows the photo itself; the solve may be sent a smaller copy.
-    let solveFile: File;
-    try {
-      solveFile = await this.astrosolveService.prepareSolveUpload(file);
-    } catch (err: unknown) {
-      this.uploadError.set(err instanceof Error ? err.message : 'This photo could not be prepared for solving.');
-      input.value = '';
-      return;
-    }
+    const run = ++this.uploadRun;
+    this.isPreparing.set(true);
     this.uploadError.set('');
-    if (validation.softWarning) {
-      this.solveStatus.set(validation.softWarning);
-    }
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const result = e.target?.result;
-      if (typeof result !== 'string') {
+    try {
+      const validation = await this.astrosolveService.validateForUpload(file);
+      if (run !== this.uploadRun) {
         return;
       }
-      const img = new Image();
-      img.onload = () => {
-        this.dataService.stellarMapData.update((d) => ({
-          ...d,
-          backgroundImage: result,
-          rawFile: solveFile,
-          naturalWidth: img.naturalWidth,
-          naturalHeight: img.naturalHeight,
-        }));
-      };
-      img.src = result;
-    };
-    reader.readAsDataURL(file);
+      if (!validation.ok) {
+        this.uploadError.set(validation.reason);
+        input.value = '';
+        return;
+      }
+      // The map shows the photo itself; the solve may be sent a smaller copy.
+      const solveFile = await this.astrosolveService.prepareSolveUpload(file);
+      if (run !== this.uploadRun) {
+        return;
+      }
+      const photo = await readImageDataUrl(file);
+      if (run !== this.uploadRun) {
+        return;
+      }
+      if (validation.softWarning) {
+        this.solveStatus.set(validation.softWarning);
+      }
+      this.dataService.stellarMapData.update((d) => ({
+        ...d,
+        backgroundImage: photo.dataUrl,
+        rawFile: solveFile,
+        naturalWidth: photo.width,
+        naturalHeight: photo.height,
+      }));
+    } catch (err: unknown) {
+      if (run === this.uploadRun) {
+        this.uploadError.set(
+          err instanceof Error ? err.message : 'This photo could not be prepared for solving.',
+        );
+        input.value = '';
+      }
+    } finally {
+      if (run === this.uploadRun) {
+        this.isPreparing.set(false);
+      }
+    }
   }
 
   /**
@@ -262,6 +287,9 @@ export class StellarUploadPanelComponent implements OnInit, OnDestroy {
    * default, as on a fresh start.
    */
   resetMap(): void {
+    // A photo still being prepared must not land on the cleared map.
+    this.uploadRun++;
+    this.isPreparing.set(false);
     this.dataService.resetStellarMap();
     this.fovPreset.set(FovPreset.Auto);
     this.solveStatus.set('');

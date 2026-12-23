@@ -4,6 +4,7 @@ import type { LabelLayoutItem } from '../models/annotation-label-layout-item.mod
 import type { LabelObstacle } from '../models/annotation-label-obstacle.model';
 import {
   LABEL_GRID_CELL_PX,
+  LABEL_REFINE_MAX_LABELS,
   MARKER_OVERLAP_WEIGHT,
   SMALL_MARKER_MAX_RADIUS_PX,
 } from './annotation-label-declutter.constants';
@@ -222,6 +223,54 @@ describe('chooseLabelAnchors', () => {
     expect(anchors.get('a')).toBe('above');
   });
 
+  describe('a very wide field', () => {
+    /**
+     * An important label placed first, and a label with nowhere else to go
+     * that lands on it: going over the labels again moves the first one away.
+     */
+    const first = { ...A, priority: 3 };
+    const stuck = label('stuck', 110, 160, [place('above', rect(70, 118, 80, 20))]);
+
+    /** That pair among `count` labels in all, the others far away with one place each. */
+    function field(count: number): LabelLayoutItem[] {
+      const others: LabelLayoutItem[] = [];
+      for (let index = 0; others.length < count - 2; index++) {
+        const x = 1000 + (index % 100) * 200;
+        const y = 1000 + Math.floor(index / 100) * 200;
+        others.push(label(`far-${index}`, x, y, [place('below', rect(x - 40, y + 15, 80, 20))]));
+      }
+      return [first, stuck, ...others];
+    }
+
+    it('should go over the labels again up to the label limit', () => {
+      const items = field(LABEL_REFINE_MAX_LABELS);
+
+      const anchors = chooseLabelAnchors(items);
+
+      expect(items.length).toBe(LABEL_REFINE_MAX_LABELS);
+      expect(anchors.get('a')).toBe('above');
+    });
+
+    it('should keep the first placement of every label above the label limit', () => {
+      const items = field(LABEL_REFINE_MAX_LABELS + 1);
+
+      const anchors = chooseLabelAnchors(items);
+
+      expect(anchors.size).toBe(LABEL_REFINE_MAX_LABELS + 1);
+      expect(anchors.get('a')).toBe('below');
+      expect(anchors.get('stuck')).toBe('above');
+    });
+
+    it('should still move a later label off an earlier one in that first placement', () => {
+      const items = [...field(LABEL_REFINE_MAX_LABELS + 1), B];
+
+      const anchors = chooseLabelAnchors(items);
+
+      // `B` comes after `A`, whose first place it would cover: it takes its second place.
+      expect(anchors.get('b')).toBe('above');
+    });
+  });
+
   describe('a crowd', () => {
     /** A 4 by 4 block of markers 60 px apart: labels 80 px wide below them run into each other. */
     function crowd(): LabelLayoutItem[] {
@@ -394,6 +443,22 @@ describe('createObstacleGrid', () => {
     grid.add(obstacle(rect(10, 10, 16, 16), MARKER_OVERLAP_WEIGHT));
 
     expect(grid.coveredBy(rect(0, 0, 90, 90), 0)).toBe(16 * 16 * MARKER_OVERLAP_WEIGHT);
+  });
+
+  it('should count an obstacle once from every cell the rectangle reaches it through', () => {
+    const grid = createObstacleGrid(50);
+    // A tall obstacle and a wide rectangle that cross: both span many cells, and they share one 20 by 20 patch.
+    grid.add(obstacle(rect(140, 0, 20, 400)));
+
+    expect(grid.coveredBy(rect(0, 190, 400, 20), 0)).toBe(20 * 20);
+  });
+
+  it('should count two obstacles of one cell separately', () => {
+    const grid = createObstacleGrid(50);
+    grid.add(obstacle(rect(10, 10, 10, 10), 1, 1));
+    grid.add(obstacle(rect(10, 10, 10, 10), 1, 2));
+
+    expect(grid.coveredBy(rect(0, 0, 40, 40), 0)).toBe(200);
   });
 
   it('should add up the obstacles of every other label', () => {

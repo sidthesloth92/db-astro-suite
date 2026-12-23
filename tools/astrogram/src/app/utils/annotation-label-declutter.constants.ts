@@ -39,8 +39,21 @@ export const ANCHOR_STEP_COST = 0.02;
 export const LABEL_GRID_CELL_PX = 96;
 
 /**
+ * Cells are looked up by one number: the column times this stride plus the
+ * row. Far more rows than any image has cells, so no two cells share a key.
+ */
+export const LABEL_GRID_KEY_STRIDE = 2 ** 20;
+
+/**
  * How many times the labels are gone over again after the first placement,
  * each one free to take a better place now that every other label has one.
  * It stops early once a pass moves nothing.
  */
 export const LABEL_REFINE_PASSES = 3;
+
+/**
+ * Above this many labels the labels are not gone over again: each keeps the
+ * place of the first, greedy placement. On a very wide field the extra passes
+ * cost more time than the few labels they move are worth.
+ */
+export const LABEL_REFINE_MAX_LABELS = 2000;

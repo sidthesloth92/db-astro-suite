@@ -69,7 +69,7 @@ export function buildLabelLayoutInput(input: MarkerViewInput): LabelLayoutInput 
     fontPx: fontRem * ROOT_FONT_SIZE_PX,
     scale: input.labelScale,
     radius: resolveAnnotationRadius(annotation, kind),
-    markMargin: resolveMarkMargin(style, isAnonymousStar(annotation, kind)),
+    markMargin: resolveMarkMargin(style, isAnonymousStar(annotation, kind), input.labelScale),
     // As drawn: the thickness grows with the image like the label does.
     strokeWidth: (own.thickness ?? settings.thickness) * input.labelScale,
     xPercent: annotation.xPercent,
@@ -146,8 +146,10 @@ export function buildAnnotationMarkerView(input: MarkerViewInput): AnnotationMar
       'margin-left': -radius + 'px',
       'margin-top': -radius + 'px',
       color: input.ringColor,
+      // The image scale as a length: sizes the outline of the selected marker.
+      '--ann-line': `${input.labelScale}px`,
     },
-    hitSquare: style === 'signal' ? (radius + resolveMarkMargin(style, isFieldStar)) / radius : null,
+    hitSquare: style === 'signal' ? (radius + layout.markMargin) / radius : null,
     mark,
     showLabel: input.showLabel,
     label: input.label,

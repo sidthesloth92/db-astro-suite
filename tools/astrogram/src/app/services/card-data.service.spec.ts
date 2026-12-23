@@ -474,22 +474,97 @@ describe('CardDataService kind colours', () => {
   });
 
   describe('applyColorToAllKinds', () => {
-    it('should give every kind the same ring colour and keep their label colours', () => {
+    /** The Circle and Label colours of the Style panel before a colour is picked. */
+    const CIRCLE = '#111111';
+    const LABEL = '#222222';
+
+    beforeEach(() => {
+      service.updateGlobalAnnotationSettings({ color: CIRCLE, labelColor: LABEL });
+    });
+
+    it('should store the picked circle colour as the global circle colour', () => {
+      service.applyColorToAllKinds('color', '#abcdef');
+
+      const settings = service.stellarMapData().globalAnnotationSettings;
+      expect(settings.color).toBe('#abcdef');
+      expect(settings.labelColor).toBe(LABEL);
+    });
+
+    it('should store the picked label colour as the global label colour', () => {
+      service.applyColorToAllKinds('labelColor', '#abcdef');
+
+      const settings = service.stellarMapData().globalAnnotationSettings;
+      expect(settings.labelColor).toBe('#abcdef');
+      expect(settings.color).toBe(CIRCLE);
+    });
+
+    it("should give every kind the Style panel's circle and label colours when a circle colour is picked", () => {
       service.applyColorToAllKinds('color', '#abcdef');
 
       const styles = service.stellarMapData().kindStyles;
       for (const kind of KINDS) {
-        expect(styles[kind]).toEqual({ color: '#abcdef', labelColor: paletteColor(kind) });
+        expect(styles[kind]).withContext(kind).toEqual({ color: '#abcdef', labelColor: LABEL });
       }
     });
 
-    it('should give every kind the same label colour and keep their ring colours', () => {
+    it("should give every kind the Style panel's circle and label colours when a label colour is picked", () => {
       service.applyColorToAllKinds('labelColor', '#abcdef');
 
       const styles = service.stellarMapData().kindStyles;
       for (const kind of KINDS) {
-        expect(styles[kind]).toEqual({ color: paletteColor(kind), labelColor: '#abcdef' });
+        expect(styles[kind]).withContext(kind).toEqual({ color: CIRCLE, labelColor: '#abcdef' });
       }
+    });
+
+    it('should switch "Use one color" on and remember the type colours it replaced', () => {
+      service.updateKindColor('galaxy', '#123456');
+      const before = service.stellarMapData().kindStyles;
+
+      service.applyColorToAllKinds('color', '#abcdef');
+
+      expect(service.stellarMapData().kindStylesBeforeOneColor).toEqual(before);
+    });
+
+    it('should bring the type colours back, a changed one included, when "Use one color" is switched off afterwards', () => {
+      service.updateKindColor('galaxy', '#123456');
+      service.applyColorToAllKinds('color', '#abcdef');
+
+      service.toggleOneKindColor();
+
+      const data = service.stellarMapData();
+      expect(data.kindStylesBeforeOneColor).toBeFalsy();
+      expect(data.kindStyles.galaxy).toEqual({ color: '#123456', labelColor: '#123456' });
+      for (const kind of KINDS.filter((k) => k !== 'galaxy')) {
+        expect(data.kindStyles[kind])
+          .withContext(kind)
+          .toEqual({ color: paletteColor(kind), labelColor: paletteColor(kind) });
+      }
+      // The picked colour stays the Style panel's.
+      expect(data.globalAnnotationSettings.color).toBe('#abcdef');
+    });
+
+    it('should keep what was remembered when a second colour is picked', () => {
+      const typeColors = service.stellarMapData().kindStyles;
+      service.applyColorToAllKinds('color', '#abcdef');
+
+      service.applyColorToAllKinds('labelColor', '#fedcba');
+
+      const data = service.stellarMapData();
+      expect(data.kindStylesBeforeOneColor).toEqual(typeColors);
+      for (const kind of KINDS) {
+        expect(data.kindStyles[kind]).withContext(kind).toEqual({ color: '#abcdef', labelColor: '#fedcba' });
+      }
+    });
+
+    it('should keep what was remembered when "Use one color" was on already', () => {
+      const typeColors = service.stellarMapData().kindStyles;
+      service.toggleOneKindColor();
+
+      service.applyColorToAllKinds('color', '#abcdef');
+
+      expect(service.stellarMapData().kindStylesBeforeOneColor).toEqual(typeColors);
+      service.toggleOneKindColor();
+      expect(service.stellarMapData().kindStyles).toEqual(typeColors);
     });
 
     it("should leave an object's own colour override alone", () => {
@@ -510,12 +585,15 @@ describe('CardDataService kind colours', () => {
       expect(service.stellarMapData().annotations[0].style?.color).toBe('#ff0000');
     });
 
-    it('should not mutate the previous colour record', () => {
-      const before = service.stellarMapData().kindStyles;
+    it('should not mutate the previous document or colour record', () => {
+      const before = service.stellarMapData();
 
       service.applyColorToAllKinds('color', '#abcdef');
 
-      expect(before.galaxy.color).toBe(paletteColor('galaxy'));
+      expect(before.kindStyles.galaxy.color).toBe(paletteColor('galaxy'));
+      expect(before.globalAnnotationSettings.color).toBe(CIRCLE);
+      expect(before.kindStylesBeforeOneColor).toBeFalsy();
+      expect(service.stellarMapData()).not.toBe(before);
     });
   });
 
@@ -838,6 +916,24 @@ describe('CardDataService kind colours', () => {
         expectEveryKind('#abcdef', LABEL);
 
         service.toggleOneKindColor();
+        expectPaletteColors();
+      });
+    });
+
+    describe('applyColorToAllKinds while it is off', () => {
+      it('should switch it on, so the toggle agrees with the one colour the map is drawn in', () => {
+        service.applyColorToAllKinds('labelColor', '#abcdef');
+
+        expect(isOneColorOn()).toBeTrue();
+        expectEveryKind(CIRCLE, '#abcdef');
+      });
+
+      it('should let "Use one color" bring the type colours back without a reset', () => {
+        service.applyColorToAllKinds('color', '#abcdef');
+
+        service.toggleOneKindColor();
+
+        expect(isOneColorOn()).toBeFalse();
         expectPaletteColors();
       });
     });

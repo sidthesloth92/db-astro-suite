@@ -27,28 +27,42 @@ import {
 /**
  * How far beyond the object's radius a style draws its marker, in px: the
  * Signal brackets sit on a square a little outside the ring (closer for a
- * field star); every other style draws on the radius itself.
+ * field star), a distance that grows with the picture like the lines do;
+ * every other style draws on the radius itself.
  *
  * @param style The label style.
  * @param isFieldStar True for an anonymous field star.
+ * @param scale The image scale of the labels (see `resolveLabelImageScale`).
  */
-export function resolveMarkMargin(style: AnnotationLabelStyle, isFieldStar: boolean): number {
+export function resolveMarkMargin(
+  style: AnnotationLabelStyle,
+  isFieldStar: boolean,
+  scale: number,
+): number {
   if (style !== 'signal') {
     return 0;
   }
-  return isFieldStar ? FIELD_STAR_BRACKET_MARGIN_PX : BRACKET_MARGIN_PX;
+  return (isFieldStar ? FIELD_STAR_BRACKET_MARGIN_PX : BRACKET_MARGIN_PX) * scale;
 }
 
-/** The paths of a marker, by style. */
+/**
+ * The paths of a marker, by style. Every fixed pixel size (the radius up to
+ * which Atlas draws a type symbol, the bracket margin and the bracket leg
+ * limits) is a size at the base label size, used times the image scale.
+ */
 function markPaths(input: MarkInput): AnnotationGlyphPath[] {
   const r = input.radius;
+  const scale = input.labelScale;
   switch (input.style) {
     case 'atlas':
-      return r > ATLAS_SYMBOL_MAX_RADIUS_PX ? [{ d: circlePath(r) }] : buildKindGlyph(input.kind, r);
+      return r > ATLAS_SYMBOL_MAX_RADIUS_PX * scale
+        ? [{ d: circlePath(r) }]
+        : buildKindGlyph(input.kind, r);
     case 'signal': {
-      const half = r + resolveMarkMargin('signal', input.isFieldStar);
-      const minLeg = input.isFieldStar ? FIELD_STAR_BRACKET_LEG_MIN_PX : BRACKET_LEG_MIN_PX;
-      const leg = Math.min(Math.max(half * BRACKET_LEG_RATIO, minLeg), BRACKET_LEG_MAX_PX);
+      const half = r + resolveMarkMargin('signal', input.isFieldStar, scale);
+      const minLeg =
+        (input.isFieldStar ? FIELD_STAR_BRACKET_LEG_MIN_PX : BRACKET_LEG_MIN_PX) * scale;
+      const leg = Math.min(Math.max(half * BRACKET_LEG_RATIO, minLeg), BRACKET_LEG_MAX_PX * scale);
       return [buildBracketGlyph(half, Math.min(leg, half))];
     }
     case 'minimal':
@@ -75,8 +89,11 @@ function markOpacity(input: MarkInput): number {
  * (Minimal, Callout, Tag), the type symbol (Atlas, a plain ring once the
  * radius passes 28 px), or four corner brackets (Signal), plus the Callout
  * leader. Every line sits on a dark under-stroke 2 px wider so it survives
- * bright stars behind it. The thickness, the under-stroke and the leader are
- * sizes at the base label size: all three are drawn times the image scale. The canvas is sized to hold everything drawn.
+ * bright stars behind it. The thickness, the under-stroke, the leader, the
+ * 28 px of Atlas and the margin and leg limits of the Signal brackets are
+ * sizes at the base label size: all are used times the image scale, so the
+ * marker of a large photo is that of a 1080 px one scaled up. The canvas is
+ * sized to hold everything drawn.
  *
  * @param input The marker to draw.
  */
@@ -92,7 +109,7 @@ export function buildAnnotationMark(input: MarkInput): AnnotationMarkView {
         buildLeaderGlyph(leader.from, leader.to, leaderWidth, leaderWidth + underExtra),
       ]
     : markPaths(input);
-  const margin = resolveMarkMargin(input.style, input.isFieldStar);
+  const margin = resolveMarkMargin(input.style, input.isFieldStar, input.labelScale);
   const shapeReach = (input.radius + margin) * (input.style === 'signal' ? Math.SQRT2 : 1);
   const leaderReach = leader ? Math.hypot(leader.to.x, leader.to.y) : 0;
   const strokeWidth = Math.round(input.thickness * input.labelScale * 100) / 100;

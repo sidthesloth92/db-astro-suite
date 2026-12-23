@@ -98,11 +98,12 @@
         <span class="mag-value">{{ deepSkyMagnitudeText() }}</span>
       </div>
       <dba-ui-micro-slider
-        [value]="filters().maxDeepSkyMagnitude"
+        [value]="deepSkyMagnitude()"
         [min]="deepSkyMagnitudeMin"
         [max]="deepSkyMagnitudeAll"
         [step]="deepSkyMagnitudeStep"
         ariaLabel="Deep-sky max magnitude"
+        [valueText]="deepSkyMagnitudeText()"
         [showReadout]="false"
         (valueChange)="setMaxDeepSkyMagnitude($event)"
       />

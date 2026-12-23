@@ -55,9 +55,12 @@
   /* The filter makes the marker a stacking context; lift it (and its label)
      above every other label. */
   z-index: 4;
-  outline: 2px solid rgba(255, 255, 255, 0.9);
-  outline-offset: 3px;
-  filter: brightness(1.4) drop-shadow(0 0 6px white);
+  /* The outline and the glow are sized in `--ann-line` (the image scale, 1px
+     at the base label size, set per marker), so they grow with the photo like
+     the ring does and a selected ring still reads as selected on a large one. */
+  outline: calc(var(--ann-line, 1px) * 2) solid rgba(255, 255, 255, 0.9);
+  outline-offset: calc(var(--ann-line, 1px) * 3);
+  filter: brightness(1.4) drop-shadow(0 0 calc(var(--ann-line, 1px) * 6) white);
   cursor: grab;
 }
 

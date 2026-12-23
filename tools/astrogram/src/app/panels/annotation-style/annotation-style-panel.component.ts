@@ -25,8 +25,10 @@ import { isAnnotationLabelStyle } from '../../utils/annotation-label-style.util'
  * Inspector panel that drives the global annotation style: the label style
  * (Minimal, Atlas, Callout, Signal, Tag) and whether labels are sized by
  * importance, then circle colour / thickness / opacity, plus label colour /
- * size / opacity and the show-magnitude toggle. Its two colour pickers also overwrite the
- * colour of every object type, so one pick recolours the whole map.
+ * size / opacity and the show-magnitude toggle. Picking a colour in either of
+ * its two colour pickers draws the whole map in the panel's circle and label
+ * colours and switches "Use one color" (Filters panel) on; switching that off
+ * brings the type colours back.
  * Replaces `AnnotationSettingsComponent`.
  */
 @Component({
@@ -96,20 +98,22 @@ export class AnnotationStylePanelComponent {
   }
 
   /**
-   * Sets one circle colour for everything: the global colour and the colour
-   * of every object type. Objects with their own colour keep it.
+   * Sets the circle colour and draws the whole map in one colour: every
+   * object type takes the panel's circle and label colours, and "Use one
+   * color" is on (see `CardDataService.applyColorToAllKinds`). Objects with
+   * their own colour keep it.
    */
   setCircleColor(hex: string): void {
-    this.update({ color: hex });
     this.dataService.applyColorToAllKinds('color', hex);
   }
 
   /**
-   * Sets one label colour for everything: the global colour and the colour
-   * of every object type. Objects with their own colour keep it.
+   * Sets the label colour and draws the whole map in one colour: every
+   * object type takes the panel's circle and label colours, and "Use one
+   * color" is on (see `CardDataService.applyColorToAllKinds`). Objects with
+   * their own colour keep it.
    */
   setLabelColor(hex: string): void {
-    this.update({ labelColor: hex });
     this.dataService.applyColorToAllKinds('labelColor', hex);
   }
 

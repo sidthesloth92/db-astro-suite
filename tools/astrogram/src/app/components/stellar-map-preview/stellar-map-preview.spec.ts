@@ -467,6 +467,136 @@ describe('StellarMapPreviewComponent pointer state machine', () => {
     expect(component.isDragging()).toBeTrue();
   });
 
+  describe('presses on and beside markers', () => {
+    /**
+     * Adds a marker element to the annotations layer the way the template
+     * renders one: a square whose inner circle is the ring, centred at the
+     * given viewport point.
+     */
+    function addMarker(id: string, centerX: number, centerY: number, radius: number): void {
+      const marker = document.createElement('div');
+      marker.className = 'annotation-marker';
+      marker.dataset['annotationId'] = id;
+      marker.style.position = 'fixed';
+      marker.style.left = `${centerX - radius}px`;
+      marker.style.top = `${centerY - radius}px`;
+      marker.style.width = `${radius * 2}px`;
+      marker.style.height = `${radius * 2}px`;
+      layerEl().appendChild(marker);
+    }
+
+    /** Mounts the map with the given annotations and a 400 px layer. */
+    function mountWith(...ids: string[]) {
+      const component = mountComponent();
+      stubLayerRect(layerEl());
+      mockDataService.stellarMapData.update((d) => ({
+        ...d,
+        annotations: ids.map((id) => makeAnnotation(id)),
+      }));
+      return component;
+    }
+
+    it('should select the annotation whose ring is pressed, once the press is released', () => {
+      const component = mountWith('ring');
+      addMarker('ring', 200, 200, 50);
+
+      component.onLayerPointerdown(makePointer('pointerdown', 248, 200));
+      expect(mockDataService.selectAnnotation).not.toHaveBeenCalled();
+      component.onLayerPointerup(makePointer('pointerup', 248, 200));
+
+      expect(mockDataService.selectAnnotation).toHaveBeenCalledOnceWith('ring');
+    });
+
+    it('should not select a ring from a tap in the sky beside it, and clear the selection instead', () => {
+      const component = mountWith('ring', 'other');
+      addMarker('ring', 200, 200, 50);
+      mockDataService.selectedAnnotationId.set('other');
+
+      // 8 px outside the line: within the hit tolerance, but not on the marker.
+      component.onLayerPointerdown(makePointer('pointerdown', 258, 200));
+      component.onLayerPointerup(makePointer('pointerup', 258, 200));
+
+      expect(mockDataService.selectAnnotation).not.toHaveBeenCalledWith('ring');
+      expect(mockDataService.selectAnnotation).toHaveBeenCalledWith(null);
+    });
+
+    it('should pan, not select, when a drag starts in the sky beside a ring', () => {
+      const component = mountWith('ring');
+      addMarker('ring', 200, 200, 50);
+
+      withRafQueue((flush) => {
+        component.zoomIn();
+        component.onLayerPointerdown(makePointer('pointerdown', 258, 200));
+        component.onLayerPointermove(makePointer('pointermove', 208, 200));
+        flush();
+        component.onLayerPointerup(makePointer('pointerup', 208, 200));
+      });
+
+      expect(component.viewTransform()).toBe('translate(-37.5%, -20%) scale(1.4)');
+      expect(mockDataService.selectAnnotation).not.toHaveBeenCalled();
+    });
+
+    it('should pinch, not select, when the second finger lands in the sky beside a ring', () => {
+      const component = mountWith('ring');
+      addMarker('ring', 300, 200, 40);
+
+      withRafQueue((flush) => {
+        // Two fingers 100 px apart; the second one 8 px left of the ring's line.
+        component.onLayerPointerdown(makePointer('pointerdown', 152, 200, 1));
+        component.onLayerPointerdown(makePointer('pointerdown', 252, 200, 2));
+        component.onLayerPointermove(makePointer('pointermove', 102, 200, 1));
+        flush();
+        component.onLayerPointermove(makePointer('pointermove', 302, 200, 2));
+        flush();
+      });
+
+      expect(component.viewTransform()).toContain('scale(2)');
+      expect(mockDataService.selectAnnotation).not.toHaveBeenCalled();
+    });
+
+    it('should drag the selected ring when its line is pressed, even where a small marker sits on that line', () => {
+      const component = mountWith('large', 'small');
+      addMarker('large', 200, 200, 100);
+      // Later in the layer, so drawn on top, with its own line nearer to the press.
+      addMarker('small', 296, 200, 6);
+      mockDataService.selectedAnnotationId.set('large');
+
+      component.onLayerPointerdown(makePointer('pointerdown', 302, 200));
+
+      expect(component.isDragging()).toBeTrue();
+      component.onLayerPointerup(makePointer('pointerup', 340, 220));
+      expect(mockDataService.selectAnnotation).not.toHaveBeenCalledWith('small');
+    });
+
+    it('should still select that small marker while the large ring is not selected', () => {
+      const component = mountWith('large', 'small');
+      addMarker('large', 200, 200, 100);
+      addMarker('small', 296, 200, 6);
+
+      component.onLayerPointerdown(makePointer('pointerdown', 302, 200));
+      component.onLayerPointerup(makePointer('pointerup', 302, 200));
+
+      expect(mockDataService.selectAnnotation).toHaveBeenCalledOnceWith('small');
+    });
+
+    it('should not react to the markers of another map on the page', () => {
+      const component = mountWith('ring');
+      const elsewhere = document.createElement('div');
+      document.body.appendChild(elsewhere);
+      const marker = document.createElement('div');
+      marker.className = 'annotation-marker';
+      marker.dataset['annotationId'] = 'ring';
+      marker.style.cssText = 'position: fixed; left: 150px; top: 150px; width: 100px; height: 100px;';
+      elsewhere.appendChild(marker);
+
+      component.onLayerPointerdown(makePointer('pointerdown', 248, 200));
+      component.onLayerPointerup(makePointer('pointerup', 248, 200));
+      elsewhere.remove();
+
+      expect(mockDataService.selectAnnotation).not.toHaveBeenCalledWith('ring');
+    });
+  });
+
   describe('zoom and pan', () => {
     it('should start at fit with an identity transform', () => {
       const component = mountComponent();
@@ -1346,6 +1476,204 @@ describe('StellarMapPreviewComponent rendered markers', () => {
       ]);
 
       expect(labelText('ngc')).toBe('NGC 3031');
+    });
+  });
+
+  describe('a popular name carried by several objects', () => {
+    /** The Heart Nebula as a catalogue lists it twice: the cluster inside it and the nebula itself. */
+    const CLUSTER: ImageAnnotation = {
+      id: 'ic1805',
+      xPercent: 30,
+      yPercent: 30,
+      radiusDb: 20,
+      label: 'Heart Nebula',
+      name: 'IC 1805',
+      commonName: 'Heart Nebula',
+      visible: true,
+      source: 'local',
+      type: 'OCl',
+      catalog: 'NGC/IC',
+      sizeArcmin: 20,
+      aliases: [{ name: 'IC 1805', catalog: 'NGC/IC' }],
+    };
+    const NEBULA: ImageAnnotation = {
+      id: 'sh2-190',
+      xPercent: 70,
+      yPercent: 70,
+      radiusDb: 60,
+      label: 'Heart Nebula',
+      name: 'Sh2-190',
+      commonName: 'Heart Nebula',
+      visible: true,
+      source: 'local',
+      type: 'HII',
+      catalog: 'Sh2',
+      sizeArcmin: 150,
+      aliases: [{ name: 'Sh2-190', catalog: 'Sh2' }],
+    };
+
+    /** The name drawn on a marker's label. */
+    function drawnName(id: string): string {
+      return label(id)?.querySelector('.ann-name')?.textContent?.trim() ?? '';
+    }
+
+    // The label then reads as the name alone.
+    beforeEach(() => setSublines(false));
+
+    it('should draw the name once, on the larger object, and the other with its designation', () => {
+      render([CLUSTER, NEBULA]);
+
+      expect(drawnName('sh2-190')).toBe('Heart Nebula');
+      expect(drawnName('ic1805')).toBe('IC 1805');
+    });
+
+    it('should draw the name on the remaining object once the one that kept it is filtered out', () => {
+      render([CLUSTER, NEBULA]);
+      expect(drawnName('ic1805')).toBe('IC 1805');
+
+      data.stellarMapData.update((d) => ({
+        ...d,
+        filters: { ...d.filters, showNebulae: false, showSharpless: false },
+      }));
+      fixture.detectChanges();
+
+      expect(markers().map((el) => el.dataset['annotationId'])).toEqual(['ic1805']);
+      expect(drawnName('ic1805')).toBe('Heart Nebula');
+    });
+
+    it('should draw the name on the remaining object once the one that kept it is removed', () => {
+      render([CLUSTER, NEBULA]);
+
+      render([CLUSTER]);
+
+      expect(drawnName('ic1805')).toBe('Heart Nebula');
+    });
+
+    it('should draw the name on the remaining object once the label of the one that kept it is switched off', () => {
+      render([CLUSTER, { ...NEBULA, style: { showLabel: false } }]);
+
+      expect(label('sh2-190')).toBeNull();
+      expect(drawnName('ic1805')).toBe('Heart Nebula');
+    });
+
+    it('should take the name back to the larger object when it is shown again', () => {
+      render([CLUSTER]);
+      expect(drawnName('ic1805')).toBe('Heart Nebula');
+
+      render([CLUSTER, NEBULA]);
+
+      expect(drawnName('ic1805')).toBe('IC 1805');
+      expect(drawnName('sh2-190')).toBe('Heart Nebula');
+    });
+
+    it('should draw the name on the smaller object once the user gives the larger one a label of its own', () => {
+      render([CLUSTER, { ...NEBULA, style: { customLabel: 'My heart' } }]);
+
+      expect(drawnName('sh2-190')).toBe('My heart');
+      expect(drawnName('ic1805')).toBe('Heart Nebula');
+    });
+
+    it('should keep the popular name on the tooltip of the object drawn with its designation', () => {
+      render([CLUSTER, NEBULA]);
+
+      expect(marker('ic1805').title).toBe('Heart Nebula');
+    });
+  });
+
+  describe('markers and labels on a large photo', () => {
+    /** A photo four times the 1080 px that labels and lines are sized for. */
+    function setImageSize(naturalWidth: number | undefined, naturalHeight: number | undefined): void {
+      data.stellarMapData.update((d) => ({ ...d, naturalWidth, naturalHeight }));
+    }
+
+    it('should hand the image scale to the marker, which sizes the outline of a selected one', () => {
+      setImageSize(4320, 6480);
+      render([NAMED_GALAXY]);
+
+      expect(marker('ngc').style.getPropertyValue('--ann-line')).toBe('4px');
+    });
+
+    it('should hand a scale of 1 px to the markers of a photo up to 1080 px, and while its size is unknown', () => {
+      render([NAMED_GALAXY]);
+      expect(marker('ngc').style.getPropertyValue('--ann-line')).toBe('1px');
+
+      setImageSize(1080, 720);
+      fixture.detectChanges();
+      expect(marker('ngc').style.getPropertyValue('--ann-line')).toBe('1px');
+    });
+  });
+
+  describe('labels of objects almost on top of each other', () => {
+    /** Two galaxies 1% of the image apart: their labels below them would overlap. */
+    const FIRST: ImageAnnotation = { ...NAMED_GALAXY, id: 'first', xPercent: 50, yPercent: 50, radiusDb: 12 };
+    const SECOND: ImageAnnotation = {
+      ...NAMED_GALAXY,
+      id: 'second',
+      label: 'NGC 3034',
+      name: 'NGC 3034',
+      xPercent: 51,
+      yPercent: 50,
+      radiusDb: 12,
+    };
+
+    /** The classes that say where a marker's label sits. */
+    function placeOf(id: string): string[] {
+      return Array.from(label(id)?.classList ?? []).filter((name) =>
+        ['label-below', 'label-top', 'label-right', 'label-left'].includes(name),
+      );
+    }
+
+    beforeEach(() => setSublines(false));
+
+    it('should move one of the two labels out of the way once the size of the image is known', () => {
+      data.stellarMapData.update((d) => ({ ...d, naturalWidth: 2000, naturalHeight: 1000 }));
+      render([FIRST, SECOND]);
+
+      expect(placeOf('first')).toEqual(['label-below']);
+      expect(placeOf('second')).not.toEqual(['label-below']);
+    });
+
+    it('should leave every label at its usual place while the size of the image is unknown', () => {
+      render([FIRST, SECOND]);
+
+      expect(placeOf('first')).toEqual(['label-below']);
+      expect(placeOf('second')).toEqual(['label-below']);
+    });
+
+    it('should leave every label at its usual place while only one side of the image is known', () => {
+      data.stellarMapData.update((d) => ({ ...d, naturalWidth: 2000, naturalHeight: 0 }));
+      render([FIRST, SECOND]);
+
+      expect(placeOf('first')).toEqual(['label-below']);
+      expect(placeOf('second')).toEqual(['label-below']);
+    });
+
+    it('should lay the labels out as soon as the size of the image becomes known', () => {
+      render([FIRST, SECOND]);
+      expect(placeOf('second')).toEqual(['label-below']);
+
+      data.stellarMapData.update((d) => ({ ...d, naturalWidth: 2000, naturalHeight: 1000 }));
+      fixture.detectChanges();
+
+      expect(placeOf('second')).not.toEqual(['label-below']);
+    });
+
+    it('should keep the labels where they are when only a colour or an opacity changes', () => {
+      data.stellarMapData.update((d) => ({ ...d, naturalWidth: 2000, naturalHeight: 1000 }));
+      render([FIRST, SECOND]);
+      const before = [placeOf('first'), placeOf('second')];
+
+      data.stellarMapData.update((d) => ({
+        ...d,
+        globalAnnotationSettings: { ...d.globalAnnotationSettings, circleOpacity: 0.4, labelOpacity: 0.5 },
+        kindStyles: { ...d.kindStyles, galaxy: { color: '#abcdef', labelColor: '#fedcba' } },
+      }));
+      fixture.detectChanges();
+
+      expect([placeOf('first'), placeOf('second')]).toEqual(before);
+      expect(marker('first').style.color).toBe(cssColor('#abcdef'));
+      expect(label('second')?.style.color).toBe(cssColor('#fedcba'));
+      expect(label('second')?.style.opacity).toBe('0.5');
     });
   });
 

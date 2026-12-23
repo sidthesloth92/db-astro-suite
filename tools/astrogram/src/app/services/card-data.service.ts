@@ -194,12 +194,26 @@ export class CardDataService {
     }));
   }
 
-  /** Gives every annotation kind the same ring or label colour. */
+  /**
+   * Sets the global ring or label colour (the Circle and Label colours of the
+   * Style panel) and draws the whole map in one colour, as "Use one color"
+   * does: the picked colour is stored, and every annotation kind takes the
+   * global ring and label colour. If "Use one color" was off it is now on,
+   * with the type colours as they were remembered first; if it was on, what
+   * is remembered stays. Switching it off afterwards brings those type
+   * colours back. Any colour an object has of its own is kept.
+   */
   applyColorToAllKinds(field: AnnotationColorField, hex: string): void {
-    this.stellarMapData.update((d) => ({
-      ...d,
-      kindStyles: buildKindStyles((kind) => ({ ...d.kindStyles[kind], [field]: hex })),
-    }));
+    this.stellarMapData.update((d) => {
+      const globalAnnotationSettings = { ...d.globalAnnotationSettings, [field]: hex };
+      const { color, labelColor } = globalAnnotationSettings;
+      return {
+        ...d,
+        globalAnnotationSettings,
+        kindStyles: buildKindStyles(() => ({ color, labelColor })),
+        kindStylesBeforeOneColor: d.kindStylesBeforeOneColor ?? d.kindStyles,
+      };
+    });
   }
 
   /**

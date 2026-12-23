@@ -18,6 +18,7 @@ import {
 } from './annotation-label-layout.constants';
 import {
   estimateLabelSize,
+  isImageSizeKnown,
   labelCandidates,
   resolveLabelPlacement,
 } from './annotation-label-layout.util';
@@ -166,6 +167,34 @@ describe('estimateLabelSize', () => {
     expect(estimateLabelSize({ ...target, subtitle: 'Spiral galaxy' }).width).toBeGreaterThan(
       estimateLabelSize(target).width,
     );
+  });
+});
+
+describe('isImageSizeKnown', () => {
+  it('should be true once the image has a width and a height', () => {
+    expect(isImageSizeKnown(2000, 1000)).toBeTrue();
+    expect(isImageSizeKnown(1, 1)).toBeTrue();
+  });
+
+  it('should be false while either side is unknown', () => {
+    expect(isImageSizeKnown(0, 0)).toBeFalse();
+    expect(isImageSizeKnown(2000, 0)).toBeFalse();
+    expect(isImageSizeKnown(0, 1000)).toBeFalse();
+  });
+
+  it('should be false for a size that is not a number or is negative', () => {
+    expect(isImageSizeKnown(Number.NaN, 1000)).toBeFalse();
+    expect(isImageSizeKnown(2000, Number.NaN)).toBeFalse();
+    expect(isImageSizeKnown(-1, 1000)).toBeFalse();
+  });
+
+  it('should be false exactly when the places of different markers would fall on one point', () => {
+    // Without a size every marker is at pixel 0, 0: two labels far apart on the map get the same place.
+    const left = layout({ xPercent: 20, yPercent: 30, imageWidth: 0, imageHeight: 0 });
+    const right = layout({ xPercent: 80, yPercent: 70, imageWidth: 0, imageHeight: 0 });
+
+    expect(isImageSizeKnown(left.imageWidth, left.imageHeight)).toBeFalse();
+    expect(labelCandidates(left)[0].rect).toEqual(labelCandidates(right)[0].rect);
   });
 });
 

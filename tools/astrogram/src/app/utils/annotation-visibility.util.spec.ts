@@ -338,6 +338,53 @@ describe('isAnnotationShown', () => {
       expect(isAnnotationShown(hd, withFilters({ maxDeepSkyMagnitude: 0 }))).toBeTrue();
     });
 
+    describe('a Henry Draper row whose type code is not a star code the app knows', () => {
+      const hdRow = makeAnnotation({ catalog: 'HD', label: 'HD 1', name: 'HD 1', type: 'PM*', magnitude: 8 });
+
+      it('should not be hidden by the deep-sky limit, however low it is set', () => {
+        expect(isAnnotationShown(hdRow, withFilters({ maxStarMagnitude: 10, maxDeepSkyMagnitude: 6 }))).toBeTrue();
+        expect(isAnnotationShown(hdRow, withFilters({ maxStarMagnitude: 10, maxDeepSkyMagnitude: 0 }))).toBeTrue();
+      });
+
+      it('should follow the star magnitude limit instead', () => {
+        expect(isAnnotationShown(hdRow, withFilters({ maxStarMagnitude: 8 }))).toBeTrue();
+        expect(isAnnotationShown(hdRow, withFilters({ maxStarMagnitude: 7.5 }))).toBeFalse();
+      });
+
+      it('should follow the HD Stars toggle', () => {
+        const shown = withFilters({ maxStarMagnitude: 10, maxDeepSkyMagnitude: 6 });
+
+        expect(isAnnotationShown(hdRow, { ...shown, showHDStars: false })).toBeFalse();
+        expect(isAnnotationShown(hdRow, { ...shown, showNamedStars: false, showFieldStars: false })).toBeTrue();
+      });
+
+      it('should be told by its HD name when the catalogue tag is something else', () => {
+        const byName = { ...hdRow, catalog: 'SIMBAD' };
+
+        expect(isAnnotationShown(byName, withFilters({ maxStarMagnitude: 10, maxDeepSkyMagnitude: 6 }))).toBeTrue();
+      });
+
+      it('should behave like the same star with a star type code', () => {
+        const asStar = { ...hdRow, type: 'Star' };
+        for (const filters of [
+          withFilters({ maxStarMagnitude: 10, maxDeepSkyMagnitude: 6 }),
+          withFilters({ maxStarMagnitude: 5, maxDeepSkyMagnitude: 6 }),
+          withFilters({ maxStarMagnitude: 10, showHDStars: false }),
+        ]) {
+          expect(isAnnotationShown(hdRow, filters))
+            .withContext(JSON.stringify(filters))
+            .toBe(isAnnotationShown(asStar, filters));
+        }
+      });
+
+      it('should still let the deep-sky limit hide an HD row that is a deep-sky object', () => {
+        const planetary = { ...hdRow, type: 'PN' };
+
+        expect(isAnnotationShown(planetary, withFilters({ maxDeepSkyMagnitude: 6 }))).toBeFalse();
+        expect(isAnnotationShown(planetary, withFilters({ maxDeepSkyMagnitude: 9 }))).toBeTrue();
+      });
+    });
+
     it('should not let the star limit hide a deep-sky object', () => {
       expect(isAnnotationShown(galaxy, withFilters({ maxStarMagnitude: 0 }))).toBeTrue();
     });

@@ -60,6 +60,20 @@ export function estimateLabelSize(input: LabelLayoutInput): { width: number; hei
   return { width: width * input.fontPx, height: height * input.fontPx };
 }
 
+/**
+ * Whether the size of the image is known. While it is not (a width or height
+ * of 0, before the picture has loaded), a marker has no place in image pixels
+ * and the candidate places of every label fall on one point, so the labels
+ * cannot be laid out together: each then takes its usual place (see
+ * `resolveLabelPlacement`) and no anchors are chosen.
+ *
+ * @param imageWidth Image width in px, or 0 when unknown.
+ * @param imageHeight Image height in px, or 0 when unknown.
+ */
+export function isImageSizeKnown(imageWidth: number, imageHeight: number): boolean {
+  return imageWidth > 0 && imageHeight > 0;
+}
+
 /** Whether a rectangle lies inside the image, a margin away from its edges. An unknown image size always fits. */
 function fitsInsideImage(rect: LabelRect, input: LabelLayoutInput): boolean {
   const margin = LABEL_EDGE_MARGIN_PX * input.scale;

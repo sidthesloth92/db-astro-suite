@@ -109,14 +109,16 @@ describe('AnnotationStylePanelComponent', () => {
       expect(picker('Circle color').value).toBe('#123456');
     });
 
-    it('should give every object type that circle colour and keep their label colours', () => {
+    it("should draw every object type in that circle colour and the panel's label colour", () => {
+      const labelColor = svc.stellarMapData().globalAnnotationSettings.labelColor;
+
       pick('Circle color', '#123456');
 
       const styles = svc.stellarMapData().kindStyles;
       for (const kind of KINDS) {
-        expect(styles[kind]).withContext(kind).toEqual({ color: '#123456', labelColor: PALETTE[kind] });
+        expect(styles[kind]).withContext(kind).toEqual({ color: '#123456', labelColor });
       }
-      expect(svc.stellarMapData().globalAnnotationSettings.labelColor).not.toBe('#123456');
+      expect(svc.stellarMapData().globalAnnotationSettings.labelColor).toBe(labelColor);
     });
 
     it('should set the global label colour when the label picker is used', () => {
@@ -126,14 +128,66 @@ describe('AnnotationStylePanelComponent', () => {
       expect(picker('Label color').value).toBe('#654321');
     });
 
-    it('should give every object type that label colour and keep their circle colours', () => {
+    it("should draw every object type in that label colour and the panel's circle colour", () => {
+      const color = svc.stellarMapData().globalAnnotationSettings.color;
+
       pick('Label color', '#654321');
 
       const styles = svc.stellarMapData().kindStyles;
       for (const kind of KINDS) {
-        expect(styles[kind]).withContext(kind).toEqual({ color: PALETTE[kind], labelColor: '#654321' });
+        expect(styles[kind]).withContext(kind).toEqual({ color, labelColor: '#654321' });
       }
-      expect(svc.stellarMapData().globalAnnotationSettings.color).not.toBe('#654321');
+      expect(svc.stellarMapData().globalAnnotationSettings.color).toBe(color);
+    });
+
+    it('should draw every object type in both picked colours after the two pickers are used', () => {
+      pick('Circle color', '#123456');
+      pick('Label color', '#654321');
+
+      const styles = svc.stellarMapData().kindStyles;
+      for (const kind of KINDS) {
+        expect(styles[kind]).withContext(kind).toEqual({ color: '#123456', labelColor: '#654321' });
+      }
+    });
+
+    it('should leave "Use one color" off until a colour is picked', () => {
+      expect(svc.stellarMapData().kindStylesBeforeOneColor).toBeFalsy();
+    });
+
+    it('should switch "Use one color" on when either picker is used', () => {
+      pick('Circle color', '#123456');
+      expect(svc.stellarMapData().kindStylesBeforeOneColor).toBeTruthy();
+
+      svc.toggleOneKindColor();
+      expect(svc.stellarMapData().kindStylesBeforeOneColor).toBeFalsy();
+
+      pick('Label color', '#654321');
+      expect(svc.stellarMapData().kindStylesBeforeOneColor).toBeTruthy();
+    });
+
+    it('should bring every type colour back when "Use one color" is switched off afterwards', () => {
+      pick('Circle color', '#123456');
+      pick('Label color', '#654321');
+
+      svc.toggleOneKindColor();
+
+      const styles = svc.stellarMapData().kindStyles;
+      for (const kind of KINDS) {
+        expect(styles[kind]).withContext(kind).toEqual({ color: PALETTE[kind], labelColor: PALETTE[kind] });
+      }
+      // The pickers keep the colours that were picked.
+      expect(picker('Circle color').value).toBe('#123456');
+      expect(picker('Label color').value).toBe('#654321');
+    });
+
+    it('should bring back a type colour that was changed before the pick, not its palette colour', () => {
+      svc.updateKindColor('nebula', '#abcdef');
+
+      pick('Circle color', '#123456');
+      svc.toggleOneKindColor();
+
+      expect(svc.stellarMapData().kindStyles.nebula).toEqual({ color: '#abcdef', labelColor: '#abcdef' });
+      expect(svc.stellarMapData().kindStyles.galaxy.color).toBe(PALETTE.galaxy);
     });
 
     it('should leave an object that has its own colour as it is', () => {

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DEEP_SKY_MAGNITUDE_ALL } from '../../constants/annotation-magnitude.constants';
 import type { ColoredAnnotationKind } from '../../models/annotation-kind.model';
+import type { AnnotationFilters } from '../../models/card-data.model';
 import { AnnotationPaletteService } from '../../services/annotation-palette.service';
 import { CardDataService } from '../../services/card-data.service';
 import { buildKindStyles } from '../../utils/annotation-kind.util';
@@ -606,6 +607,29 @@ describe('AnnotationFiltersPanelComponent', () => {
       expect(svc.stellarMapData().filters.maxDeepSkyMagnitude).toBe(DEEP_SKY_MAGNITUDE_ALL);
       expect(readout('Deep-sky max magnitude')).toBe('All');
       expect(readout('Star max magnitude')).toBe('11.5');
+    });
+
+    it('should announce its value as the text shown beside it: "All" at the top stop, the number below it', () => {
+      expect(slider('Deep-sky max magnitude').getAttribute('aria-valuetext')).toBe('All');
+
+      drag('Deep-sky max magnitude', 14);
+
+      expect(slider('Deep-sky max magnitude').getAttribute('aria-valuetext')).toBe('14.0');
+      expect(readout('Deep-sky max magnitude')).toBe('14.0');
+    });
+
+    it('should stand on "All" for a filter state saved before the slider existed', () => {
+      svc.stellarMapData.update((d) => {
+        const { maxDeepSkyMagnitude: _removed, ...older } = d.filters;
+        // An older saved state lacks the key, which the type cannot express.
+        return { ...d, filters: older as AnnotationFilters };
+      });
+
+      expect(() => fixture.detectChanges()).not.toThrow();
+
+      expect(readout('Deep-sky max magnitude')).toBe('All');
+      expect(slider('Deep-sky max magnitude').value).toBe(String(DEEP_SKY_MAGNITUDE_ALL));
+      expect(slider('Deep-sky max magnitude').getAttribute('aria-valuetext')).toBe('All');
     });
 
     it('should sit in the Display section, above the Stars section', () => {

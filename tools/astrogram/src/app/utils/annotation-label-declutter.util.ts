@@ -6,6 +6,8 @@ import {
   ANCHOR_STEP_COST,
   LABEL_CLEARANCE_PX,
   LABEL_GRID_CELL_PX,
+  LABEL_GRID_KEY_STRIDE,
+  LABEL_REFINE_MAX_LABELS,
   LABEL_REFINE_PASSES,
   MARKER_OVERLAP_WEIGHT,
   SMALL_MARKER_MAX_RADIUS_PX,
@@ -26,53 +28,70 @@ function grow(rect: LabelRect, by: number): LabelRect {
 /**
  * Creates an empty obstacle grid. Obstacles are kept in square cells, so a
  * label is only compared with what lies near it: a wide field with a
- * thousand labels stays quick.
+ * thousand labels stays quick. Cells are looked up by a number and a query
+ * allocates nothing, since `coveredBy` runs for every candidate of every
+ * label on every pass.
  *
  * @param cell Side of a cell, in image pixels.
  */
 export function createObstacleGrid(cell: number): LabelObstacleGrid {
-  const cells = new Map<string, LabelObstacle[]>();
-  const forEachCell = (rect: LabelRect, visit: (key: string) => void): void => {
-    const lastX = Math.floor(rect.right / cell);
-    const lastY = Math.floor(rect.bottom / cell);
-    for (let x = Math.floor(rect.left / cell); x <= lastX; x++) {
-      for (let y = Math.floor(rect.top / cell); y <= lastY; y++) {
-        visit(`${x}|${y}`);
-      }
-    }
-  };
+  // Local algorithm state: the lists of this map are mutated on purpose and never leave the grid.
+  const cells = new Map<number, LabelObstacle[]>();
   return {
     add(obstacle) {
-      forEachCell(obstacle.rect, (key) => {
-        const list = cells.get(key);
-        if (list) {
-          list.push(obstacle);
-        } else {
-          cells.set(key, [obstacle]);
-        }
-      });
-    },
-    remove(obstacle) {
-      forEachCell(obstacle.rect, (key) => {
-        const list = cells.get(key);
-        const index = list?.indexOf(obstacle) ?? -1;
-        if (list && index >= 0) {
-          list.splice(index, 1);
-        }
-      });
-    },
-    coveredBy(rect, owner) {
-      // An obstacle spans several cells: count it once.
-      const seen = new Set<LabelObstacle>();
-      let covered = 0;
-      forEachCell(rect, (key) => {
-        for (const obstacle of cells.get(key) ?? []) {
-          if (obstacle.owner !== owner && !seen.has(obstacle)) {
-            seen.add(obstacle);
-            covered += overlapArea(rect, obstacle.rect) * obstacle.weight;
+      const { rect } = obstacle;
+      const lastX = Math.floor(rect.right / cell);
+      const lastY = Math.floor(rect.bottom / cell);
+      for (let x = Math.floor(rect.left / cell); x <= lastX; x++) {
+        for (let y = Math.floor(rect.top / cell); y <= lastY; y++) {
+          const key = x * LABEL_GRID_KEY_STRIDE + y;
+          const list = cells.get(key);
+          if (list) {
+            list.push(obstacle);
+          } else {
+            cells.set(key, [obstacle]);
           }
         }
-      });
+      }
+    },
+    remove(obstacle) {
+      const { rect } = obstacle;
+      const lastX = Math.floor(rect.right / cell);
+      const lastY = Math.floor(rect.bottom / cell);
+      for (let x = Math.floor(rect.left / cell); x <= lastX; x++) {
+        for (let y = Math.floor(rect.top / cell); y <= lastY; y++) {
+          const list = cells.get(x * LABEL_GRID_KEY_STRIDE + y);
+          const index = list ? list.indexOf(obstacle) : -1;
+          if (list && index >= 0) {
+            list.splice(index, 1);
+          }
+        }
+      }
+    },
+    coveredBy(rect, owner) {
+      let covered = 0;
+      const lastX = Math.floor(rect.right / cell);
+      const lastY = Math.floor(rect.bottom / cell);
+      for (let x = Math.floor(rect.left / cell); x <= lastX; x++) {
+        for (let y = Math.floor(rect.top / cell); y <= lastY; y++) {
+          const list = cells.get(x * LABEL_GRID_KEY_STRIDE + y);
+          if (!list) {
+            continue;
+          }
+          for (const obstacle of list) {
+            if (obstacle.owner === owner) {
+              continue;
+            }
+            // An obstacle spans several cells: count it once, in the cell
+            // where the area it shares with the rectangle starts.
+            const startX = Math.floor(Math.max(rect.left, obstacle.rect.left) / cell);
+            const startY = Math.floor(Math.max(rect.top, obstacle.rect.top) / cell);
+            if (startX === x && startY === y) {
+              covered += overlapArea(rect, obstacle.rect) * obstacle.weight;
+            }
+          }
+        }
+      }
       return covered;
     },
   };
@@ -113,8 +132,13 @@ function pickCandidate(
  * markers. Its usual place (the first candidate) wins whenever it is clear,
  * so a map without crowding is drawn exactly as before. The labels are then
  * gone over again a few times, each free to take a better place now that
- * every other label has one. Where a crowd leaves no clear place, a label
- * keeps the least covered one: overlap is reduced, not ruled out.
+ * every other label has one (not on a very wide field, above
+ * `LABEL_REFINE_MAX_LABELS` labels, where the first placement stands). Where
+ * a crowd leaves no clear place, a label keeps the least covered one: overlap
+ * is reduced, not ruled out.
+ *
+ * The places are in image pixels, so the labels can only be laid out once the
+ * size of the image is known (see `isImageSizeKnown`).
  *
  * The result only depends on the labels given, in their order, so the same
  * map is always laid out the same way.
@@ -164,9 +188,14 @@ export function chooseLabelAnchors(
   };
 
   order.forEach(place);
-  for (let pass = 0; pass < LABEL_REFINE_PASSES; pass++) {
-    const moved = order.filter(place);
-    if (moved.length === 0) {
+  // A very wide field keeps the first, greedy placement (see `LABEL_REFINE_MAX_LABELS`).
+  const passes = items.length > LABEL_REFINE_MAX_LABELS ? 0 : LABEL_REFINE_PASSES;
+  for (let pass = 0; pass < passes; pass++) {
+    let hasMoved = false;
+    for (const owner of order) {
+      hasMoved = place(owner) || hasMoved;
+    }
+    if (!hasMoved) {
       break;
     }
   }

@@ -12,6 +12,7 @@ import {
   STAR_TYPES,
   SUPERNOVA_REMNANT_TYPES,
 } from './annotation-kind.constants';
+import { classifyAnnotationKind } from './annotation-kind.util';
 import { isNamedAnnotation } from './annotation-named.util';
 import { isUnnamedLyndsAnnotation } from './annotation-lynds.util';
 import { classifyStar } from './annotation-star.util';
@@ -24,7 +25,10 @@ import { classifyStar } from './annotation-star.util';
  * by the Stars section (the three star toggles plus the magnitude limit).
  * Deep-sky objects pass the deep-sky magnitude limit, the Lynds gate (LDN
  * and LBN numbers are hidden unless their tile is on), the "Named objects
- * only" gate and then the catalogue and type toggles. The type-code sets are shared with the per-kind
+ * only" gate and then the catalogue and type toggles. A Henry Draper row
+ * whose type code the app does not know is a star too: the deep-sky
+ * magnitude limit never hides it, and it follows the HD Stars toggle and the
+ * star magnitude limit. The type-code sets are shared with the per-kind
  * colours (see `annotation-kind.constants.ts`).
  *
  * @param ann The annotation to test.
@@ -60,10 +64,22 @@ export function isAnnotationShown(ann: ImageAnnotation, f: AnnotationFilters): b
     return isClassShown && mag <= f.maxStarMagnitude;
   }
 
+  const catalog = (ann.catalog ?? '').toUpperCase();
+  const name = (ann.name ?? '').toUpperCase();
+  const label = (ann.label ?? '').toUpperCase();
+
+  // A Henry Draper row is a star even when its type code is not one of the
+  // star codes above (SIMBAD has many, "PM*" for one) and is no deep-sky type
+  // either. It is shown by the HD rule at the end (the HD Stars toggle and
+  // the star magnitude limit), so the deep-sky limit must not hide it first.
+  const isHdStarRow =
+    (catalog === 'HD' || name.startsWith('HD ')) && classifyAnnotationKind(ann) === 'other';
+
   // Deep-sky magnitude gate: hide objects fainter than the slider, unless it
   // sits at its "All" stop. An object with no known magnitude (most nebulae)
   // cannot be judged, so it always passes.
   if (
+    !isHdStarRow &&
     f.maxDeepSkyMagnitude < DEEP_SKY_MAGNITUDE_ALL &&
     ann.magnitude != null &&
     ann.magnitude > f.maxDeepSkyMagnitude
@@ -85,10 +101,6 @@ export function isAnnotationShown(ann: ImageAnnotation, f: AnnotationFilters): b
   if (f.onlyNamed && !isNamedAnnotation(ann)) {
     return false;
   }
-
-  const catalog = (ann.catalog ?? '').toUpperCase();
-  const name = (ann.name ?? '').toUpperCase();
-  const label = (ann.label ?? '').toUpperCase();
 
   let show = false;
 

@@ -262,6 +262,19 @@ describe('buildLabelLayoutInput', () => {
 
       expect(buildLabelLayoutInput(input).markMargin).toBe(FIELD_STAR_BRACKET_MARGIN_PX);
     });
+
+    it('should reach further past the ring on a larger photo, as the brackets are drawn there', () => {
+      const input = markerInput({ settings: settings('signal'), labelScale: 4 });
+      const star = markerInput({
+        annotation: fieldStar(),
+        kind: 'star',
+        settings: settings('signal'),
+        labelScale: 4,
+      });
+
+      expect(buildLabelLayoutInput(input).markMargin).toBe(BRACKET_MARGIN_PX * 4);
+      expect(buildLabelLayoutInput(star).markMargin).toBe(FIELD_STAR_BRACKET_MARGIN_PX * 4);
+    });
   });
 
   it('should pass on the label text, the data line, the position and the image', () => {
@@ -331,6 +344,12 @@ describe('buildLabelLayoutItem', () => {
     );
   });
 
+  it('should count the brackets where they are drawn on a larger photo', () => {
+    const item = buildLabelLayoutItem(markerInput({ settings: settings('signal'), labelScale: 3 }));
+
+    expect(item.markerRadius).toBe(20 + BRACKET_MARGIN_PX * 3);
+  });
+
   it('should carry the image scale of the labels', () => {
     expect(buildLabelLayoutItem(markerInput({ labelScale: 4.2 })).scale).toBe(4.2);
   });
@@ -373,6 +392,19 @@ describe('buildAnnotationMarkerView', () => {
       expect(view.markerStyle['height']).toBe('40px');
       expect(view.markerStyle['margin-left']).toBe('-20px');
       expect(view.markerStyle['margin-top']).toBe('-20px');
+    });
+
+    it('should carry the image scale as a length, which sizes the outline of the selected marker', () => {
+      expect(buildAnnotationMarkerView(markerInput()).markerStyle['--ann-line']).toBe('1px');
+      expect(
+        buildAnnotationMarkerView(markerInput({ labelScale: 5.785 })).markerStyle['--ann-line'],
+      ).toBe('5.785px');
+    });
+
+    it('should carry that length whether or not the label is drawn', () => {
+      const view = buildAnnotationMarkerView(markerInput({ showLabel: false, labelScale: 2 }));
+
+      expect(view.markerStyle['--ann-line']).toBe('2px');
     });
 
     it('should flag an anonymous field star and no other object', () => {
@@ -423,6 +455,35 @@ describe('buildAnnotationMarkerView', () => {
           expect(view.hitSquare).withContext(style).toBeNull();
         }
       }
+    });
+
+    it('should be clicked on the bracket square where it is drawn on a larger photo', () => {
+      const view = buildAnnotationMarkerView(
+        markerInput({ settings: settings('signal'), labelScale: 4 }),
+      );
+      const star = buildAnnotationMarkerView(
+        markerInput({
+          annotation: fieldStar(),
+          kind: 'star',
+          settings: settings('signal'),
+          labelScale: 4,
+        }),
+      );
+
+      // A 20 px ring with brackets 24 px outside it; a 4 px star mark with brackets 12 px outside it.
+      expect(view.hitSquare).toBeCloseTo((20 + BRACKET_MARGIN_PX * 4) / 20, 6);
+      expect(star.hitSquare).toBeCloseTo((4 + FIELD_STAR_BRACKET_MARGIN_PX * 4) / 4, 6);
+    });
+
+    it('should draw the Signal brackets on the square the marker is clicked on', () => {
+      const view = buildAnnotationMarkerView(
+        markerInput({ settings: settings('signal'), labelScale: 4 }),
+      );
+      const reach = Math.max(
+        ...(view.mark.paths[0].d.match(/-?\d+(\.\d+)?/g) ?? []).map((value) => Math.abs(Number(value))),
+      );
+
+      expect(reach).toBeCloseTo(20 * (view.hitSquare ?? 0), 6);
     });
 
     it('should draw the Callout leader with the marker only while the label is drawn', () => {

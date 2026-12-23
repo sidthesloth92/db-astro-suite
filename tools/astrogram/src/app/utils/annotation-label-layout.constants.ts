@@ -84,7 +84,10 @@ export const LABEL_METRICS: Readonly<Record<AnnotationLabelStyle, LabelMetrics>>
   tag: { nameCharEm: 0.56, dataCharEm: 0.48, fixedWidthEm: 2.8, nameHeightEm: 1.7, dataHeightEm: 0 },
 };
 
-/** Extra height of a target's subtitle row in Atlas and Signal, in em. */
+/**
+ * Extra height of a target's subtitle row in Atlas, in em. Signal draws the
+ * subtitle beside the name, so it adds width there and no row.
+ */
 export const SUBTITLE_HEIGHT_EM = 0.9;
 
 /** Height of the stats block of Signal's large target card, in em. */
