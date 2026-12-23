@@ -108,7 +108,7 @@ export class App {
 
   /** Effective clip length (seconds), shown in the quality popup title. */
   protected readonly clipSeconds = computed<number>(() =>
-    this.simService.recordingTargetSeconds(),
+    this.simService.estimatedClipSeconds(),
   );
 
   /** Applies a mobile tab selection and makes sure the sheet is open to show it. */

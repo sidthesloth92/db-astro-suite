@@ -360,7 +360,7 @@ export class ControlPanel {
    */
   readonly presetMenuItems = computed<readonly SplitButtonMenuItem[]>(() => {
     const { width, height } = this.simService.canvasDimensions();
-    const durationSeconds = this.simService.recordingTargetSeconds();
+    const durationSeconds = this.simService.estimatedClipSeconds();
     return RECORDING_PRESET_ORDER.map((key) => {
       const preset = RECORDING_PRESETS[key];
       const bitsPerSecond = computeRecordingBitsPerSecond(width, height, preset);

@@ -796,6 +796,115 @@ describe('SimulationService', () => {
     });
   });
 
+  describe('pre-release fixes', () => {
+    it('should record a Custom Path from the start of its pass even with From beginning off', () => {
+      service.updateDirection('path');
+      service.setCameraStart();
+      service.setCameraEnd();
+      service.finalizePath();
+      service.recordFromBeginning.set(false);
+
+      service.toggleRecording();
+
+      expect(service.resetAndRecordRequested()).toBeTrue();
+    });
+
+    it('should still start a timed clip where the animation is when From beginning is off', () => {
+      service.recordFromBeginning.set(false);
+
+      service.toggleRecording();
+
+      expect(service.resetAndRecordRequested()).toBeFalse();
+      expect(service.recordingState()).toBe('recording');
+    });
+
+    it('should release a freeze when the recording is stopped by hand', () => {
+      service.recordingState.set('recording');
+      service.sceneFrozen.set(true);
+
+      service.toggleRecording();
+
+      expect(service.sceneFrozen()).toBeFalse();
+    });
+
+    it('should be completely still for the whole hold, slowing down just before Freeze at', fakeAsync(() => {
+      service.durationEnabled.set(true);
+      service.recordingDurationSeconds.set(10);
+      service.freezeFrameEnabled.set(true);
+      service.freezeAtSeconds.set(3);
+      service.freezeHoldSeconds.set(2);
+      service.startClipPreview();
+
+      tick(1900);
+      expect(service.sceneFrozen()).withContext('still moving before the slow-down').toBeFalse();
+      tick(200); // 2.1 s: slowing down, one ease before 3 s
+      expect(service.sceneFrozen()).toBeTrue();
+      tick(2800); // 4.9 s: still inside the 3 s to 5 s hold
+      expect(service.sceneFrozen()).toBeTrue();
+      tick(200); // 5.1 s
+      expect(service.sceneFrozen()).toBeFalse();
+      discardPeriodicTasks();
+    }));
+
+    it('should stop the clip preview and release a held frame when the photo is cleared', () => {
+      service.startClipPreview();
+      service.sceneFrozen.set(true);
+
+      service.clearImage();
+
+      expect(service.previewActive()).toBeFalse();
+      expect(service.sceneFrozen()).toBeFalse();
+    });
+
+    it('should restore Loop, Duration and Freeze frame on Reset Params', () => {
+      service.setLoopEnabled(false);
+      service.durationEnabled.set(true);
+      service.recordingDurationSeconds.set(12);
+      service.freezeFrameEnabled.set(true);
+      service.freezeAtSeconds.set(9);
+      service.freezeHoldSeconds.set(7);
+      service.sceneFrozen.set(true);
+
+      service.resetControlsToDefaults();
+
+      expect(service.loopEnabled()).toBeTrue();
+      expect(service.durationEnabled()).toBeFalse();
+      expect(service.recordingDurationSeconds()).toBe(30);
+      expect(service.freezeFrameEnabled()).toBeFalse();
+      expect(service.freezeAtSeconds()).toBe(5);
+      expect(service.freezeHoldSeconds()).toBe(3);
+      expect(service.sceneFrozen()).toBeFalse();
+    });
+
+    it('should replay a held scene when the direction or mode changes', () => {
+      service.sceneFrozen.set(true);
+      service.updateDirection('left');
+      expect(service.restartAnimationRequested()).toBeTrue();
+
+      service.restartAnimationRequested.set(false);
+      service.setRenderMode('3d');
+      expect(service.restartAnimationRequested()).toBeTrue();
+    });
+
+    it('should not restart a moving scene just because the direction changes', () => {
+      service.updateDirection('left');
+      expect(service.restartAnimationRequested()).toBeFalse();
+    });
+
+    it('should estimate a Custom Path clip by its pass and hold, not the 30 s default', () => {
+      service.updateDirection('path');
+      service.setCameraStart();
+      service.updateLiveCamera({ panX: 200, panY: 0, scale: 1 });
+      service.setCameraEnd();
+      service.finalizePath();
+      service.setPathDuration(6);
+      service.freezeFrameEnabled.set(true);
+      service.freezeHoldSeconds.set(2);
+
+      expect(service.estimatedClipSeconds()).toBe(8);
+    });
+  });
+
   describe('sideways directions', () => {
     it('should treat Left, Right, Up and Down as sideways travel, and nothing else', () => {
       for (const direction of ['left', 'right', 'up', 'down'] as const) {

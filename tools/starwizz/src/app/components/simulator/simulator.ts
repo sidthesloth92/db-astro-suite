@@ -469,6 +469,8 @@ export class Simulator implements AfterViewInit {
     const nowMs = performance.now();
     const dt = Math.min(0.05, this.lastFrameMs === null ? 0.016 : (nowMs - this.lastFrameMs) / 1000);
     this.lastFrameMs = nowMs;
+    // The slow-into-B flag only means something while a Custom Path is showing.
+    if (!this.simService.isPathMode()) this.pathEasingOut = false;
     const isStopping = this.simService.sceneFrozen() || this.pathEasingOut;
     this.motionRamp = stepMotionRamp(this.motionRamp, isStopping, dt, FREEZE_EASE_DURATION_SECONDS);
     this.motionScale = motionScaleFor(this.motionRamp);

@@ -15,6 +15,7 @@ import {
   PATH_SPEED_DEFAULT,
   PATH_STAR_SPEED_FACTOR,
   DIRECTION_VECTORS,
+  FREEZE_EASE_DURATION_SECONDS,
 } from '../constants/simulation.constant';
 import {
   DEFAULT_FREEZE_AT_SECONDS,
@@ -397,6 +398,16 @@ export class SimulationService implements OnDestroy {
   );
 
   /**
+   * Expected length in seconds of the next clip, for size estimates: the pass plus its hold for
+   * Custom Path and Arrive, otherwise {@link recordingTargetSeconds}.
+   */
+  estimatedClipSeconds = computed<number>(() => {
+    if (!this.isPassClip()) return this.recordingTargetSeconds();
+    const hold = this.freezeFrameEnabled() ? this.freezeHoldSeconds() : 0;
+    return Math.max(1, Math.round(this.passSeconds() + hold));
+  });
+
+  /**
    * Whether the configured clip length is long enough that social platforms
    * are likely to recompress it noticeably (drives the panel hint).
    */
@@ -441,13 +452,17 @@ export class SimulationService implements OnDestroy {
   toggleRecording(): void {
     const currentState = this.recordingState();
     if (currentState === 'idle') {
-      if (this.recordFromBeginning()) {
+      // A pass clip (Custom Path, Arrive) is one whole camera move, so it always records from
+      // the start of the move: started mid-rest or after the pass it would end at once or never.
+      if (this.recordFromBeginning() || this.isPassClip()) {
         this.resetAndRecordRequested.set(true);
       } else {
         this.recordingState.set('recording');
       }
     } else if (currentState === 'recording') {
       this.recordingState.set('idle');
+      // Stopping by hand mid-freeze must not leave the scene held.
+      this.sceneFrozen.set(false);
     }
   }
 
@@ -666,6 +681,17 @@ export class SimulationService implements OnDestroy {
       this.applyStarDefaults(direction);
     }
     this.deactivateShootingStars();
+    this.replayIfHeld();
+  }
+
+  /**
+   * A held frame (a Loop-off clip end) belongs to the shot that made it. After a new direction
+   * or mode, play the new shot from its start instead of leaving the scene still.
+   */
+  private replayIfHeld(): void {
+    if (this.sceneFrozen() && this.recordingState() === 'idle') {
+      this.restartAnimationRequested.set(true);
+    }
   }
 
   /** Sets the star depth + angle + lateral flag from a preset's defaults. */
@@ -896,11 +922,22 @@ export class SimulationService implements OnDestroy {
     }
     this.shootingStarsEnabled.set(true);
     this.starsEnabled.set(true);
+    this.resetClipOptions();
     // Clear any custom path, then go through updateDirection so the star
     // direction/depth are reset to the 'forward' preset defaults too (a bare
     // travelDirection.set would leave the stars streaming the old way).
     this.resetPath();
     this.updateDirection('forward');
+  }
+
+  /** Restores Loop, Duration and Freeze frame to their defaults, releasing any held frame. */
+  private resetClipOptions(): void {
+    this.durationEnabled.set(false);
+    this.recordingDurationSeconds.set(DEFAULT_RECORDING_DURATION_SECONDS);
+    this.freezeFrameEnabled.set(false);
+    this.freezeAtSeconds.set(DEFAULT_FREEZE_AT_SECONDS);
+    this.freezeHoldSeconds.set(DEFAULT_FREEZE_HOLD_SECONDS);
+    this.setLoopEnabled(true);
   }
 
   // ==================== Image Management ====================
@@ -956,6 +993,7 @@ export class SimulationService implements OnDestroy {
     if (this.isDefaultImage() || this.isLoadingDefaultImage()) {
       this.showDefaultPhoto(mode);
     }
+    this.replayIfHeld();
   }
 
   /** Shows a mode's default photo, at once if it has loaded, otherwise once it arrives. */
@@ -1080,6 +1118,9 @@ export class SimulationService implements OnDestroy {
    * Called when user clicks the "Clear" button.
    */
   clearImage(): void {
+    // No photo, no clip: stop the preview timer and release any held frame.
+    this.stopClipPreview();
+    this.sceneFrozen.set(false);
     this.isDefaultImage.set(false);
     this.isImageLoaded.set(false);
     this.userImage.set(null);
@@ -1389,8 +1430,8 @@ export class SimulationService implements OnDestroy {
     this.mediaRecorder = null;
     this.videoChunks = [];
 
-    // Honor "record from beginning" on the retry too.
-    if (this.recordFromBeginning()) {
+    // Honor "record from beginning" (always on for pass clips) on the retry too.
+    if (this.recordFromBeginning() || this.isPassClip()) {
       this.restartAnimationRequested.set(true);
     }
 
@@ -1442,7 +1483,7 @@ export class SimulationService implements OnDestroy {
 
     const freezeAt = this.freezeAtSeconds();
     if (this.freezeFrameEnabled() && freezeAt < target) {
-      this.freezeTimeout = setTimeout(() => this.sceneFrozen.set(true), freezeAt * 1000);
+      this.freezeTimeout = setTimeout(() => this.sceneFrozen.set(true), this.freezeStartSeconds() * 1000);
       const resumeAt = freezeAt + this.freezeHoldSeconds();
       if (resumeAt < target) {
         this.freezeResumeTimeout = setTimeout(
@@ -1451,6 +1492,14 @@ export class SimulationService implements OnDestroy {
         );
       }
     }
+  }
+
+  /**
+   * When the scene starts slowing for the freeze frame: one ease before the freeze second, so
+   * the picture is completely still from "Freeze at" for the whole "Holds for" time.
+   */
+  private freezeStartSeconds(): number {
+    return Math.max(0, this.freezeAtSeconds() - FREEZE_EASE_DURATION_SECONDS);
   }
 
   /**
@@ -1539,7 +1588,9 @@ export class SimulationService implements OnDestroy {
     const target = this.recordingTargetSeconds();
     const freezeAt = this.freezeAtSeconds();
     if (this.freezeFrameEnabled() && freezeAt < target) {
-      this.previewTimeouts.push(setTimeout(() => this.sceneFrozen.set(true), freezeAt * 1000));
+      this.previewTimeouts.push(
+        setTimeout(() => this.sceneFrozen.set(true), this.freezeStartSeconds() * 1000),
+      );
       const resumeAt = freezeAt + this.freezeHoldSeconds();
       if (resumeAt < target) {
         this.previewTimeouts.push(
