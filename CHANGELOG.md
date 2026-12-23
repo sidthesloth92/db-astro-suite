@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.45.0](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.44.0...db-astro-suite-v1.45.0) (2026-12-23)
+
+
+### Features
+
+* **starwizz:** recording controls, eased freeze, 3D clip options and a redesigned panel ([#111](https://github.com/sidthesloth92/db-astro-suite/issues/111)) ([b46435a](https://github.com/sidthesloth92/db-astro-suite/commit/b46435a14882362abdd56a9ada1aeeab172650ba))
+
 ## [1.44.0](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.43.1...db-astro-suite-v1.44.0) (2026-12-21)
 
 
