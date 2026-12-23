@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { DEEP_SKY_MAGNITUDE_ALL } from '../constants/annotation-magnitude.constants';
 import {
   DEFAULT_PREVIEW_SIZE_KEY,
   PREVIEW_SIZES,
@@ -269,6 +270,101 @@ describe('CardDataService', () => {
       expect(filters.showPlanetaryNebulae).toBeTrue();
       expect(filters.showNebulae).toBeTrue();
     });
+
+    it('should keep the numbered LDN and LBN nebulae off by default', () => {
+      expect(service.stellarMapData().filters.showLyndsNebulae).toBeFalse();
+    });
+
+    it('should show deep-sky objects of every magnitude by default: the slider starts on "All"', () => {
+      expect(service.stellarMapData().filters.maxDeepSkyMagnitude).toBe(DEEP_SKY_MAGNITUDE_ALL);
+    });
+  });
+
+  describe('stellar map style defaults', () => {
+    it('should draw labels in the Atlas style', () => {
+      expect(service.stellarMapData().globalAnnotationSettings.labelStyle).toBe('atlas');
+    });
+
+    it('should draw annotation lines 3 px thick', () => {
+      expect(service.stellarMapData().globalAnnotationSettings.thickness).toBe(3);
+    });
+
+    it('should size labels by importance', () => {
+      expect(service.stellarMapData().globalAnnotationSettings.sizeLabelsByImportance).toBeTrue();
+    });
+
+    it('should leave "Use one color" off', () => {
+      expect(service.stellarMapData().kindStylesBeforeOneColor).toBeFalsy();
+    });
+  });
+
+  describe('resetStellarMap', () => {
+    const annotation: ImageAnnotation = {
+      id: 'm81',
+      xPercent: 50,
+      yPercent: 50,
+      radiusDb: 40,
+      label: 'M 81',
+      visible: true,
+      source: 'local',
+      type: 'G',
+    };
+
+    it('should clear the image, the objects and the selection, and return the filters to their defaults', () => {
+      const defaults = service.stellarMapData().filters;
+      service.stellarMapData.update((d) => ({
+        ...d,
+        backgroundImage: 'data:image/png;base64,AAAA',
+        naturalWidth: 6000,
+        naturalHeight: 4000,
+        filters: { ...d.filters, showLyndsNebulae: true, maxDeepSkyMagnitude: 12, showQuasars: true },
+      }));
+      service.addAnnotation(annotation);
+
+      service.resetStellarMap();
+
+      const data = service.stellarMapData();
+      expect(data.backgroundImage).toBeNull();
+      expect(data.rawFile).toBeNull();
+      expect(data.annotations).toEqual([]);
+      expect(service.selectedAnnotationId()).toBeNull();
+      expect(data.filters).toEqual(defaults);
+    });
+
+    it('should return the style settings to their defaults but keep the chosen label style and label sizing', () => {
+      service.setLabelStyle('signal');
+      service.updateGlobalAnnotationSettings({
+        sizeLabelsByImportance: false,
+        thickness: 9,
+        fontSize: 2,
+        showFieldStarLabels: true,
+      });
+
+      service.resetStellarMap();
+
+      const settings = service.stellarMapData().globalAnnotationSettings;
+      expect(settings.labelStyle).toBe('signal');
+      expect(settings.sizeLabelsByImportance).toBeFalse();
+      expect(settings.thickness).toBe(3);
+      expect(settings.fontSize).toBe(1);
+      expect(settings.showFieldStarLabels).toBeFalse();
+    });
+
+    it('should switch "Use one color" off and start the colours of the style again', () => {
+      service.setLabelStyle('minimal');
+      const startingColors = service.stellarMapData().kindStyles;
+      const startingGlobal = service.stellarMapData().globalAnnotationSettings.color;
+      service.updateGlobalAnnotationSettings({ color: '#111111' });
+      service.updateKindColor('galaxy', '#123456');
+      service.toggleOneKindColor();
+
+      service.resetStellarMap();
+
+      const data = service.stellarMapData();
+      expect(data.kindStylesBeforeOneColor).toBeFalsy();
+      expect(data.kindStyles).toEqual(startingColors);
+      expect(data.globalAnnotationSettings.color).toBe(startingGlobal);
+    });
   });
 });
 
@@ -454,6 +550,296 @@ describe('CardDataService kind colours', () => {
 
       expect(service.stellarMapData().globalAnnotationSettings.color).toBe('#111111');
       expect(service.stellarMapData().filters).toBe(filtersBefore);
+    });
+  });
+
+  describe('"Use one color"', () => {
+    /** The Circle and Label colours of the Style panel in these tests. */
+    const CIRCLE = '#111111';
+    const LABEL = '#222222';
+
+    /** Whether "Use one color" is on. */
+    function isOneColorOn(): boolean {
+      return !!service.stellarMapData().kindStylesBeforeOneColor;
+    }
+
+    /** Expects every kind to be drawn in the given ring and label colour. */
+    function expectEveryKind(color: string, labelColor: string): void {
+      const styles = service.stellarMapData().kindStyles;
+      for (const kind of KINDS) {
+        expect(styles[kind]).withContext(kind).toEqual({ color, labelColor });
+      }
+    }
+
+    /** Expects every kind but the given ones to be drawn in its palette colour. */
+    function expectPaletteColors(except: readonly ColoredAnnotationKind[] = []): void {
+      const styles = service.stellarMapData().kindStyles;
+      for (const kind of KINDS.filter((k) => !except.includes(k))) {
+        expect(styles[kind])
+          .withContext(kind)
+          .toEqual({ color: paletteColor(kind), labelColor: paletteColor(kind) });
+      }
+    }
+
+    beforeEach(() => {
+      service.updateGlobalAnnotationSettings({ color: CIRCLE, labelColor: LABEL });
+    });
+
+    describe('toggleOneKindColor', () => {
+      it('should be off until it is switched on', () => {
+        expect(isOneColorOn()).toBeFalse();
+        expectPaletteColors();
+      });
+
+      it("should give every kind the Style panel's circle and label colours when switched on", () => {
+        service.toggleOneKindColor();
+
+        expect(isOneColorOn()).toBeTrue();
+        expectEveryKind(CIRCLE, LABEL);
+      });
+
+      it('should remember the type colours it replaced', () => {
+        const before = service.stellarMapData().kindStyles;
+
+        service.toggleOneKindColor();
+
+        expect(service.stellarMapData().kindStylesBeforeOneColor).toEqual(before);
+      });
+
+      it('should bring the type colours back when switched off', () => {
+        service.toggleOneKindColor();
+
+        service.toggleOneKindColor();
+
+        expect(isOneColorOn()).toBeFalse();
+        expectPaletteColors();
+      });
+
+      it('should bring back a colour the user had changed, not the palette colour', () => {
+        service.updateKindColor('galaxy', '#123456');
+        service.updateKindColorField('star', 'labelColor', '#654321');
+        service.toggleOneKindColor();
+
+        service.toggleOneKindColor();
+
+        const styles = service.stellarMapData().kindStyles;
+        expect(styles.galaxy).toEqual({ color: '#123456', labelColor: '#123456' });
+        expect(styles.star).toEqual({ color: paletteColor('star'), labelColor: '#654321' });
+        expectPaletteColors(['galaxy', 'star']);
+      });
+
+      it('should take the colours the Style panel has at the moment it is switched on', () => {
+        service.toggleOneKindColor();
+        service.toggleOneKindColor();
+        service.updateGlobalAnnotationSettings({ color: '#aa0000', labelColor: '#00bb00' });
+
+        service.toggleOneKindColor();
+
+        expectEveryKind('#aa0000', '#00bb00');
+      });
+
+      it("should leave an object's own colour alone, on and off", () => {
+        service.addAnnotation({
+          id: 'm81',
+          xPercent: 50,
+          yPercent: 50,
+          radiusDb: 40,
+          label: 'M 81',
+          visible: true,
+          source: 'local',
+          type: 'G',
+          style: { color: '#ff0000', labelColor: '#00ff00' },
+        });
+
+        service.toggleOneKindColor();
+        expect(service.stellarMapData().annotations[0].style).toEqual({
+          color: '#ff0000',
+          labelColor: '#00ff00',
+        });
+
+        service.toggleOneKindColor();
+        expect(service.stellarMapData().annotations[0].style).toEqual({
+          color: '#ff0000',
+          labelColor: '#00ff00',
+        });
+      });
+
+      it('should leave the global colours and the filters as they are', () => {
+        const filtersBefore = service.stellarMapData().filters;
+
+        service.toggleOneKindColor();
+        service.toggleOneKindColor();
+
+        const data = service.stellarMapData();
+        expect(data.globalAnnotationSettings.color).toBe(CIRCLE);
+        expect(data.globalAnnotationSettings.labelColor).toBe(LABEL);
+        expect(data.filters).toBe(filtersBefore);
+      });
+
+      it('should replace the document and the colour record instead of mutating them', () => {
+        const before = service.stellarMapData();
+
+        service.toggleOneKindColor();
+
+        const after = service.stellarMapData();
+        expect(after).not.toBe(before);
+        expect(after.kindStyles).not.toBe(before.kindStyles);
+        expect(before.kindStyles.galaxy.color).toBe(paletteColor('galaxy'));
+        expect(before.kindStylesBeforeOneColor).toBeFalsy();
+      });
+    });
+
+    describe('resetKindColors while it is on', () => {
+      it('should restore the palette colours and switch it off', () => {
+        service.toggleOneKindColor();
+
+        service.resetKindColors();
+
+        expect(isOneColorOn()).toBeFalse();
+        expectPaletteColors();
+      });
+
+      it('should restore the palette colours over a colour the user had changed before', () => {
+        service.updateKindColor('galaxy', '#123456');
+        service.toggleOneKindColor();
+
+        service.resetKindColors();
+
+        expectPaletteColors();
+      });
+
+      it('should leave the next click on "Use one color" to switch it on again', () => {
+        service.toggleOneKindColor();
+        service.resetKindColors();
+
+        service.toggleOneKindColor();
+
+        expect(isOneColorOn()).toBeTrue();
+        expectEveryKind(CIRCLE, LABEL);
+      });
+    });
+
+    describe('resetKindColors while it is off', () => {
+      it('should leave it off', () => {
+        service.resetKindColors();
+
+        expect(isOneColorOn()).toBeFalse();
+      });
+    });
+
+    describe('setLabelStyle while it is on', () => {
+      const root = document.documentElement;
+
+      beforeEach(() => {
+        // The global colours Minimal starts with, standing in for the theme.
+        root.style.setProperty('--db-color-ann-minimal-ring', '#aa0000');
+        root.style.setProperty('--db-color-ann-minimal-text', '#00bb00');
+      });
+
+      afterEach(() => {
+        root.style.removeProperty('--db-color-ann-minimal-ring');
+        root.style.removeProperty('--db-color-ann-minimal-text');
+      });
+
+      it('should stay on', () => {
+        service.toggleOneKindColor();
+
+        service.setLabelStyle('minimal');
+
+        expect(isOneColorOn()).toBeTrue();
+        expect(service.stellarMapData().globalAnnotationSettings.labelStyle).toBe('minimal');
+      });
+
+      it('should draw every kind in the starting colours of the new style', () => {
+        service.toggleOneKindColor();
+
+        service.setLabelStyle('minimal');
+
+        const settings = service.stellarMapData().globalAnnotationSettings;
+        expect(settings.color).toBe('#aa0000');
+        expect(settings.labelColor).toBe('#00bb00');
+        expectEveryKind('#aa0000', '#00bb00');
+      });
+
+      it("should bring back the new style's type colours, not the ones remembered, when it is switched off", () => {
+        service.updateKindColor('galaxy', '#123456');
+        service.toggleOneKindColor();
+        service.setLabelStyle('minimal');
+
+        service.toggleOneKindColor();
+
+        expect(isOneColorOn()).toBeFalse();
+        expectPaletteColors();
+      });
+    });
+
+    describe('setLabelStyle while it is off', () => {
+      it('should leave it off and start every kind in its own colour', () => {
+        service.updateKindColor('galaxy', '#123456');
+
+        service.setLabelStyle('signal');
+
+        expect(isOneColorOn()).toBeFalse();
+        expectPaletteColors();
+      });
+    });
+
+    describe('updateKindColor while it is on', () => {
+      beforeEach(() => {
+        service.toggleOneKindColor();
+      });
+
+      it('should switch it off', () => {
+        service.updateKindColor('galaxy', '#123456');
+
+        expect(isOneColorOn()).toBeFalse();
+      });
+
+      it('should keep the colours shown: the new colour for that kind, the one colour for the others', () => {
+        service.updateKindColor('galaxy', '#123456');
+
+        const styles = service.stellarMapData().kindStyles;
+        expect(styles.galaxy).toEqual({ color: '#123456', labelColor: '#123456' });
+        for (const kind of KINDS.filter((k) => k !== 'galaxy')) {
+          expect(styles[kind]).withContext(kind).toEqual({ color: CIRCLE, labelColor: LABEL });
+        }
+      });
+
+      it('should not bring the earlier type colours back on the next click', () => {
+        service.updateKindColor('galaxy', '#123456');
+
+        service.toggleOneKindColor();
+
+        expect(isOneColorOn()).toBeTrue();
+        expectEveryKind(CIRCLE, LABEL);
+      });
+    });
+
+    describe('updateKindColorField while it is on', () => {
+      it('should switch it off and keep the colours shown', () => {
+        service.toggleOneKindColor();
+
+        service.updateKindColorField('star', 'labelColor', '#654321');
+
+        expect(isOneColorOn()).toBeFalse();
+        const styles = service.stellarMapData().kindStyles;
+        expect(styles.star).toEqual({ color: CIRCLE, labelColor: '#654321' });
+        expect(styles.galaxy).toEqual({ color: CIRCLE, labelColor: LABEL });
+      });
+    });
+
+    describe('applyColorToAllKinds while it is on', () => {
+      it('should recolour every kind, stay on, and still bring the type colours back when switched off', () => {
+        service.toggleOneKindColor();
+
+        service.applyColorToAllKinds('color', '#abcdef');
+
+        expect(isOneColorOn()).toBeTrue();
+        expectEveryKind('#abcdef', LABEL);
+
+        service.toggleOneKindColor();
+        expectPaletteColors();
+      });
     });
   });
 });

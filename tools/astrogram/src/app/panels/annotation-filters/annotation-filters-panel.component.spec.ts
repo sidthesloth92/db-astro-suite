@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DEEP_SKY_MAGNITUDE_ALL } from '../../constants/annotation-magnitude.constants';
 import type { ColoredAnnotationKind } from '../../models/annotation-kind.model';
 import { AnnotationPaletteService } from '../../services/annotation-palette.service';
 import { CardDataService } from '../../services/card-data.service';
@@ -504,6 +505,431 @@ describe('AnnotationFiltersPanelComponent', () => {
       resetButton().click();
 
       expect(svc.stellarMapData().filters).toEqual(before);
+    });
+  });
+
+  describe('"Deep-sky max magnitude" slider', () => {
+    let fixture: ComponentFixture<AnnotationFiltersPanelComponent>;
+    let root: HTMLElement;
+
+    /** The native range input of a magnitude slider, found by its accessible name. */
+    function slider(name: string): HTMLInputElement {
+      const input = root.querySelector<HTMLInputElement>(`input[type="range"][aria-label="${name}"]`);
+      if (!input) {
+        throw new Error(`No slider named "${name}"`);
+      }
+      return input;
+    }
+
+    /** The value shown beside the label of a magnitude slider. */
+    function readout(name: string): string {
+      const label = Array.from(root.querySelectorAll('.mag-label')).find(
+        (candidate) => candidate.textContent?.trim() === name,
+      );
+      return label?.parentElement?.querySelector('.mag-value')?.textContent?.trim() ?? '';
+    }
+
+    /** Moves a slider to a value, as dragging its handle would. */
+    function drag(name: string, value: number): void {
+      const input = slider(name);
+      input.value = String(value);
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
+      fixture.detectChanges();
+      root = fixture.nativeElement;
+    });
+
+    it('should start on its top stop and read "All"', () => {
+      expect(svc.stellarMapData().filters.maxDeepSkyMagnitude).toBe(DEEP_SKY_MAGNITUDE_ALL);
+      expect(slider('Deep-sky max magnitude').value).toBe(String(DEEP_SKY_MAGNITUDE_ALL));
+      expect(readout('Deep-sky max magnitude')).toBe('All');
+    });
+
+    it('should run from magnitude 0 to the "All" stop in half-magnitude steps', () => {
+      const input = slider('Deep-sky max magnitude');
+
+      expect(input.min).toBe('0');
+      expect(input.max).toBe(String(DEEP_SKY_MAGNITUDE_ALL));
+      expect(input.step).toBe('0.5');
+    });
+
+    it('should read the limit with one decimal below the top stop', () => {
+      drag('Deep-sky max magnitude', 14);
+      expect(readout('Deep-sky max magnitude')).toBe('14.0');
+
+      drag('Deep-sky max magnitude', 12.5);
+      expect(readout('Deep-sky max magnitude')).toBe('12.5');
+
+      drag('Deep-sky max magnitude', 0);
+      expect(readout('Deep-sky max magnitude')).toBe('0.0');
+    });
+
+    it('should read a number one step below the top stop', () => {
+      drag('Deep-sky max magnitude', DEEP_SKY_MAGNITUDE_ALL - 0.5);
+
+      expect(readout('Deep-sky max magnitude')).toBe('23.5');
+    });
+
+    it('should update the deep-sky limit of the filters when it is moved', () => {
+      drag('Deep-sky max magnitude', 16.5);
+
+      expect(svc.stellarMapData().filters.maxDeepSkyMagnitude).toBe(16.5);
+      expect(slider('Deep-sky max magnitude').value).toBe('16.5');
+    });
+
+    it('should read "All" again when it is moved back to the top stop', () => {
+      drag('Deep-sky max magnitude', 10);
+
+      drag('Deep-sky max magnitude', DEEP_SKY_MAGNITUDE_ALL);
+
+      expect(svc.stellarMapData().filters.maxDeepSkyMagnitude).toBe(DEEP_SKY_MAGNITUDE_ALL);
+      expect(readout('Deep-sky max magnitude')).toBe('All');
+    });
+
+    it('should leave the star limit and every other filter as they are', () => {
+      const before = svc.stellarMapData().filters;
+
+      drag('Deep-sky max magnitude', 13);
+
+      expect(svc.stellarMapData().filters).toEqual({ ...before, maxDeepSkyMagnitude: 13 });
+      expect(readout('Star max magnitude')).toBe(before.maxStarMagnitude.toFixed(1));
+    });
+
+    it('should not move when the star slider is moved', () => {
+      drag('Star max magnitude', 11.5);
+
+      expect(svc.stellarMapData().filters.maxStarMagnitude).toBe(11.5);
+      expect(svc.stellarMapData().filters.maxDeepSkyMagnitude).toBe(DEEP_SKY_MAGNITUDE_ALL);
+      expect(readout('Deep-sky max magnitude')).toBe('All');
+      expect(readout('Star max magnitude')).toBe('11.5');
+    });
+
+    it('should sit in the Display section, above the Stars section', () => {
+      const display = root.querySelectorAll('dba-ui-inspector-section')[0];
+
+      expect(display.contains(slider('Deep-sky max magnitude'))).toBeTrue();
+      expect(display.contains(slider('Star max magnitude'))).toBeFalse();
+    });
+  });
+
+  describe('"Use one color" and "Reset type colors"', () => {
+    /** The Circle and Label colours of the Style panel in these tests. */
+    const CIRCLE = '#112233';
+    const LABEL = '#445566';
+
+    let fixture: ComponentFixture<AnnotationFiltersPanelComponent>;
+    let root: HTMLElement;
+
+    /** A button of the panel, found by its visible text. */
+    function button(text: string): HTMLButtonElement {
+      const found = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
+        (candidate) => candidate.textContent?.trim() === text,
+      );
+      if (!found) {
+        throw new Error(`No "${text}" button`);
+      }
+      return found;
+    }
+
+    /** The colour every type swatch shows, by kind. */
+    function swatchColors(): Record<string, string> {
+      const colors: Record<string, string> = {};
+      for (const [kind, label] of Object.entries(SWATCH_LABELS)) {
+        colors[kind] =
+          root.querySelector<HTMLInputElement>(`input[type="color"][aria-label="${label}"]`)?.value ?? '';
+      }
+      return colors;
+    }
+
+    function click(text: string): void {
+      button(text).click();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      svc.updateGlobalAnnotationSettings({ color: CIRCLE, labelColor: LABEL });
+      fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
+      fixture.detectChanges();
+      root = fixture.nativeElement;
+    });
+
+    it('should offer "Use one color" as a toggle button that starts not pressed', () => {
+      const toggle = button('Use one color');
+
+      expect(toggle.type).toBe('button');
+      expect(toggle.getAttribute('aria-pressed')).toBe('false');
+      expect(toggle.classList.contains('is-on')).toBeFalse();
+      expect(toggle.querySelector('dba-ui-icon')).toBeNull();
+    });
+
+    it('should sit with "Reset type colors" in the heading of the Object types section', () => {
+      const section = button('Use one color').closest('dba-ui-inspector-section');
+
+      expect(section?.querySelector('.title')?.textContent?.trim()).toBe('Object types');
+      expect(section?.contains(button('Reset type colors'))).toBeTrue();
+    });
+
+    it('should read pressed once clicked, with a check mark', () => {
+      click('Use one color');
+
+      const toggle = button('Use one color');
+      expect(toggle.getAttribute('aria-pressed')).toBe('true');
+      expect(toggle.classList.contains('is-on')).toBeTrue();
+      expect(toggle.querySelector('dba-ui-icon')).not.toBeNull();
+    });
+
+    it('should draw every type in the circle colour of the Style panel once clicked', () => {
+      click('Use one color');
+
+      const styles = svc.stellarMapData().kindStyles;
+      expect(styles.galaxy).toEqual({ color: CIRCLE, labelColor: LABEL });
+      expect(styles.star).toEqual({ color: CIRCLE, labelColor: LABEL });
+      for (const [kind, color] of Object.entries(swatchColors())) {
+        expect(color).withContext(kind).toBe(CIRCLE);
+      }
+    });
+
+    it('should read not pressed again on a second click, with the type colours back', () => {
+      click('Use one color');
+
+      click('Use one color');
+
+      expect(button('Use one color').getAttribute('aria-pressed')).toBe('false');
+      expect(button('Use one color').classList.contains('is-on')).toBeFalse();
+      expect(swatchColors()).toEqual(PALETTE);
+    });
+
+    it('should bring back a type colour that was picked before it was switched on', () => {
+      svc.updateKindColor('nebula', '#abcdef');
+      fixture.detectChanges();
+      click('Use one color');
+
+      click('Use one color');
+
+      expect(swatchColors()).toEqual({ ...PALETTE, nebula: '#abcdef' });
+    });
+
+    it('should read not pressed once a type colour is picked while it is on', () => {
+      click('Use one color');
+      const input = root.querySelector<HTMLInputElement>(
+        `input[type="color"][aria-label="${SWATCH_LABELS.galaxy}"]`,
+      );
+      if (!input) {
+        throw new Error('No galaxies swatch');
+      }
+
+      input.value = '#abcdef';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(button('Use one color').getAttribute('aria-pressed')).toBe('false');
+      expect(swatchColors()).toEqual({
+        ...Object.fromEntries(Object.keys(PALETTE).map((kind) => [kind, CIRCLE])),
+        galaxy: '#abcdef',
+      });
+    });
+
+    it('should leave the filters as they are', () => {
+      const before = svc.stellarMapData().filters;
+
+      click('Use one color');
+      click('Use one color');
+
+      expect(svc.stellarMapData().filters).toEqual(before);
+    });
+
+    it('should switch "Use one color" off and restore every type colour when "Reset type colors" is clicked', () => {
+      click('Use one color');
+
+      click('Reset type colors');
+
+      expect(button('Use one color').getAttribute('aria-pressed')).toBe('false');
+      expect(swatchColors()).toEqual(PALETTE);
+    });
+
+    it('should leave "Use one color" off when "Reset type colors" is clicked while it is off', () => {
+      click('Reset type colors');
+
+      expect(button('Use one color').getAttribute('aria-pressed')).toBe('false');
+      expect(swatchColors()).toEqual(PALETTE);
+    });
+  });
+
+  describe('star, catalogue and type tiles', () => {
+    let fixture: ComponentFixture<AnnotationFiltersPanelComponent>;
+    let root: HTMLElement;
+
+    /** A toggle tile of the panel, found by its visible label. */
+    function tile(label: string): HTMLButtonElement {
+      const found = Array.from(root.querySelectorAll<HTMLButtonElement>('button.check')).find(
+        (candidate) => candidate.textContent?.trim() === label,
+      );
+      if (!found) {
+        throw new Error(`No tile labelled "${label}"`);
+      }
+      return found;
+    }
+
+    /** The labels of the tiles of a section, found by its title, in display order. */
+    function tilesOfSection(title: string): string[] {
+      const section = Array.from(root.querySelectorAll('dba-ui-inspector-section')).find(
+        (candidate) => candidate.querySelector('.title')?.textContent?.trim() === title,
+      );
+      if (!section) {
+        throw new Error(`No section titled "${title}"`);
+      }
+      return Array.from(section.querySelectorAll('button.check')).map(
+        (candidate) => candidate.textContent?.trim() ?? '',
+      );
+    }
+
+    /** The "Show labels" or "Hide labels" button of the field stars, if it is offered. */
+    function fieldStarLabelsButton(): HTMLButtonElement | null {
+      return root.querySelector<HTMLButtonElement>('button[aria-label$="labels on unnamed survey stars"]');
+    }
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(AnnotationFiltersPanelComponent);
+      fixture.detectChanges();
+      root = fixture.nativeElement;
+    });
+
+    describe('"Show labels" of the field stars', () => {
+      it('should sit in the same cell as the "Unnamed Survey Stars" tile', () => {
+        tile('Unnamed Survey Stars').click();
+        fixture.detectChanges();
+
+        const labelsButton = fieldStarLabelsButton();
+        const cell = tile('Unnamed Survey Stars').closest('.check-cell');
+
+        expect(labelsButton?.textContent?.trim()).toBe('Show labels');
+        expect(cell).not.toBeNull();
+        expect(labelsButton?.closest('.check-cell')).toBe(cell);
+      });
+
+      it('should be beside the tile, never inside its button', () => {
+        tile('Unnamed Survey Stars').click();
+        fixture.detectChanges();
+
+        expect(tile('Unnamed Survey Stars').contains(fieldStarLabelsButton())).toBeFalse();
+      });
+
+      it('should be offered only while the "Unnamed Survey Stars" tile is on', () => {
+        expect(fieldStarLabelsButton()).toBeNull();
+
+        tile('Unnamed Survey Stars').click();
+        fixture.detectChanges();
+        expect(fieldStarLabelsButton()).not.toBeNull();
+
+        tile('Unnamed Survey Stars').click();
+        fixture.detectChanges();
+        expect(fieldStarLabelsButton()).toBeNull();
+      });
+
+      it('should not be offered beside the other star tiles', () => {
+        tile('Unnamed Survey Stars').click();
+        fixture.detectChanges();
+
+        for (const label of ['Named Stars', 'HD Stars']) {
+          const cell = tile(label).closest('.check-cell');
+
+          expect(cell?.querySelectorAll('button').length).withContext(label).toBe(1);
+        }
+      });
+
+      it('should keep its own name apart from the "Show labels" tile of the Display section', () => {
+        tile('Unnamed Survey Stars').click();
+        fixture.detectChanges();
+
+        expect(fieldStarLabelsButton()?.getAttribute('aria-label')).toBe(
+          'Show labels on unnamed survey stars',
+        );
+        expect(tile('Show labels').getAttribute('aria-label')).toBeNull();
+      });
+    });
+
+    describe('"LDN / LBN"', () => {
+      it('should start not pressed', () => {
+        expect(svc.stellarMapData().filters.showLyndsNebulae).toBeFalse();
+        expect(tile('LDN / LBN').getAttribute('aria-pressed')).toBe('false');
+        expect(tile('LDN / LBN').classList.contains('is-on')).toBeFalse();
+      });
+
+      it('should be the last tile of the Catalogs section', () => {
+        expect(tilesOfSection('Catalogs')).toEqual([
+          'Messier',
+          'NGC',
+          'IC',
+          'Caldwell',
+          'Sharpless',
+          'LDN / LBN',
+        ]);
+      });
+
+      it('should switch the Lynds nebulae on when clicked, and off again on a second click', () => {
+        tile('LDN / LBN').click();
+        fixture.detectChanges();
+
+        expect(svc.stellarMapData().filters.showLyndsNebulae).toBeTrue();
+        expect(tile('LDN / LBN').getAttribute('aria-pressed')).toBe('true');
+
+        tile('LDN / LBN').click();
+        fixture.detectChanges();
+
+        expect(svc.stellarMapData().filters.showLyndsNebulae).toBeFalse();
+        expect(tile('LDN / LBN').getAttribute('aria-pressed')).toBe('false');
+      });
+
+      it('should leave the Nebulae tile as it is', () => {
+        const before = tile('Nebulae').getAttribute('aria-pressed');
+
+        tile('LDN / LBN').click();
+        fixture.detectChanges();
+
+        expect(tile('Nebulae').getAttribute('aria-pressed')).toBe(before);
+      });
+    });
+
+    describe('"Galaxy Clusters"', () => {
+      it('should be a tile of the Object types section, right after Galaxies', () => {
+        expect(tilesOfSection('Object types')).toEqual([
+          'Galaxies',
+          'Galaxy Clusters',
+          'Open Clusters',
+          'Globular Clusters',
+          'Planetary Nebulae',
+          'Nebulae',
+          'Supernova Remnants',
+          'Quasars',
+        ]);
+      });
+
+      it('should not be among the catalogue tiles', () => {
+        expect(tilesOfSection('Catalogs')).not.toContain('Galaxy Clusters');
+      });
+
+      it('should carry the swatch of galaxy clusters in its own cell', () => {
+        const cell = tile('Galaxy Clusters').closest('.check-cell');
+        const swatch = cell?.querySelector<HTMLInputElement>('input[type="color"]');
+
+        expect(swatch?.getAttribute('aria-label')).toBe('Color for galaxy clusters');
+        expect(swatch?.value).toBe(PALETTE['galaxy-cluster']);
+        expect(cell?.querySelectorAll('input[type="color"]').length).toBe(1);
+      });
+
+      it('should start pressed and hide galaxy clusters when clicked', () => {
+        expect(tile('Galaxy Clusters').getAttribute('aria-pressed')).toBe('true');
+
+        tile('Galaxy Clusters').click();
+        fixture.detectChanges();
+
+        expect(svc.stellarMapData().filters.showAbellClusters).toBeFalse();
+        expect(tile('Galaxy Clusters').getAttribute('aria-pressed')).toBe('false');
+      });
     });
   });
 });

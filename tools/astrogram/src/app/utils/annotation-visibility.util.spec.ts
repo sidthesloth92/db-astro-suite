@@ -1,3 +1,7 @@
+import {
+  DEEP_SKY_MAGNITUDE_ALL,
+  DEEP_SKY_MAGNITUDE_STEP,
+} from '../constants/annotation-magnitude.constants';
 import type { ImageAnnotation } from '../models/annotation.models';
 import type { AnnotationFilters, BooleanAnnotationFilterKey } from '../models/card-data.model';
 import { filterShownAnnotations, isAnnotationShown } from './annotation-visibility.util';
@@ -268,6 +272,160 @@ describe('isAnnotationShown', () => {
 
       expect(isAnnotationShown(ngc, ALL_ON)).toBeTrue();
       expect(isAnnotationShown(ngc, withFilters({ showNGC: false }))).toBeFalse();
+    });
+  });
+
+  describe('deep-sky magnitude limit', () => {
+    const galaxy = makeAnnotation({ magnitude: 15 });
+
+    it('should hide a deep-sky object fainter than the limit', () => {
+      expect(isAnnotationShown(galaxy, withFilters({ maxDeepSkyMagnitude: 14.5 }))).toBeFalse();
+      expect(isAnnotationShown(galaxy, withFilters({ maxDeepSkyMagnitude: 5 }))).toBeFalse();
+    });
+
+    it('should show a deep-sky object exactly at the limit', () => {
+      expect(isAnnotationShown(galaxy, withFilters({ maxDeepSkyMagnitude: 15 }))).toBeTrue();
+    });
+
+    it('should show a deep-sky object brighter than the limit', () => {
+      expect(isAnnotationShown(galaxy, withFilters({ maxDeepSkyMagnitude: 15.5 }))).toBeTrue();
+      expect(isAnnotationShown(makeAnnotation({ magnitude: -1 }), withFilters({ maxDeepSkyMagnitude: 0 }))).toBeTrue();
+    });
+
+    it('should always show an object with no known magnitude, such as most nebulae', () => {
+      const nebula = makeAnnotation({ type: 'HII', label: 'Sh2-155', name: 'Sh2-155', catalog: 'Sh2' });
+
+      expect(nebula.magnitude).toBeUndefined();
+      expect(isAnnotationShown(nebula, withFilters({ maxDeepSkyMagnitude: 0 }))).toBeTrue();
+      expect(isAnnotationShown(makeAnnotation(), withFilters({ maxDeepSkyMagnitude: 0 }))).toBeTrue();
+    });
+
+    it('should hide nothing at the top stop, "All", however faint the object', () => {
+      const all = withFilters({ maxDeepSkyMagnitude: DEEP_SKY_MAGNITUDE_ALL });
+
+      expect(isAnnotationShown(galaxy, all)).toBeTrue();
+      expect(isAnnotationShown(makeAnnotation({ magnitude: DEEP_SKY_MAGNITUDE_ALL }), all)).toBeTrue();
+      // Fainter than the top stop itself: still shown, because "All" switches the limit off.
+      expect(isAnnotationShown(makeAnnotation({ magnitude: 27.5 }), all)).toBeTrue();
+    });
+
+    it('should hide an object fainter than the limit one step below the top stop', () => {
+      const belowAll = withFilters({ maxDeepSkyMagnitude: DEEP_SKY_MAGNITUDE_ALL - DEEP_SKY_MAGNITUDE_STEP });
+
+      expect(isAnnotationShown(makeAnnotation({ magnitude: 27.5 }), belowAll)).toBeFalse();
+    });
+
+    it('should apply to every kind of deep-sky object', () => {
+      const faint: ImageAnnotation[] = [
+        makeAnnotation({ type: 'QSO', label: 'Quasar 1', name: 'Quasar 1', magnitude: 19 }),
+        makeAnnotation({ type: 'PN', label: 'PN G130.2+01.3', name: 'PN G130.2+01.3', magnitude: 19 }),
+        makeAnnotation({ type: 'OCl', label: 'NGC 869', name: 'NGC 869', catalog: 'NGC/IC', magnitude: 19 }),
+        makeAnnotation({ label: 'M 81', name: 'M 81', catalog: 'M', magnitude: 19 }),
+      ];
+      for (const annotation of faint) {
+        expect(isAnnotationShown(annotation, ALL_ON)).withContext(annotation.label).toBeTrue();
+        expect(isAnnotationShown(annotation, withFilters({ maxDeepSkyMagnitude: 18 })))
+          .withContext(annotation.label)
+          .toBeFalse();
+      }
+    });
+
+    it('should not affect stars, which have their own limit', () => {
+      const star = makeAnnotation({ type: 'Star', label: 'Vega', name: '* alf Lyr', commonName: 'Vega', magnitude: 6 });
+      const hd = makeAnnotation({ type: 'Star', label: 'HD 46105', name: 'HD 46105', catalog: 'HD', magnitude: 9 });
+
+      expect(isAnnotationShown(star, withFilters({ maxDeepSkyMagnitude: 0 }))).toBeTrue();
+      expect(isAnnotationShown(hd, withFilters({ maxDeepSkyMagnitude: 0 }))).toBeTrue();
+    });
+
+    it('should not let the star limit hide a deep-sky object', () => {
+      expect(isAnnotationShown(galaxy, withFilters({ maxStarMagnitude: 0 }))).toBeTrue();
+    });
+
+    it('should leave custom circles alone', () => {
+      const circle = makeAnnotation({ source: 'custom', type: undefined, label: 'Custom', magnitude: 20 });
+
+      expect(isAnnotationShown(circle, withFilters({ maxDeepSkyMagnitude: 0 }))).toBeTrue();
+    });
+
+    it('should still apply the type toggles to an object that passes the limit', () => {
+      expect(isAnnotationShown(galaxy, withFilters({ maxDeepSkyMagnitude: 16, showGalaxies: false }))).toBeFalse();
+    });
+  });
+
+  describe('LDN / LBN', () => {
+    const dark = makeAnnotation({ type: 'DNe', catalog: 'LDN', label: 'LDN 1360', name: 'LDN 1360' });
+    const bright = makeAnnotation({ type: 'HII', catalog: 'LBN', label: 'LBN 654', name: 'LBN 654' });
+    const off = withFilters({ showLyndsNebulae: false });
+
+    it('should hide a nebula known only by its LDN or LBN number while the tile is off', () => {
+      expect(isAnnotationShown(dark, off)).toBeFalse();
+      expect(isAnnotationShown(bright, off)).toBeFalse();
+    });
+
+    it('should show it while the tile and Nebulae are both on', () => {
+      expect(isAnnotationShown(dark, ALL_ON)).toBeTrue();
+      expect(isAnnotationShown(bright, ALL_ON)).toBeTrue();
+    });
+
+    it('should need Nebulae on too', () => {
+      const nebulaeOff = withFilters({ showLyndsNebulae: true, showNebulae: false });
+
+      expect(isAnnotationShown(dark, nebulaeOff)).toBeFalse();
+      expect(isAnnotationShown(bright, nebulaeOff)).toBeFalse();
+    });
+
+    it('should count as off for a filter state saved before the key existed', () => {
+      const { showLyndsNebulae: _removed, ...older } = ALL_ON;
+      // An older saved state lacks the key, which the type cannot express.
+      const legacy = older as AnnotationFilters;
+
+      expect(isAnnotationShown(dark, legacy)).toBeFalse();
+      expect(isAnnotationShown(bright, legacy)).toBeFalse();
+    });
+
+    it('should never hide a Lynds nebula that has a popular name', () => {
+      const darkShark = makeAnnotation({
+        type: 'DNe',
+        catalog: 'LDN',
+        label: 'Dark Shark Nebula',
+        name: 'LDN 1235',
+        commonName: 'Dark Shark Nebula',
+      });
+
+      expect(isAnnotationShown(darkShark, off)).toBeTrue();
+      expect(isAnnotationShown(darkShark, ALL_ON)).toBeTrue();
+    });
+
+    it('should not affect a nebula the catalogue names by an NGC, IC or Sharpless number', () => {
+      const nebulae: ImageAnnotation[] = [
+        makeAnnotation({ type: 'RfN', catalog: 'NGC/IC', label: 'NGC 7023', name: 'NGC 7023' }),
+        makeAnnotation({ type: 'HII', catalog: 'NGC/IC', label: 'IC 5146', name: 'IC 5146' }),
+        makeAnnotation({ type: 'HII', catalog: 'Sh2', label: 'Sh2-155', name: 'Sh2-155' }),
+      ];
+      for (const nebula of nebulae) {
+        expect(isAnnotationShown(nebula, off)).withContext(nebula.label).toBeTrue();
+      }
+    });
+
+    it('should go by the catalogue name, so picking another label cannot hide or reveal an object', () => {
+      const relabelled = { ...dark, label: 'My dark patch' };
+      const lyndsLabel = makeAnnotation({ type: 'RfN', catalog: 'NGC/IC', label: 'LBN 487', name: 'NGC 7023' });
+
+      expect(isAnnotationShown(relabelled, off)).toBeFalse();
+      expect(isAnnotationShown(lyndsLabel, off)).toBeTrue();
+    });
+
+    it('should hide it whatever the other toggles say', () => {
+      expect(isAnnotationShown(dark, withFilters({ showLyndsNebulae: false, onlyNamed: false, showNebulae: true }))).toBeFalse();
+    });
+
+    it('should not affect stars or custom circles', () => {
+      const star = makeAnnotation({ type: 'Star', label: 'Vega', name: '* alf Lyr', commonName: 'Vega', magnitude: 0 });
+      const circle = makeAnnotation({ source: 'custom', type: undefined, label: 'LDN 1', name: 'LDN 1' });
+
+      expect(isAnnotationShown(star, off)).toBeTrue();
+      expect(isAnnotationShown(circle, off)).toBeTrue();
     });
   });
 });
