@@ -150,7 +150,7 @@ export class App {
       return {
         preset: key,
         label: preset.shortLabel,
-        sizeMb: estimateRecordingSizeMb(bitsPerSecond, this.simService.recordingTargetSeconds()),
+        sizeMb: estimateRecordingSizeMb(bitsPerSecond, this.simService.estimatedClipSeconds()),
         isRecommended: key === DEFAULT_RECORDING_PRESET,
       };
     });

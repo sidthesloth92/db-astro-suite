@@ -792,7 +792,9 @@ describe('SimulationService', () => {
 
       expect(service.isArriveClip()).toBeTrue();
       expect(service.isPassClip()).toBeTrue();
-      expect(service.passSeconds()).toBeCloseTo(planArrive(scene3d.settings()).duration, 6);
+      // The arrival plus its settle, when the photo's stars fade back in (as on the live site).
+      const plan = planArrive(scene3d.settings());
+      expect(service.passSeconds()).toBeCloseTo(plan.duration + plan.hold, 6);
     });
   });
 
@@ -890,6 +892,80 @@ describe('SimulationService', () => {
       service.updateDirection('left');
       expect(service.restartAnimationRequested()).toBeFalse();
     });
+
+    it('should restart the preview timer when switching between a timed clip and a Custom Path', fakeAsync(() => {
+      // Run the service's effects once, as the app does on start-up.
+      TestBed.tick();
+      service.startClipPreview();
+      tick(10000);
+      expect(service.previewElapsedSeconds()).toBe(10);
+
+      service.updateDirection('path');
+      service.setCameraStart();
+      service.updateLiveCamera({ panX: 200, panY: 0, scale: 1 });
+      service.setCameraEnd();
+      service.finalizePath();
+      TestBed.tick();
+      expect(service.previewElapsedSeconds()).toBe(0);
+      // The old 30 s timed end must not cut the path preview short.
+      tick(25000);
+      expect(service.restartAnimationRequested()).toBeFalse();
+
+      service.updateDirection('forward');
+      TestBed.tick();
+      expect(service.previewElapsedSeconds()).toBe(0);
+      tick(30000);
+      // Back to a timed clip: the preview ends at 30 s instead of counting on.
+      expect(service.restartAnimationRequested()).toBeTrue();
+      discardPeriodicTasks();
+    }));
+
+    it('should stop the clip preview while a Custom Path is being framed', fakeAsync(() => {
+      TestBed.tick();
+      service.startClipPreview();
+      service.updateDirection('path');
+      TestBed.tick();
+      expect(service.previewActive()).toBeFalse();
+      service.startClipPreview();
+      expect(service.previewActive()).withContext('no preview while framing').toBeFalse();
+      discardPeriodicTasks();
+    }));
+
+    it('should release a held frame when a Custom Path is set, edited or reset', () => {
+      service.updateDirection('path');
+      service.setCameraStart();
+      service.updateLiveCamera({ panX: 200, panY: 0, scale: 1 });
+      service.setCameraEnd();
+      service.sceneFrozen.set(true);
+      service.finalizePath();
+      expect(service.sceneFrozen()).toBeFalse();
+      service.sceneFrozen.set(true);
+      service.editPath();
+      expect(service.sceneFrozen()).toBeFalse();
+      service.sceneFrozen.set(true);
+      service.resetPath();
+      expect(service.sceneFrozen()).toBeFalse();
+    });
+
+    it('should replay a held clip end when Loop is switched back on', () => {
+      service.setLoopEnabled(false);
+      service.sceneFrozen.set(true);
+      service.setLoopEnabled(true);
+      expect(service.sceneFrozen()).toBeFalse();
+      expect(service.restartAnimationRequested()).toBeTrue();
+    });
+
+    it('should start a running preview again with the default timing after Reset Params', fakeAsync(() => {
+      service.durationEnabled.set(true);
+      service.recordingDurationSeconds.set(60);
+      service.startClipPreview();
+      tick(45000);
+      service.resetControlsToDefaults();
+      expect(service.previewElapsedSeconds()).toBe(0);
+      tick(30000);
+      expect(service.restartAnimationRequested()).toBeTrue();
+      discardPeriodicTasks();
+    }));
 
     it('should estimate a Custom Path clip by its pass and hold, not the 30 s default', () => {
       service.updateDirection('path');

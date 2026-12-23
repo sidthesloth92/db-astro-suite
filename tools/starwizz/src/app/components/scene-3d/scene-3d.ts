@@ -385,12 +385,15 @@ export class Scene3d implements AfterViewInit {
         this.progress = Math.min(1, this.progress + elapsed / plan.duration);
       } else {
         this.heldSeconds += elapsed;
-        if (this.simService.isRecording() || this.simService.previewActive()) {
-          // During a clip the arrival is the whole shot: the service holds it for the chosen
-          // seconds and then ends the clip, so the shot does not start over on its own.
-          this.simService.onPassComplete(false);
-        } else if (this.heldSeconds >= plan.hold) {
-          this.restart();
+        // The arrival includes its settle (when the stars return), as on the live site.
+        if (this.heldSeconds >= plan.hold) {
+          if (this.simService.isRecording() || this.simService.previewActive()) {
+            // During a clip the arrival is the whole shot: the service adds any "Hold at end"
+            // and then ends the clip, so the shot does not start over on its own.
+            this.simService.onPassComplete(false);
+          } else {
+            this.restart();
+          }
         }
       }
       pose = arrivePose(plan, this.progress, this.heldSeconds, settings);

@@ -1,4 +1,13 @@
-import { computed, inject, Injectable, OnDestroy, signal, WritableSignal } from '@angular/core';
+import {
+  computed,
+  effect,
+  inject,
+  Injectable,
+  OnDestroy,
+  signal,
+  untracked,
+  WritableSignal,
+} from '@angular/core';
 import {
   ASSUMED_FPS,
   CONTROLS,
@@ -35,6 +44,7 @@ import {
 import { ShootingStar } from '../models/shooting-star.model';
 import { RecordingPreset } from '../models/recording.model';
 import { RenderMode } from '../models/render-mode.model';
+import { ClipKind } from '../models/clip-kind.model';
 import { planArrive } from '../utils/camera-path.util';
 import { isImageReady } from '../utils/image-ready.util';
 import { RecordingResult } from '../models/recording-result.model';
@@ -365,6 +375,39 @@ export class SimulationService implements OnDestroy {
   isPassClip = computed<boolean>(() => this.isPathClip() || this.isArriveClip());
 
   /**
+   * What the next clip would be: a pass (set Custom Path, Arrive), a timed clip, or nothing yet
+   * because a Custom Path is still being framed.
+   */
+  private readonly clipKind = computed<ClipKind>(() => {
+    if (this.isPassClip()) return 'pass';
+    return this.isPathMode() && !this.is3dMode() ? 'framing' : 'timed';
+  });
+
+  /** {@link clipKind} as of the last check, so the effect below only acts on a change. */
+  private lastClipKind: ClipKind | null = null;
+
+  /**
+   * Effect: keep the clip preview in step with the kind of clip. While a Custom Path is being
+   * framed there is no clip to preview, so the preview (and its timer) stops. Switching between a
+   * pass and a timed clip starts the preview afresh: a pass preview arms no end timer, so a timed
+   * preview carried over from it would count past its length, and the reverse would end mid-pass.
+   */
+  private readonly _clipKindEffect = effect(() => {
+    const kind = this.clipKind();
+    untracked(() => {
+      const previous = this.lastClipKind;
+      this.lastClipKind = kind;
+      if (previous === null || previous === kind || this.recordingState() !== 'idle') return;
+      if (kind === 'framing') {
+        this.stopClipPreview();
+        this.sceneFrozen.set(false);
+      } else if (previous === 'framing' || this.previewActive()) {
+        this.startClipPreview();
+      }
+    });
+  });
+
+  /**
    * Whether the panel shows the pass-style options (no Duration, "Hold at
    * end" instead of a mid-clip freeze). Unlike {@link isPassClip} this is
    * already true while a Custom Path is still being framed.
@@ -374,9 +417,12 @@ export class SimulationService implements OnDestroy {
   );
 
   /** Seconds the camera move of a pass clip takes, before any hold at the end. */
-  passSeconds = computed<number>(() =>
-    this.isArriveClip() ? planArrive(this.scene3d.settings()).duration : this.pathDurationSeconds(),
-  );
+  passSeconds = computed<number>(() => {
+    if (!this.isArriveClip()) return this.pathDurationSeconds();
+    // The arrival plus its settle, when "Stars return at end" fades the photo's stars back in.
+    const plan = planArrive(this.scene3d.settings());
+    return plan.duration + plan.hold;
+  });
 
   /**
    * Whether the current pass will come to rest at its end (a hold at the end
@@ -870,6 +916,7 @@ export class SimulationService implements OnDestroy {
     // Fresh ones respawn with the correct depth + lateral drift.
     this.deactivateShootingStars();
     this.pathFinalized.set(true);
+    this.sceneFrozen.set(false);
     this.playPath();
   }
 
@@ -884,6 +931,7 @@ export class SimulationService implements OnDestroy {
   editPath(): void {
     this.pathFinalized.set(false);
     this.stopPath();
+    this.sceneFrozen.set(false);
   }
 
   /**
@@ -903,6 +951,7 @@ export class SimulationService implements OnDestroy {
   /** Clears all path state, zeroes the star motion, and recentres the live framing. */
   resetPath(): void {
     this.stopPath();
+    this.sceneFrozen.set(false);
     this.pathFinalized.set(false);
     this.cameraStart.set(null);
     this.cameraEnd.set(null);
@@ -928,6 +977,10 @@ export class SimulationService implements OnDestroy {
     // travelDirection.set would leave the stars streaming the old way).
     this.resetPath();
     this.updateDirection('forward');
+    // A running preview was armed with the old timing options: start it again with the defaults.
+    if (this.previewActive() && this.recordingState() === 'idle') {
+      this.startClipPreview();
+    }
   }
 
   /** Restores Loop, Duration and Freeze frame to their defaults, releasing any held frame. */
@@ -1571,6 +1624,11 @@ export class SimulationService implements OnDestroy {
     if (this.isRecording()) {
       return;
     }
+    // Nothing to preview while a Custom Path is still being framed.
+    if (this.clipKind() === 'framing') {
+      this.stopClipPreview();
+      return;
+    }
     this.stopClipPreview();
     this.sceneFrozen.set(false);
     this.passCompleteHandled = false;
@@ -1636,6 +1694,10 @@ export class SimulationService implements OnDestroy {
   setLoopEnabled(on: boolean): void {
     this.loopEnabled.set(on);
     if (on) {
+      // A held clip end replays from its start, so a Custom Path stopped at B moves again.
+      if (this.sceneFrozen() && this.recordingState() === 'idle') {
+        this.restartAnimationRequested.set(true);
+      }
       this.sceneFrozen.set(false);
     }
   }
