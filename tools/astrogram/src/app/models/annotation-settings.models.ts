@@ -60,7 +60,7 @@ export interface GlobalAnnotationSettings {
    * `AnnotationStyleColorsService`); `'#00f3ff'` only when its token cannot be read.
    */
   color: string;
-  /** Circle border thickness in px. Default 2. */
+  /** Circle border thickness in px. Default 3. */
   thickness: number;
   /** Circle opacity (0.0–1.0). Default 0.85. */
   circleOpacity: number;
@@ -103,7 +103,7 @@ export interface GlobalAnnotationSettings {
 
 export const DEFAULT_GLOBAL_ANNOTATION_SETTINGS: GlobalAnnotationSettings = {
   color: '#00f3ff',
-  thickness: 2,
+  thickness: 3,
   circleOpacity: 0.85,
   labelColor: '#00f3ff',
   fontSize: 1,
