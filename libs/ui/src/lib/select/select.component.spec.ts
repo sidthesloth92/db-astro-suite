@@ -63,4 +63,46 @@ describe('SelectComponent', () => {
     fixture.detectChanges();
     expect(select().disabled).toBeTrue();
   });
+
+  describe('accessible name', () => {
+    it('should leave the native select without an aria-label by default', () => {
+      expect(select().hasAttribute('aria-label')).toBeFalse();
+    });
+
+    it('should name the native select with the ariaLabel it is given', () => {
+      fixture.componentRef.setInput('ariaLabel', 'Label style');
+      fixture.detectChanges();
+
+      expect(select().getAttribute('aria-label')).toBe('Label style');
+    });
+
+    it('should name a select that has no visible label', () => {
+      fixture.componentRef.setInput('label', '');
+      fixture.componentRef.setInput('ariaLabel', 'Label style');
+      fixture.detectChanges();
+
+      expect(host().querySelector('.label')).toBeNull();
+      expect(select().getAttribute('aria-label')).toBe('Label style');
+    });
+
+    it('should follow the ariaLabel when it changes', () => {
+      fixture.componentRef.setInput('ariaLabel', 'Label style');
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('ariaLabel', 'Field of view');
+      fixture.detectChanges();
+
+      expect(select().getAttribute('aria-label')).toBe('Field of view');
+    });
+
+    it('should remove the attribute again, rather than leave it empty, when the ariaLabel is cleared', () => {
+      fixture.componentRef.setInput('ariaLabel', 'Label style');
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('ariaLabel', '');
+      fixture.detectChanges();
+
+      expect(select().hasAttribute('aria-label')).toBeFalse();
+    });
+  });
 });
