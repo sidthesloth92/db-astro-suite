@@ -46,15 +46,17 @@ keeps the runbook provider-agnostic (only the IP changes between hosts).
 meets these requirements:
 
 - **OS:** Ubuntu 24.04 LTS
-- **Size:** ≥ 2 vCPU / 4 GB RAM / ~40 GB disk. **4 vCPU / 8 GB recommended** — plate solving is
-  CPU-bound and the catalog build wants headroom.
+- **Size:** ≥ 2 vCPU / 4 GB RAM / ~40 GB disk. **4 vCPU / 8 GB / 80 GB recommended**: plate solving is
+  CPU-bound, the catalog build wants headroom (it peaks near 2.5 GB of memory), and a later catalog
+  upgrade keeps the old and the new file side by side.
 - **Access:** root login via your SSH **public key** (add it during creation).
 - **Firewall / inbound:** allow **TCP 22** (SSH) and **TCP 80** (HTTP). **Do not open 443** — Cloudflare
   terminates TLS and forwards plain HTTP to port 80.
 
 **Why:** the app is a Docker container reachable over SSH, so the provider is interchangeable. The
-disk budget matters because the astrometry indexes (~1 GB) plus the catalog (~8 GB incl. Gaia + R-tree)
-plus the image and uploads land on this disk (~13–18 GB total). Port 443 stays closed because the box
+disk budget matters because the astrometry indexes (~1 GB) plus the catalog (~12.5 GB incl. Gaia + R-tree)
+plus its download cache (~2.3 GB) plus the image and uploads land on this disk (~18–22 GB total), and
+upgrading the catalog later needs room for a second copy (~12.5 GB more). Port 443 stays closed because the box
 never sees TLS — that is Cloudflare's job (step 8).
 
 ---
@@ -153,11 +155,28 @@ solves, just without object-catalog labels — because the catalog doesn't exist
 the API to pick it up.
 
 ```bash
-/opt/astrosolve/scripts/rebuild-catalog.sh     # detached, resumable — full build ~20–40 min (Gaia dominates)
+# 1. the one source the build cannot download: GLADE+ (gladep.dat.gz, 1.9 GB)
+mkdir -p /opt/astrosolve/data/local-catalog/cache/glade
+#    copy the file into that folder from a machine that has it, for example from your Mac:
+#    rsync -avP -e "ssh -i $SSH_KEY" gladep.dat.gz deploy@$SERVER_IP:/opt/astrosolve/data/local-catalog/cache/glade/
+
+# 2. the build
+/opt/astrosolve/scripts/rebuild-catalog.sh     # detached and resumable: allow a few hours for a full build
 docker logs -f catalog-build                   # watch; safe to Ctrl-C / disconnect — the build keeps running
-# once it prints "R-tree spatial index built (...)":
+# once it prints "Database Ready":
 docker restart astrosolve
 ```
+
+**The GLADE+ file.** Every other source is downloaded by the build. GLADE+ is read from the cache
+folder above. Without it the build still loads everything else, reports GLADE+ as not loaded and exits
+non-zero; put the file in place and run the script again to add it (loaded sources are skipped). The
+build prints a download address for the file, but that mirror is not always reachable, so keep your
+own copy.
+
+**Faster alternative: copy a finished catalog.** If another machine already holds a built catalog
+(about 12.5 GB), copy it to `/opt/astrosolve/data/local-catalog/celestial.sqlite` instead of building,
+then `docker restart astrosolve`. See *Rolling out a release that changes the catalog* in the server
+README for the commands.
 
 **Why the order matters:** `rebuild-catalog.sh` runs the build **inside the astrosolve image**, so it
 **cannot** run before the first deploy — with no image on the box it hard-exits with *"No astrosolve
@@ -199,7 +218,7 @@ Then run a real solve of a known field (e.g. M31) from your frontend and confirm
 **with** catalog object labels.
 
 **Why:** the `curl` proves Cloudflare → origin → app works end-to-end; the `du`/`ls` prove the index
-(~1 GB) and catalog (~8 GB) are present; the real solve proves the catalog is actually queryable, not
+(~1 GB) and catalog (~12.5 GB) are present; the real solve proves the catalog is actually queryable, not
 just present on disk.
 
 ---
@@ -246,6 +265,11 @@ docker logs -f astrosolve
 
 **Refresh the catalog later** — re-run `rebuild-catalog.sh` (resumable; skips already-loaded sources),
 then `docker restart astrosolve`. *Why:* picks up new/changed catalog sources without a full re-download.
+
+**After a release that changes the catalog:** a deploy never updates the catalog. Deploy the release
+first (the new API works with the old catalog), then bring the catalog up to date once: upload a file
+built elsewhere and swap it in, or build on the server. The steps, with a rollback, are in the server
+README under *Rolling out a release that changes the catalog*.
 
 **Full teardown (DESTRUCTIVE):**
 ```bash

@@ -17,14 +17,14 @@ data pieces, two are regenerable and one is not:
 | Data | Regenerable? | If you don't copy it |
 | --- | --- | --- |
 | `data/astrometry/` (index) | ✅ re-downloadable | ~15–30 min re-download |
-| `data/local-catalog/celestial.sqlite` (catalog) | ✅ rebuildable | ~20–40 min rebuild (Gaia dominates) |
+| `data/local-catalog/celestial.sqlite` (catalog) | ✅ rebuildable | a rebuild of a few hours, which also needs the GLADE+ file |
 | **`data/astrosolve.sqlite` (access keys + analytics)** | ❌ **NOT regenerable** | **every access key stops working; all analytics history is lost** |
 
 That last row is the whole point. `astrosolve.sqlite` holds the **SHA-256 hashes** of your users' API
 keys and the `solve_events` history. A from-scratch server starts it empty, so **every caller would be
 locked out** until you issued new keys *and* each user updated their stored key. Copying the file
-preserves auth and history intact. Copying the catalog too is a nice bonus (skips the 20–40 min
-rebuild) — but preserving the keys is the reason this doc exists.
+preserves auth and history intact. Copying the catalog too is a nice bonus (skips a rebuild of a few
+hours), but preserving the keys is the reason this doc exists.
 
 **Strategy:** build the new box fully and verify it **while the old box keeps serving traffic**. Only
 flip DNS once the new box is proven. That gives a clean, near-zero-downtime cutover with an easy
@@ -99,7 +99,7 @@ keys DB.
 
 ## 3. Copy the catalog + keys from the old box to the new box
 
-**What:** transfer the two data files that matter: the 8.3 GB catalog (to skip the rebuild) and the
+**What:** transfer the two data files that matter: the catalog of about 12.5 GB (to skip the rebuild) and the
 40 KB keys/analytics DB (to preserve auth + history). Pick **one** transfer method.
 
 ### Method A — box-to-box (faster; recommended)
@@ -132,7 +132,7 @@ docker start astrosolve
 ```
 
 ### Method B — through your Mac (simpler; no agent forwarding)
-Pulls each file to your Mac, then pushes it up. Needs ~8.3 GB free locally.
+Pulls each file to your Mac, then pushes it up. Needs ~12.5 GB free locally.
 
 ```bash
 # all from your Mac:
@@ -146,7 +146,11 @@ rsync -avP -e "ssh -i $SSH_KEY" /tmp/astrosolve.sqlite deploy@$NEW_IP:/opt/astro
 is *written* on every solve, so Method A stops the container briefly for a clean snapshot (a few seconds
 of old-box downtime — fine, since Cloudflare still points at it and traffic is light). Method A is faster
 because the bytes go box-to-box over the provider's backbone; Method B routes them through your Mac
-(~2× the transfer). The ~8.3 GB transferred is negligible against a typical monthly traffic allowance.
+(~2× the transfer). The ~12.5 GB transferred is negligible against a typical monthly traffic allowance.
+
+If the old box has a download cache (`data/local-catalog/cache/`, about 2.3 GB), copy it the same way.
+It holds the GLADE+ file, the one catalog source a build cannot download by itself, so the new box can
+rebuild or upgrade its catalog later.
 
 ### Verify the copy actually landed (do NOT skip — this is where migrations silently fail)
 

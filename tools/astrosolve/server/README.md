@@ -189,10 +189,26 @@ server, and until this build finishes the API serves **catalog-less** (it runs,
 just without catalog labels):
 
 ```bash
-/opt/astrosolve/scripts/rebuild-catalog.sh   # full download, ~20–40 min (Gaia dominates)
+# once, before the first build: the one source the build cannot download (see below)
+mkdir -p /opt/astrosolve/data/local-catalog/cache/glade
+# ...copy gladep.dat.gz (1.9 GB) into that folder...
+
+/opt/astrosolve/scripts/rebuild-catalog.sh   # full download: allow a few hours (Gaia, HyperLEDA and GLADE+ dominate)
 docker logs -f catalog-build                 # watch; safe to Ctrl-C / disconnect — the build keeps running
-docker restart astrosolve                    # after "R-tree spatial index built (...)" — API picks up the catalog
+docker restart astrosolve                    # after "Database Ready": the API picks up the catalog
 ```
+
+**The GLADE+ file.** Every source is downloaded by the build except GLADE+
+(`gladep.dat.gz`, 1.9 GB), which is read from
+`data/local-catalog/cache/glade/gladep.dat.gz`. Copy it there from a machine
+that already has it (the cache of any earlier build), or download it from the
+address the build prints when the file is missing. That address is a VizieR
+mirror and is not always reachable, so **keep a copy of the file**. A build
+without it still loads every other source, reports GLADE+ as not loaded and
+exits non-zero; put the file in place and run the build again to add it.
+
+A finished catalog is about **12.5 GB** (58 million objects) and its download
+cache about 2.3 GB.
 
 ### Refresh (resumable — the gentle, common case)
 
@@ -236,6 +252,83 @@ LOCAL_CATALOG_DB=/path/to/celestial.next.sqlite npm run init-local-catalog-db
 The build exits non-zero and names the source when one could not be loaded
 (every mirror down, or fewer rows than its minimum). VizieR and SIMBAD requests
 fall back from the CDS Strasbourg hosts to the CfA mirrors.
+
+### Rolling out a release that changes the catalog
+
+A release can change what the catalog holds (new sources, new columns, new
+names). **A deploy never applies that**: it only swaps the API container, so
+the catalog has to be brought up to date by hand, once, after the deploy.
+
+**Order: code first, catalog second.** The API reads a catalog built by an
+older release without trouble (new columns and indexes are detected when it
+starts), so deploy the release as usual, then update the catalog. Until you
+do, the site keeps working and shows the old data.
+
+There are three ways to update it. The first is the safest.
+
+**A. Upload a catalog built elsewhere (recommended).** Build and test the
+catalog on another machine (see *Upgrading an existing catalog in place*),
+then copy the finished file next to the live one and swap them. Nothing on
+the server depends on outside services, and the API is down for the few
+seconds of the restart.
+
+```bash
+# on the machine that holds the finished file (the build must have ended:
+# no -journal or -wal file beside it). SERVER_IP, SSH_KEY as in SERVER-SETUP.md.
+rsync -avP -e "ssh -i $SSH_KEY" /path/to/finished/celestial.sqlite \
+  deploy@$SERVER_IP:/opt/astrosolve/data/local-catalog/celestial.next.sqlite
+
+# recommended: the download cache too (2.3 GB), so the server can build later
+# without fetching anything again. It holds the GLADE+ file. Run this from
+# tools/astrosolve/server of the checkout the catalog was built in.
+rsync -avP -e "ssh -i $SSH_KEY" data/local-catalog/cache/ \
+  deploy@$SERVER_IP:/opt/astrosolve/data/local-catalog/cache/
+
+# on the server, as the deploy user
+cd /opt/astrosolve/data/local-catalog
+ls -lh celestial.next.sqlite                     # same size as the file you sent
+mv celestial.sqlite celestial.prev.sqlite        # keep the old one for a rollback
+mv celestial.next.sqlite celestial.sqlite
+docker restart astrosolve
+```
+
+Then solve a known field from the app and check its labels. To roll back,
+swap the two files again and restart:
+
+```bash
+cd /opt/astrosolve/data/local-catalog
+mv celestial.sqlite celestial.next.sqlite
+mv celestial.prev.sqlite celestial.sqlite
+docker restart astrosolve
+```
+
+Once the new catalog is confirmed, delete `celestial.prev.sqlite` to free its
+space. The server needs room for both files during the swap: about 25 GB free.
+
+**B. Build on a copy, on the server.** The same upgrade, run on the server
+without touching the file the API is reading. It needs the GLADE+ file in the
+cache (see *First-time build*) and the outside catalog services to be up.
+
+```bash
+cd /opt/astrosolve/data/local-catalog
+cp celestial.sqlite celestial.next.sqlite
+docker rm -f catalog-build 2>/dev/null || true
+docker run -d --name catalog-build \
+  -e LOCAL_CATALOG_DB=/usr/src/app/data/local-catalog/celestial.next.sqlite \
+  -v /opt/astrosolve/data/local-catalog:/usr/src/app/data/local-catalog \
+  "$(docker images --format '{{.Repository}}:{{.Tag}}' | grep astrosolve | head -1)" \
+  npm run init-local-catalog-db
+docker logs -f catalog-build        # first lines name the database it writes to
+```
+
+When it prints `Database Ready` and no source is reported as not loaded, swap
+the files and restart as in A. If a source failed, fix its cause and run the
+same command again: loaded sources are skipped.
+
+**C. Build in place.** `rebuild-catalog.sh` upgrades the live file. It is the
+least work, but the API reads that file while it changes: stop the API first
+(`docker stop astrosolve`, start it again after the build) or accept failed
+catalog lookups until the build ends. There is no old file to roll back to.
 
 ### Full rebuild from scratch (`--rebuild`)
 
