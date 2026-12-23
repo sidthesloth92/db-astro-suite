@@ -127,7 +127,9 @@ export const CATALOG_SOURCE_MIN_ROWS = Object.freeze({
   [CATALOG_SOURCE_KEYS.planetaryNebulae]: 1_000,
   // Counted in clusters read from the table.
   [CATALOG_SOURCE_KEYS.clusterMagnitudes]: 600,
-  // Counted in rows whose name changed (about 1,100 on the full catalogue).
+  // Counted in rows that carry a name of the list after the step (about 1,100
+  // on the full catalogue), whether or not this run changed them, so running
+  // the step again on a named catalogue passes too.
   [CATALOG_SOURCE_KEYS.commonNames]: 800,
 });
 
@@ -622,8 +624,9 @@ export const COMMON_NAME_SOURCE = Object.freeze({
   /**
    * Catalogues whose rows may take a name. Stars are left out (they have
    * their own name list), and so are the deep surveys without classical
-   * designations (GLADE+, Milliquas). Messier rows are not matched against
-   * the list: they follow the NGC/IC row they were copied from.
+   * designations (GLADE+, Milliquas). Messier rows are matched as well (the
+   * list names a few objects by their Messier number only) and then follow
+   * the NGC/IC row they were copied from.
    */
   catalogs: Object.freeze([
     "NGC/IC",
@@ -639,6 +642,28 @@ export const COMMON_NAME_SOURCE = Object.freeze({
     "HCG",
     "vdB",
     "PN",
+  ]),
+  /**
+   * Progress keys of every source whose rows the step names. All of them
+   * must be loaded first: a source that failed its download is retried on
+   * the next run, and the names step must not be recorded as done before its
+   * rows exist, or they would stay unnamed for good.
+   */
+  requires: Object.freeze([
+    "sh2",
+    "nebula_lbn",
+    "nebula_ldn",
+    "nebula_barnard",
+    "clusters",
+    CATALOG_SOURCE_KEYS.hyperLeda,
+    CATALOG_SOURCE_KEYS.globulars,
+    CATALOG_SOURCE_KEYS.abell,
+    CATALOG_SOURCE_KEYS.messierComplete,
+    CATALOG_SOURCE_KEYS.openNgcFill,
+    CATALOG_SOURCE_KEYS.vdb,
+    CATALOG_SOURCE_KEYS.hickson,
+    CATALOG_SOURCE_KEYS.arp,
+    CATALOG_SOURCE_KEYS.planetaryNebulae,
   ]),
   /**
    * Type codes of a single galaxy, lower-cased. Only these rows are refused

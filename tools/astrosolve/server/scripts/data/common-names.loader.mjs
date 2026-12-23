@@ -43,7 +43,7 @@ import { readOpenNgc } from "./openngc-fill.loader.mjs";
 /**
  * @typedef {Object} CommonNameOptions
  * @property {string} cacheDir - Absolute path of the download cache
- * @property {number} [minRows] - Fewest renamed rows to accept (defaults to the source's constant)
+ * @property {number} [minRows] - Fewest named rows to accept (defaults to the source's constant)
  * @property {boolean} [rebuild] - Overrides the builder's rebuild setting
  * @property {() => Promise<string>} [download] - Fetches the list (defaults to the Stellarium repository)
  */
@@ -116,13 +116,15 @@ function openNgcNamesByKey(records) {
  * @param {Database} db
  * @param {readonly NamedDesignation[]} entries
  * @param {ReadonlyMap<string, string>} openNgcNames - Result of {@link openNgcNamesByKey}
- * @returns {number} Rows changed
+ * @returns {{ named: number, changed: number }} Rows that carry a name of the list after the
+ *   step, and how many of all rows this run changed
  */
 function nameListedRows(db, entries, openNgcNames) {
   const byKey = new Map(entries.map((entry) => [commonNameKey(entry.designation), entry]));
   const catalogs = [...COMMON_NAME_SOURCE.catalogs, MESSIER_CATALOG];
   const placeholders = catalogs.map(() => "?").join(",");
   const changes = [];
+  let named = 0;
   for (const row of db
     .prepare(
       `SELECT id, catalog, name, altName, commonName, type FROM objects WHERE catalog IN (${placeholders})`,
@@ -134,11 +136,12 @@ function nameListedRows(db, entries, openNgcNames) {
     const entry = byKey.get(ownKey) ?? (row.altName ? byKey.get(commonNameKey(row.altName)) : undefined);
     const merged = entry === undefined ? null : mergeCommonNames(namesForRow(entry.names, row.type), base);
     const value = merged ?? base;
+    if (entry !== undefined && value !== "") named++;
     if (value !== stored) changes.push([value === "" ? null : value, row.id]);
   }
   const update = db.prepare("UPDATE objects SET commonName = ? WHERE id = ?");
   for (const change of changes) update.run(...change);
-  return changes.length;
+  return { named, changed: changes.length };
 }
 
 /**
@@ -203,7 +206,8 @@ function nameRegionsAfterTheirNebula(db) {
 
 /**
  * Puts popular names on the deep-sky rows as one atomic step; the count it
- * records is the number of rows whose name changed.
+ * records is the number of rows that carry a name of the list afterwards
+ * (the same on a first run and on a repeat).
  *
  * @param {Database} db
  * @param {CommonNameOptions} options
@@ -216,7 +220,7 @@ export function loadCommonNames(db, { cacheDir, minRows, rebuild, download = dow
     minRows,
     rebuild,
     keepsStarIndex: true,
-    requires: [CATALOG_SOURCE_KEYS.openNgcFill],
+    requires: COMMON_NAME_SOURCE.requires,
     prepare: async () => ({
       entries: await readNameList(cacheDir, download),
       openNgcNames: openNgcNamesByKey(await readOpenNgc(cacheDir)),
@@ -226,10 +230,11 @@ export function loadCommonNames(db, { cacheDir, minRows, rebuild, download = dow
       const messier = alignMessierRows(db);
       const regions = nameRegionsAfterTheirNebula(db);
       console.log(
-        `  popular names: ${entries.length} designations read; ${listed} rows named from the list, ` +
-          `${messier} Messier rows aligned with their NGC/IC row, ${regions} Sharpless regions named after their nebula.`,
+        `  popular names: ${entries.length} designations read; ${listed.named} rows carry a name of the list ` +
+          `(${listed.changed} rows changed), ${messier} Messier rows aligned with their NGC/IC row, ` +
+          `${regions} Sharpless regions named after their nebula.`,
       );
-      return listed + messier + regions;
+      return listed.named;
     },
   });
 }

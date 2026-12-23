@@ -119,7 +119,7 @@ export function detectSources(picture) {
  * @param {GreyPicture} picture
  * @param {number} x - Integer column of the centre
  * @param {number} y - Integer row of the centre
- * @param {Float32Array} scratch - Buffer for the sky pixels (any length; grown when needed)
+ * @param {Float32Array} scratch - Buffer for the sky pixels, at least (2 x SKY_OUTER_PX + 1) squared long
  * @returns {SourceSize | null} Null when too little sky is left around the source
  */
 export function measureSourceSize(picture, x, y, scratch) {

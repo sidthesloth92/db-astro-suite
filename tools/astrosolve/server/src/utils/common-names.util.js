@@ -10,7 +10,6 @@ import { classifyType } from "./object-classifier.util.js";
 /**
  * @typedef {Object} NamedDesignation
  * @property {string} designation - Designation in the local catalogue's form ("IC 1805", "Sh2 199")
- * @property {string} prefix - The list's catalogue prefix of the entry ("IC", "SH2")
  * @property {string[]} names - Its popular names, the most cited one first
  */
 
@@ -27,7 +26,9 @@ import { classifyType } from "./object-classifier.util.js";
 
 // One data line: a 5 character catalogue prefix, the id within that catalogue,
 // then the translatable name `_("…")` and an optional `# sources` comment.
-const NAME_LINE = /^(.{5})(.*?)\s*_\("(.+)"\)\s*(?:#(.*))?$/;
+// The name stops at the first `")`, so a comment that quotes something in the
+// same way is not read as part of it.
+const NAME_LINE = /^(.{5})(.*?)\s*_\("(.+?)"\)\s*(?:#(.*))?$/;
 
 /**
  * Number of sources a line cites for its name (the comma-separated keys of
@@ -57,22 +58,20 @@ export function parseCommonNames(text) {
     if (line.startsWith("#")) continue;
     const match = NAME_LINE.exec(line);
     if (match === null) continue;
-    const prefix = match[1].trim();
-    const start = COMMON_NAME_SOURCE.designationPrefixes[prefix];
+    const start = COMMON_NAME_SOURCE.designationPrefixes[match[1].trim()];
     const id = match[2].trim();
     const name = match[3].trim();
     if (start === undefined || id === "" || name === "" || name.includes(",")) continue;
     const designation = `${start}${id}`;
-    const entry = byDesignation.get(designation) ?? { designation, prefix, cited: [] };
+    const entry = byDesignation.get(designation) ?? { designation, cited: [] };
     const repeated = entry.cited.find((other) => other.name.toLowerCase() === name.toLowerCase());
     // The list sometimes gives one name on two lines with different sources.
     if (repeated) repeated.citations += citationCount(match[4]);
     else entry.cited.push({ name, citations: citationCount(match[4]) });
     byDesignation.set(designation, entry);
   }
-  return [...byDesignation.values()].map(({ designation, prefix, cited }) => ({
+  return [...byDesignation.values()].map(({ designation, cited }) => ({
     designation,
-    prefix,
     // Array.prototype.sort is stable, so equally cited names keep the file's order.
     names: [...cited].sort((a, b) => b.citations - a.citations).map((entry) => entry.name),
   }));
@@ -183,7 +182,9 @@ export function inheritedRegionName(region, donors) {
   const cosDec = Math.cos((region.dec * Math.PI) / 180);
   const names = new Set();
   for (const donor of donors) {
-    const separationArcmin = Math.hypot((donor.ra - region.ra) * cosDec, donor.dec - region.dec) * 60;
+    // The shorter way round in right ascension: 359.9 and 0.1 degrees are 0.2 apart.
+    const raDifference = ((donor.ra - region.ra + 540) % 360) - 180;
+    const separationArcmin = Math.hypot(raDifference * cosDec, donor.dec - region.dec) * 60;
     if (separationArcmin > (centreFraction * size) / 2) continue;
     if ((donor.sizeArcmin ?? 0) < minSizeRatio * size) continue;
     names.add(donor.name);
