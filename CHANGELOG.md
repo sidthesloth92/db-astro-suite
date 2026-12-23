@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.46.0](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.45.0...db-astro-suite-v1.46.0) (2026-12-23)
+
+
+### Features
+
+* **astrogram:** find and label far more objects, with a deeper catalogue, popular names, label styles and labels that keep apart ([#171](https://github.com/sidthesloth92/db-astro-suite/issues/171)) ([ace994c](https://github.com/sidthesloth92/db-astro-suite/commit/ace994c954fa076e9a477eb7f380df96528549fe))
+
 ## [1.45.0](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.44.0...db-astro-suite-v1.45.0) (2026-12-23)
 
 
