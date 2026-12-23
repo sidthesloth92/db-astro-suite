@@ -1,0 +1,482 @@
+{
+  "code": "SOLVE_SUCCESS",
+  "message": "Plate solve completed successfully.",
+  "details": {
+    "metadata": {
+      "ra": 56.66806333340365,
+      "dec": 68.12752101595919,
+      "scale": 0.0007663463597312838,
+      "wcs": "CRVAL1  = 57.597004899892255\nCRVAL2  = 68.1248608295096\nCRPIX1  = 766.1066318902971\nCRPIX2  = 451.7335419147818\nCD1_1   = 0.00009085944816494297\nCD1_2   = -0.0007610820307128793\nCD2_1   = 0.0007608153556767584\nCD2_2   = 0.00009073186491751403\nIMAGEW  = 1440\nIMAGEH  = 1802\nCTYPE1  = 'RA---TAN'\nCTYPE2  = 'DEC--TAN'",
+      "radius_searched": 0.8838605166670627
+    },
+    "objects": [
+      {
+        "name": "PGC 166074",
+        "type": "G",
+        "ra": 55.510417,
+        "dec": 68.207222,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166074",
+        "commonName": null,
+        "sizeArcmin": 0.7762471166286917,
+        "aliases": [
+          {
+            "name": "PGC 166074",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 2719866",
+        "type": "G",
+        "ra": 55.70375,
+        "dec": 68.537222,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 2719866",
+        "commonName": null,
+        "sizeArcmin": 0.4570881896148751,
+        "aliases": [
+          {
+            "name": "PGC 2719866",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 166861",
+        "type": "G",
+        "ra": 55.813333,
+        "dec": 68.261111,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166861",
+        "commonName": null,
+        "sizeArcmin": 2.187761623949553,
+        "aliases": [
+          {
+            "name": "PGC 166861",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 13693",
+        "type": "G",
+        "ra": 55.940833,
+        "dec": 68.301389,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 13693",
+        "commonName": null,
+        "sizeArcmin": 1.3182567385564075,
+        "aliases": [
+          {
+            "name": "PGC 13693",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 166478",
+        "type": "G",
+        "ra": 56.876667,
+        "dec": 68.926944,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166478",
+        "commonName": null,
+        "sizeArcmin": 0.6918309709189364,
+        "aliases": [
+          {
+            "name": "PGC 166478",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 165371",
+        "type": "G",
+        "ra": 55.695417,
+        "dec": 68.0675,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 165371",
+        "commonName": null,
+        "sizeArcmin": 0.4466835921509632,
+        "aliases": [
+          {
+            "name": "PGC 165371",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 166076",
+        "type": "G",
+        "ra": 55.691805,
+        "dec": 68.06967,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166076",
+        "commonName": null,
+        "sizeArcmin": 0.30902954325135906,
+        "aliases": [
+          {
+            "name": "PGC 166076",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 2706070",
+        "type": "G",
+        "ra": 56.255417,
+        "dec": 67.789444,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 2706070",
+        "commonName": null,
+        "sizeArcmin": 0.34673685045253166,
+        "aliases": [
+          {
+            "name": "PGC 2706070",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 166077",
+        "type": "G",
+        "ra": 56.307083,
+        "dec": 67.866111,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166077",
+        "commonName": null,
+        "sizeArcmin": 1.9498445997580454,
+        "aliases": [
+          {
+            "name": "PGC 166077",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "IC 342",
+        "type": "G",
+        "ra": 56.702083333333334,
+        "dec": 68.09636111111111,
+        "magnitude": 9.68,
+        "source": "local",
+        "catalog": "NGC/IC",
+        "entryId": "IC0342",
+        "commonName": null,
+        "sizeArcmin": 19.77,
+        "aliases": [
+          {
+            "name": "IC 342",
+            "type": "G",
+            "magnitude": 9.68,
+            "source": "local",
+            "catalog": "NGC/IC"
+          },
+          {
+            "name": "PGC 13826",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": 10697916.799999999
+      },
+      {
+        "name": "PGC 166078",
+        "type": "G",
+        "ra": 56.89625,
+        "dec": 67.668056,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166078",
+        "commonName": null,
+        "sizeArcmin": 0.7762471166286917,
+        "aliases": [
+          {
+            "name": "PGC 166078",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 166480",
+        "type": "G",
+        "ra": 57.320833,
+        "dec": 68.049444,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166480",
+        "commonName": null,
+        "sizeArcmin": 0.6918309709189364,
+        "aliases": [
+          {
+            "name": "PGC 166480",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "HD 23662",
+        "type": "Star",
+        "ra": 57.924065173,
+        "dec": 68.5074856557,
+        "magnitude": 6.31,
+        "source": "local",
+        "catalog": "HIP",
+        "entryId": "HD 23662",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "HD 23662",
+            "type": "Star",
+            "magnitude": 6.31,
+            "source": "local",
+            "catalog": "HIP"
+          },
+          {
+            "name": "Gaia DR3 493606886093407616",
+            "type": "Star",
+            "magnitude": 6.2906623,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 821.5516372795969
+      },
+      {
+        "name": "HD 23818",
+        "type": "Star",
+        "ra": 58.1475926992,
+        "dec": 67.5566428969,
+        "magnitude": 7.39,
+        "source": "local",
+        "catalog": "HIP",
+        "entryId": "HD 23818",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "HD 23818",
+            "type": "Star",
+            "magnitude": 7.39,
+            "source": "local",
+            "catalog": "HIP"
+          },
+          {
+            "name": "Gaia DR3 493305516828293120",
+            "type": "Star",
+            "magnitude": 7.3247666,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 789.7239709443099
+      },
+      {
+        "name": "HD 22086",
+        "type": "Star",
+        "ra": 54.4965376315,
+        "dec": 67.9945577183,
+        "magnitude": 8.17,
+        "source": "local",
+        "catalog": "HIP",
+        "entryId": "HD 22086",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "HD 22086",
+            "type": "Star",
+            "magnitude": 8.17,
+            "source": "local",
+            "catalog": "HIP"
+          },
+          {
+            "name": "Gaia DR3 493520746228522752",
+            "type": "Star",
+            "magnitude": 7.889203,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1716.6105263157897
+      },
+      {
+        "name": "HD 22829",
+        "type": "Star",
+        "ra": 56.2110259079,
+        "dec": 68.8206930496,
+        "magnitude": 8.3,
+        "source": "local",
+        "catalog": "HIP",
+        "entryId": "HD 22829",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "HD 22829",
+            "type": "Star",
+            "magnitude": 8.3,
+            "source": "local",
+            "catalog": "HIP"
+          },
+          {
+            "name": "Gaia DR3 494413171713466240",
+            "type": "Star",
+            "magnitude": 7.836962,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1716.6105263157897
+      },
+      {
+        "name": "HD 23189",
+        "type": "Star",
+        "ra": 57.004321741,
+        "dec": 68.6728696478,
+        "magnitude": 9.17,
+        "source": "local",
+        "catalog": "HIP",
+        "entryId": "HD 23189",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "HD 23189",
+            "type": "Star",
+            "magnitude": 9.17,
+            "source": "local",
+            "catalog": "HIP"
+          },
+          {
+            "name": "Gaia DR3 493650660400463488",
+            "type": "Star",
+            "magnitude": 8.772154,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 56.693203545976004
+      }
+    ]
+  }
+}

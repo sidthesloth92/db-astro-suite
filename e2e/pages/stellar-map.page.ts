@@ -58,6 +58,64 @@ export type AnnotationTypePlural =
   | "quasars";
 
 /**
+ * Sections of the Annotation filters panel, by their visible title, in the
+ * order the panel lists them from top to bottom.
+ */
+export type AnnotationFilterSection =
+  | "Display"
+  | "Stars"
+  | "Catalogs"
+  | "Object types";
+
+const ANNOTATION_FILTER_SECTIONS: readonly AnnotationFilterSection[] = [
+  "Display",
+  "Stars",
+  "Catalogs",
+  "Object types",
+];
+
+/**
+ * Label styles of the Annotation style panel, by the value of their option
+ * in the "Label style" select.
+ */
+export type AnnotationLabelStyle =
+  | "minimal"
+  | "atlas"
+  | "callout"
+  | "signal"
+  | "tag";
+
+/**
+ * The one-line description the Annotation style panel shows under the
+ * "Label style" select for the style in use. It is redrawn together with the
+ * map, so seeing it means the labels are drawn in that style.
+ */
+const LABEL_STYLE_DESCRIPTIONS: Readonly<Record<AnnotationLabelStyle, string>> =
+  {
+    minimal: "Thin ring, plain text",
+    atlas: "Star-chart symbols, serif names",
+    callout: "Leader line, name on a shelf",
+    signal: "Corner brackets, data card",
+    tag: "Solid colour pill, one line",
+  };
+
+/** A rectangle on the page, in CSS pixels, as `Locator.boundingBox()` reports it. */
+export interface PageRectangle {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The two colours of the Annotation style panel, as `rgb(r, g, b)` strings. */
+export interface AnnotationStyleColors {
+  /** The "Circle color" picker. */
+  circle: string;
+  /** The "Label color" picker. */
+  label: string;
+}
+
+/**
  * Upload limits served by the mocked `GET /api/v1/limits`. Same shape and
  * values as the Astrosolve server defaults, so the pre-upload validation
  * behaves exactly as it does against a real backend.
@@ -243,6 +301,45 @@ export class StellarMapPage {
   }
 
   /**
+   * The astronomical kind (`data-kind`) of the object whose label reads
+   * `name`, for example "nebula" or "open-cluster".
+   */
+  async getAnnotationKind(name: string): Promise<string | null> {
+    return this.getAnnotationMarker(name).getAttribute("data-kind");
+  }
+
+  /**
+   * Where the marker (ring or symbol) of the object whose label reads `name`
+   * is drawn, as a rectangle on the page.
+   */
+  async getAnnotationMarkerBox(name: string): Promise<PageRectangle> {
+    const marker = this.getAnnotationMarker(name);
+    await marker.waitFor({ state: "visible" });
+    const box = await marker.boundingBox();
+    if (!box) {
+      throw new Error(`The marker of ${name} has no bounding box`);
+    }
+    return box;
+  }
+
+  /**
+   * Where the label of the object called `name` is drawn, as a rectangle on
+   * the page. Waits for the label to be on the map and for every web font to
+   * be loaded, so the rectangle is the settled one and not that of a
+   * fallback font about to be swapped.
+   */
+  async getAnnotationLabelBox(name: string): Promise<PageRectangle> {
+    const label = this.getAnnotationLabel(name);
+    await label.waitFor({ state: "visible" });
+    await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const box = await label.boundingBox();
+    if (!box) {
+      throw new Error(`The label of ${name} has no bounding box`);
+    }
+    return box;
+  }
+
+  /**
    * Selects the object called `name` by clicking its label on the map, and
    * waits for the map toolbar to switch to its selected state. On desktop
    * the inspector then opens the Selected Target panel on its own.
@@ -368,12 +465,88 @@ export class StellarMapPage {
   // ── Stellar-mode inspector panels ──────────────────────────────────
 
   /**
-   * Flips one toggle tile of the Annotation filters panel (the panel the
-   * stellar rail opens on). The tiles expose no pressed state, so callers
-   * assert the effect on the map rather than the tile itself.
+   * One toggle tile of the Annotation filters panel (the panel the stellar
+   * rail opens on). The tile is a button that reads pressed (`aria-pressed`)
+   * while its filter is on.
+   */
+  getAnnotationFilterTile(tile: AnnotationFilterTile): Locator {
+    return this.page.getByRole("button", { name: tile, exact: true });
+  }
+
+  /**
+   * Flips one toggle tile of the Annotation filters panel. Callers assert
+   * the effect on the map, and the pressed state of the tile where it matters.
    */
   async toggleAnnotationFilter(tile: AnnotationFilterTile): Promise<void> {
-    await this.page.getByRole("button", { name: tile, exact: true }).click();
+    await this.getAnnotationFilterTile(tile).click();
+  }
+
+  /**
+   * The section of the Annotation filters panel a tile is listed under: the
+   * last section title that sits above the tile. The sections have no
+   * accessible name to scope a locator to, so the tile is placed by where it
+   * is drawn in the panel. `null` when no section title is above the tile.
+   */
+  async getSectionOfAnnotationFilter(
+    tile: AnnotationFilterTile,
+  ): Promise<AnnotationFilterSection | null> {
+    const tileLocator = this.getAnnotationFilterTile(tile);
+    await tileLocator.waitFor({ state: "visible" });
+    const tileBox = await tileLocator.boundingBox();
+    if (!tileBox) {
+      throw new Error(`The ${tile} tile has no bounding box`);
+    }
+    let section: AnnotationFilterSection | null = null;
+    for (const title of ANNOTATION_FILTER_SECTIONS) {
+      const titleBox = await this.page
+        .getByText(title, { exact: true })
+        .boundingBox();
+      if (titleBox && titleBox.y <= tileBox.y) {
+        section = title;
+      }
+    }
+    return section;
+  }
+
+  /**
+   * The "Deep-sky max magnitude" limit of the Display section: a slider from
+   * 0 to its top stop, which means "All" (no deep-sky object is hidden for
+   * being too faint).
+   */
+  getDeepSkyMagnitudeSlider(): Locator {
+    return this.page.getByRole("slider", {
+      name: "Deep-sky max magnitude",
+      exact: true,
+    });
+  }
+
+  /**
+   * The value written beside a magnitude slider of the Annotation filters
+   * panel, for example "All" or "15.0".
+   */
+  getMagnitudeReadout(text: string): Locator {
+    return this.page.getByText(text, { exact: true });
+  }
+
+  /**
+   * Drags the "Deep-sky max magnitude" limit to `magnitude` (a multiple of
+   * 0.5 below the top stop), hiding the deep-sky objects fainter than it.
+   */
+  async setMaxDeepSkyMagnitude(magnitude: number): Promise<void> {
+    await this.getDeepSkyMagnitudeSlider().fill(String(magnitude));
+  }
+
+  /**
+   * Drags the "Deep-sky max magnitude" limit all the way to its top stop,
+   * "All", so no deep-sky object is hidden for being too faint.
+   */
+  async raiseMaxDeepSkyMagnitudeToAll(): Promise<void> {
+    const slider = this.getDeepSkyMagnitudeSlider();
+    const max = await slider.getAttribute("max");
+    if (max === null) {
+      throw new Error("Deep-sky max magnitude slider has no max attribute");
+    }
+    await slider.fill(max);
   }
 
   /**
@@ -430,6 +603,23 @@ export class StellarMapPage {
   }
 
   /**
+   * The "Use one color" toggle beside "Reset type colors". It reads pressed
+   * (`aria-pressed`) while every object type is drawn in the one colour of
+   * the Annotation style panel.
+   */
+  getUseOneColorButton(): Locator {
+    return this.page.getByRole("button", {
+      name: "Use one color",
+      exact: true,
+    });
+  }
+
+  /** Switches "Use one color" on, or off again when it is already on. */
+  async toggleUseOneColor(): Promise<void> {
+    await this.getUseOneColorButton().click();
+  }
+
+  /**
    * Picks `hex` (lower-case `#rrggbb`) as the circle colour of the selected
    * object, in the Selected Target panel. "Circle color" also names the
    * global picker of the Annotation style panel, so this first waits for the
@@ -482,6 +672,51 @@ export class StellarMapPage {
       .getByRole("navigation")
       .getByRole("button", { name: "Annotation style", exact: true })
       .click();
+  }
+
+  /**
+   * Opens the "Annotation filters" inspector panel from the stellar rail.
+   * It is the panel the rail starts on, so this is only needed to come back
+   * from another panel.
+   */
+  async openAnnotationFiltersPanel(): Promise<void> {
+    await this.page
+      .getByRole("navigation")
+      .getByRole("button", { name: "Annotation filters", exact: true })
+      .click();
+  }
+
+  /**
+   * Reads the two colours of the Annotation style panel ("Circle color" and
+   * "Label color"): the one colour pair "Use one color" draws every object
+   * type in. Opens the Annotation style panel to read them and comes back to
+   * the Annotation filters panel. Call it while no object is selected, since
+   * the Selected Target panel has a "Circle color" of its own.
+   */
+  async readAnnotationStyleColors(): Promise<AnnotationStyleColors> {
+    await this.openAnnotationStylePanel();
+    const circle = await this.page
+      .getByLabel("Circle color", { exact: true })
+      .inputValue();
+    const label = await this.page
+      .getByLabel("Label color", { exact: true })
+      .inputValue();
+    await this.openAnnotationFiltersPanel();
+    return { circle: hexToRgb(circle), label: hexToRgb(label) };
+  }
+
+  /**
+   * Picks a label style in the "Label style" select of the Annotation style
+   * panel (open it first with `openAnnotationStylePanel`), and waits until
+   * the panel describes that style, which is when the map is drawn in it.
+   */
+  async chooseLabelStyle(style: AnnotationLabelStyle): Promise<void> {
+    await this.page
+      .getByRole("combobox", { name: "Label style", exact: true })
+      .selectOption(style);
+    await this.page
+      .getByText(LABEL_STYLE_DESCRIPTIONS[style], { exact: true })
+      .waitFor({ state: "visible" });
   }
 
   /**
@@ -570,6 +805,19 @@ export class StellarMapPage {
 /** Escapes regex metacharacters so `value` is matched literally. */
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * The `rgb(r, g, b)` form the browser reports for a `#rrggbb` colour, so a
+ * colour picker's value compares with a colour read off the map.
+ */
+function hexToRgb(hex: string): string {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  if (!match) {
+    throw new Error(`Not a #rrggbb colour: ${hex}`);
+  }
+  const [red, green, blue] = match.slice(1).map((pair) => parseInt(pair, 16));
+  return `rgb(${red}, ${green}, ${blue})`;
 }
 
 /** The distinct values of `values`, sorted, so two reads compare with `toEqual`. */
