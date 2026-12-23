@@ -84,9 +84,12 @@ export class Star {
    * Forward travel (the default) reproduces the original outward warp; the
    * only difference is that recycled stars wrap rather than re-randomise,
    * which is imperceptible at the configured star counts.
+   *
+   * @param motionScale - Per-frame speed multiplier in [0, 1]; the simulator
+   *   eases it toward 0 so a freeze glides to a stop instead of halting.
    */
-  update() {
-    const speed = this.simService.getStarMotionSpeed();
+  update(motionScale = 1) {
+    const speed = this.simService.getStarMotionSpeed() * motionScale;
 
     // Lateral drift along the A→B angle (0 = right, 90 = up), when active.
     if (this.simService.starLateralOn()) {

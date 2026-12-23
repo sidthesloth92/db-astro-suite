@@ -1,0 +1,23 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.star {
+  fill: rgb(var(--db-color-star));
+}
+
+.star.is-tinted {
+  fill: var(--db-color-neon-pink);
+}
+
+.stroke {
+  stroke: rgb(var(--db-color-star));
+}

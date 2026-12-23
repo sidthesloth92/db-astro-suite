@@ -17,6 +17,8 @@
       [max]="max()"
       [step]="step()"
       [value]="value()"
+      [attr.aria-label]="ariaLabel() ?? null"
+      [attr.aria-valuetext]="valueText() ?? null"
       (input)="onInput($event)"
     />
   </div>

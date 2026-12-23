@@ -24,9 +24,16 @@
     <dba-sw-loading-overlay [progress]="liftingMessage"></dba-sw-loading-overlay>
   }
 
-  <!-- Clear Image Button (Visible when any image is loaded, including demo) -->
-  @if (simService.isImageLoaded()) {
+  <!-- Clear Image Button (visible when any image is loaded, including demo; hidden while recording) -->
+  @if (simService.isImageLoaded() && simService.recordingState() === 'idle') {
     <dba-sw-clear-image-button (clearClicked)="clearImage()"></dba-sw-clear-image-button>
+  }
+
+  <!-- Clip timer: elapsed vs. planned clip length, during preview and recording -->
+  @if (simService.isClipTimerVisible()) {
+    <div class="clip-timer" role="timer" aria-label="Clip time">
+      {{ simService.clipTimerLabel() }}
+    </div>
   }
 
   <!-- 3D scene: loaded on demand, drawn over the (hidden) 2D canvas -->

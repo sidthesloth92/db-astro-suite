@@ -50,6 +50,13 @@ export * from "./lib/animated-starry-background/animated-starry-background.compo
 export * from "./lib/starry-background/starry-background.component";
 export * from "./lib/constellation-field/constellation-field.component";
 export * from "./lib/switch/switch.component";
+export * from "./lib/help-icon/help-icon.component";
+export * from "./lib/slider-row/slider-row.component";
+export * from "./lib/switch-row/switch-row.component";
+export * from "./lib/option-card/option-card.component";
+export * from "./lib/control-group/control-group.component";
+export * from "./lib/preset-picker/preset-picker.component";
+export * from "./lib/preset-picker/preset-picker.model";
 export * from "./lib/top-bar/top-bar.component";
 export * from "./lib/video-lightbox/video-lightbox.component";
 export * from "./lib/share-prompt/share-prompt.component";

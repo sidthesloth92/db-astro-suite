@@ -28,6 +28,8 @@ export class SelectComponent {
   options = input<readonly SelectItem[]>([]);
   /** When true, drops the bordered container chrome. */
   noBox = input<boolean>(false);
+  /** When true, the select cannot be changed. */
+  disabled = input<boolean>(false);
 
   /** Emits the new selected value as a string (native `<select>` behaviour). */
   valueChange = output<string | number | boolean>();

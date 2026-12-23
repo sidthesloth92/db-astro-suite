@@ -1,0 +1,20 @@
+<div class="card" [class.is-off]="!checked()">
+  <div class="head dba-help-scope">
+    <span class="title">{{ label() }}</span>
+    @if (help(); as text) {
+      <dba-ui-help-icon [text]="text" />
+    }
+    <span class="summary">{{ checked() ? summary() : 'Off' }}</span>
+    <dba-ui-switch
+      [checked]="checked()"
+      [disabled]="disabled()"
+      [ariaLabel]="label()"
+      (checkedChange)="checkedChange.emit($event)"
+    />
+  </div>
+  @if (checked()) {
+    <div class="body">
+      <ng-content />
+    </div>
+  }
+</div>

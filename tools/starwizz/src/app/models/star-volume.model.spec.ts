@@ -293,6 +293,67 @@ describe('StarVolume', () => {
       expect(-volume.dynamicData[last + 2]).toBeLessThan(flatDepth); // nearer with relief
       expect(volume.dynamicData[last + 5]).toBe(1); // not cleared with the moving stars
     });
+
+    describe('changing Spikes in place', () => {
+      /** Many stars of varied brightness plus one giant, so Spikes picks a visible handful. */
+      let busyScene: LiftedScene;
+      beforeAll(() => {
+        const stars = Array.from({ length: 400 }, (_, i) => ({
+          x: 10 + ((i * 37) % 250),
+          y: 10 + ((i * 91) % 460),
+          amp: 0.2 + ((i * 13) % 80) / 100,
+          sigma: 1.2 + (i % 5) * 0.3,
+        }));
+        busyScene = liftStars(
+          makePhoto(W, H, [0.05, 0.08, 0.15], [...stars, { x: 135, y: 240, amp: 6, sigma: 6 }]),
+          W,
+          H,
+        );
+      });
+      const sharp = (spikes: number, style: 'travel' | 'arrive') =>
+        config({ style, starStyle: 'sharp', starAmount: 1.5, spikes, returnStars: style === 'arrive' });
+      const moving = (seconds: number) => frame({ seconds, pose: pose({ position: { x: 0, y: 0, z: -seconds * 0.01 } }) });
+
+      for (const style of ['travel', 'arrive'] as const) {
+        for (const [from, to] of [[5, 10], [0, 7], [8, 0]]) {
+          it(`should match a fresh build when Spikes goes from ${from} to ${to} mid-shot (${style})`, () => {
+            const live = new StarVolume(busyScene, sharp(from, style));
+            const fresh = new StarVolume(busyScene, sharp(to, style));
+            for (let t = 0; t < 3; t++) {
+              live.step(moving(t));
+              fresh.step(moving(t));
+            }
+            expect(live.setSpikes(to)).toBeTrue();
+            live.step(moving(3));
+            fresh.step(moving(3));
+
+            expect(live.count).toBe(fresh.count);
+            expect(Array.from(live.staticData)).toEqual(Array.from(fresh.staticData));
+            expect(Array.from(live.dynamicData)).toEqual(Array.from(fresh.dynamicData));
+          });
+        }
+      }
+
+      it('should report no change for the same value or for photo cut-outs', () => {
+        expect(new StarVolume(busyScene, sharp(5, 'travel')).setSpikes(5)).toBeFalse();
+        expect(new StarVolume(busyScene, config({ spikes: 5 })).setSpikes(9)).toBeFalse();
+      });
+
+      it('should hide the giant stars’ spikes at 0 and show them again above 0', () => {
+        const volume = new StarVolume(busyScene, sharp(5, 'travel'));
+        const giant = (volume.count - 1) * STAR_DYNAMIC_STRIDE;
+        volume.step(frame());
+        expect(volume.dynamicData[giant + 5]).toBe(1);
+
+        volume.setSpikes(0);
+        volume.step(frame());
+        expect(volume.dynamicData[giant + 5]).toBe(0);
+
+        volume.setSpikes(3);
+        volume.step(frame());
+        expect(volume.dynamicData[giant + 5]).toBe(1);
+      });
+    });
   });
 
   describe('when the view turns', () => {

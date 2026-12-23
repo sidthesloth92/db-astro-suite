@@ -34,7 +34,10 @@ import { LiftedScene } from './lifted-scene.model';
 import { FrameView, ScenePose, Vec3 } from './scene-pose.model';
 import { Scene3dStyle, StarStyle } from './scene3d-settings.model';
 
-/** Everything that decides how a star volume is built. Changing any of it means a rebuild. */
+/**
+ * Everything that decides how a star volume is built. Changing any of it means a rebuild,
+ * except Spikes, which {@link StarVolume.setSpikes} changes in place.
+ */
 export interface StarVolumeConfig {
   /** Travel recycles stars forever; Arrive flies through a finite cloud. */
   style: Scene3dStyle;
@@ -42,7 +45,7 @@ export interface StarVolumeConfig {
   starStyle: StarStyle;
   /** Share of the photo's stars to show: 1 = all of them, 2 = twice as many. */
   starAmount: number;
-  /** Spikes slider value (Sharp style only). */
+  /** Spikes slider value to start with (Sharp style only); see {@link StarVolume.setSpikes}. */
   spikes: number;
   /** The resting lens. */
   view: FrameView;
@@ -61,6 +64,8 @@ export interface StarVolumeConfig {
   /**
    * Sharp style in Arrive: also keep a copy of every star pinned to the backdrop, to fade in
    * when the photo's stars return, so the shot ends on sharp stars and not the photo's soft ones.
+   * The copies only show while the pose's photoMix is above 0, so they can be kept even when
+   * Stars return at end is off.
    */
   returnStars: boolean;
   /** Seed for depths, clones and twinkle phases. */
@@ -99,6 +104,8 @@ interface StarSeed {
   amp: number;
   spike: number;
   extent: number;
+  /** Index of the measured star this look comes from, or -1 for a photo cut-out. */
+  source: number;
 }
 
 /**
@@ -152,6 +159,12 @@ export class StarVolume {
   private readonly near: number;
   /** The half-angles the stars fill: the lens, or the larger box a turning frame needs. */
   private readonly cover: FrameView;
+  /** Measured star behind each moving star's look (-1 for photo cut-outs), for {@link setSpikes}. */
+  private readonly sourceStar: Int32Array;
+  /** Current Spikes slider value. */
+  private spikes: number;
+  /** Measured stars' brightness, sorted ascending; worked out on first use. */
+  private sortedPower: number[] | null = null;
   private random: () => number;
 
   constructor(
@@ -163,9 +176,11 @@ export class StarVolume {
     this.near = config.style === 'arrive' ? ARRIVE_VOLUME_NEAR : VOLUME_NEAR;
     this.cover = config.cover ?? config.view;
     this.drawsReturningStars = this.sharp && config.style === 'arrive' && config.returnStars;
+    this.spikes = config.spikes;
 
     const seeds = this.buildSeeds();
-    const giantCount = this.sharp && config.spikes > 0 ? scene.giants.length / GIANT_STRIDE : 0;
+    // Giant stars' spikes are always laid out for Sharp stars, so Spikes can show or hide them live.
+    const giantCount = this.sharp ? scene.giants.length / GIANT_STRIDE : 0;
     const returningCount = this.drawsReturningStars ? scene.stars.length / STAR_STRIDE : 0;
     this.movingCount = seeds.length;
     this.count = seeds.length + giantCount + returningCount;
@@ -177,6 +192,7 @@ export class StarVolume {
     this.inverseHomeGrowth = new Float32Array(seeds.length);
     this.twinklePhase = new Float32Array(seeds.length);
     this.born = new Float32Array(seeds.length).fill(-Infinity);
+    this.sourceStar = new Int32Array(seeds.length);
     this.pinned = new Float32Array((giantCount + returningCount) * PINNED_STRIDE);
 
     seeds.forEach((seed, i) => {
@@ -184,6 +200,7 @@ export class StarVolume {
       this.angular.set([seed.angX, seed.angY], i * 2);
       this.inverseHomeGrowth[i] = 1 / depthGrowth(seed.home, config.far);
       this.twinklePhase[i] = this.random() * Math.PI * 2;
+      this.sourceStar[i] = seed.source;
       this.staticData.set(
         [...seed.rect, ...seed.color, seed.amp, seed.spike, seed.extent, 0],
         i * STAR_STATIC_STRIDE,
@@ -205,6 +222,32 @@ export class StarVolume {
     this.position.set(this.startPosition);
     this.born.fill(-Infinity);
     this.random = seededRandom(this.config.seed + 1);
+  }
+
+  /**
+   * Changes the Spikes value in place, keeping every star where it is: re-picks which of the
+   * brightest stars carry spikes, resizes their drawing area to fit, and shows or hides the
+   * giant stars' spikes. The static data changes, so the renderer must upload it again.
+   * @param spikes - Spikes slider value (0 to 10)
+   * @returns Whether anything changed (false for photo cut-outs, or the same value)
+   */
+  setSpikes(spikes: number): boolean {
+    if (!this.sharp || spikes === this.spikes) return false;
+    this.spikes = spikes;
+    const { scene } = this;
+    const strengths = this.spikeStrengths(scene.stars.length / STAR_STRIDE);
+    const planeDistance = 1 + this.config.start.z;
+    for (let i = 0; i < this.movingCount; i++) {
+      const s = this.sourceStar[i];
+      if (s < 0) continue;
+      const extent = this.spikeExtent(strengths[s]);
+      const ang = (scene.stars[s * STAR_STRIDE + 4] * extent) / scene.height / planeDistance;
+      this.angular[i * 2] = ang;
+      this.angular[i * 2 + 1] = ang;
+      this.staticData[i * STAR_STATIC_STRIDE + 8] = strengths[s];
+      this.staticData[i * STAR_STATIC_STRIDE + 9] = extent;
+    }
+    return true;
   }
 
   /**
@@ -340,7 +383,7 @@ export class StarVolume {
       for (let s = 0; s < starCount; s++) {
         const o = s * STAR_STRIDE;
         const patch = scene.stars[o + 2];
-        const extent = spikeOf[s] > 0 ? SPIKE_EXTENT_BASE + SPIKE_EXTENT_RANGE * spikeOf[s] : SHARP_EXTENT;
+        const extent = this.spikeExtent(spikeOf[s]);
         const ang = (scene.stars[o + 4] * extent) / scene.height / planeDistance;
         add(scene.stars[o], scene.stars[o + 1], patch, {
           angX: ang,
@@ -351,6 +394,7 @@ export class StarVolume {
           amp: scene.stars[o + 3],
           spike: spikeOf[s],
           extent,
+          source: s,
         });
       }
     } else {
@@ -369,6 +413,7 @@ export class StarVolume {
           amp: 1,
           spike: 0,
           extent: 1,
+          source: -1,
         });
       }
     }
@@ -437,14 +482,20 @@ export class StarVolume {
     return seeds;
   }
 
+  /** Drawing-area size (in half-widths) of a Sharp star with this spike strength. */
+  private spikeExtent(strength: number): number {
+    return strength > 0 ? SPIKE_EXTENT_BASE + SPIKE_EXTENT_RANGE * strength : SHARP_EXTENT;
+  }
+
   /** Spike strength per measured star: the brightest share get spikes, scaled by rank. */
   private spikeStrengths(starCount: number): Float32Array {
     const strengths = new Float32Array(starCount);
-    const share = SPIKE_FRACTION_PER_UNIT * this.config.spikes;
+    const share = SPIKE_FRACTION_PER_UNIT * this.spikes;
     if (share <= 0 || starCount === 0) return strengths;
     const power = (s: number): number =>
       this.scene.stars[s * STAR_STRIDE + 3] * this.scene.stars[s * STAR_STRIDE + 4];
-    const sorted = Array.from({ length: starCount }, (_, s) => power(s)).sort((a, b) => a - b);
+    this.sortedPower ??= Array.from({ length: starCount }, (_, s) => power(s)).sort((a, b) => a - b);
+    const sorted = this.sortedPower;
     const threshold = sorted[Math.min(starCount - 1, Math.floor(starCount * (1 - share)))];
     const top = sorted[starCount - 1];
     for (let s = 0; s < starCount; s++) {
@@ -522,7 +573,8 @@ export class StarVolume {
 
       const returning = this.pinned[p + 4] === 1;
       let half = this.pinned[p + 3] * surface * (returning ? frame.starSize : 1);
-      let alpha = returning ? frame.pose.photoMix : 1;
+      // Giant stars' spikes follow the Spikes slider: hidden at 0.
+      let alpha = returning ? frame.pose.photoMix : this.spikes > 0 ? 1 : 0;
       if (returning && alpha > 0) {
         // Same sub-pixel guard as the moving stars: widen and dim instead of flaring.
         const distance = Math.max(1e-6, surface + camera.z);

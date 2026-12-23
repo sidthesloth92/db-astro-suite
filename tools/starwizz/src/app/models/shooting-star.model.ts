@@ -161,8 +161,11 @@ export class ShootingStar {
    * Updates position along the captured motion mode, manages the trail, and
    * deactivates the star once it has crossed the frame and is out of view
    * again (head and trail), or has run out of depth.
+   *
+   * @param motionScale - Per-frame speed multiplier in [0, 1]; the simulator
+   *   eases it toward 0 so a freeze glides to a stop instead of halting.
    */
-  update() {
+  update(motionScale = 1) {
     if (!this.isActive) {
       // Star is currently in the inactive pool, skip update
       return;
@@ -188,7 +191,9 @@ export class ShootingStar {
     // speed: streaks keep a steady, visible pace (and stay plentiful) regardless
     // of the camera glide, which already drives their direction.
     const base =
-      this.simService.getInternalValue('starSpeed') * this.simService.controls.shootingStarSpeed();
+      this.simService.getInternalValue('starSpeed') *
+      this.simService.controls.shootingStarSpeed() *
+      motionScale;
     const depthStep = base * STAR_DEPTH_FACTOR;
     const lateralStep = base * STAR_LATERAL_FACTOR;
     const MAX_DEPTH = this.width;

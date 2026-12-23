@@ -10,6 +10,7 @@ import { FIXTURE_TIMESCALE, fragmentedMp4, readPlainMp4 } from '../../testing/mp
 import { FakeImages } from '../../testing/fake-image.util';
 import { ShootingStar } from '../models/shooting-star.model';
 import { Scene3dService } from './scene3d.service';
+import { planArrive } from '../utils/camera-path.util';
 import { Star } from '../models/star.model';
 import { SimulationService } from './simulation.service';
 
@@ -710,6 +711,289 @@ describe('SimulationService', () => {
     });
   });
 
+  describe('clip preview timeline', () => {
+    it('should mirror the freeze and resume schedule of a recording', fakeAsync(() => {
+      service.durationEnabled.set(true);
+      service.recordingDurationSeconds.set(10);
+      service.freezeFrameEnabled.set(true);
+      service.freezeAtSeconds.set(2);
+      service.freezeHoldSeconds.set(3);
+
+      service.startClipPreview();
+      expect(service.previewActive()).toBe(true);
+
+      tick(2000);
+      expect(service.sceneFrozen()).toBe(true);
+      tick(3000);
+      expect(service.sceneFrozen()).toBe(false);
+      expect(service.previewElapsedSeconds()).toBe(5);
+      tick(5000);
+      // Loop on: the preview requests a restart at the clip end.
+      expect(service.restartAnimationRequested()).toBe(true);
+      expect(service.previewActive()).toBe(false);
+      discardPeriodicTasks();
+    }));
+
+    it('should hold the final frame at the preview end when Loop is off', fakeAsync(() => {
+      service.setLoopEnabled(false);
+      service.durationEnabled.set(true);
+      service.recordingDurationSeconds.set(4);
+      service.startClipPreview();
+
+      tick(4000);
+
+      expect(service.sceneFrozen()).toBe(true);
+      expect(service.restartAnimationRequested()).toBe(false);
+      discardPeriodicTasks();
+    }));
+
+    it('should end a path preview with the configured hold after the pass', fakeAsync(() => {
+      service.updateDirection('path');
+      service.setCameraStart();
+      service.setCameraEnd();
+      service.finalizePath();
+      service.freezeFrameEnabled.set(true);
+      service.freezeHoldSeconds.set(2);
+      service.startClipPreview();
+
+      service.onPassComplete(true);
+
+      expect(service.sceneFrozen()).toBe(true);
+      tick(2000);
+      expect(service.restartAnimationRequested()).toBe(true);
+      discardPeriodicTasks();
+    }));
+
+    it('should hold a 3D Arrive at the end without freezing it, then replay the arrival', fakeAsync(() => {
+      const scene3d = TestBed.inject(Scene3dService);
+      service.setRenderMode('3d');
+      scene3d.style.set('arrive');
+      // Arrive always replays after its clip, even with Loop off.
+      service.setLoopEnabled(false);
+      service.freezeFrameEnabled.set(true);
+      service.freezeHoldSeconds.set(2);
+      service.startClipPreview();
+
+      service.onPassComplete(false);
+      // Repeat reports from the renderer for the same arrival are ignored.
+      service.onPassComplete(false);
+
+      expect(service.sceneFrozen()).toBe(false);
+      expect(service.restartAnimationRequested()).toBe(false);
+      tick(2000);
+      expect(service.restartAnimationRequested()).toBe(true);
+      discardPeriodicTasks();
+    }));
+
+    it('should time a 3D Arrive clip by its arrival rather than the Duration setting', () => {
+      const scene3d = TestBed.inject(Scene3dService);
+      service.setRenderMode('3d');
+      scene3d.style.set('arrive');
+
+      expect(service.isArriveClip()).toBeTrue();
+      expect(service.isPassClip()).toBeTrue();
+      // The arrival plus its settle, when the photo's stars fade back in (as on the live site).
+      const plan = planArrive(scene3d.settings());
+      expect(service.passSeconds()).toBeCloseTo(plan.duration + plan.hold, 6);
+    });
+  });
+
+  describe('pre-release fixes', () => {
+    it('should record a Custom Path from the start of its pass even with From beginning off', () => {
+      service.updateDirection('path');
+      service.setCameraStart();
+      service.setCameraEnd();
+      service.finalizePath();
+      service.recordFromBeginning.set(false);
+
+      service.toggleRecording();
+
+      expect(service.resetAndRecordRequested()).toBeTrue();
+    });
+
+    it('should still start a timed clip where the animation is when From beginning is off', () => {
+      service.recordFromBeginning.set(false);
+
+      service.toggleRecording();
+
+      expect(service.resetAndRecordRequested()).toBeFalse();
+      expect(service.recordingState()).toBe('recording');
+    });
+
+    it('should release a freeze when the recording is stopped by hand', () => {
+      service.recordingState.set('recording');
+      service.sceneFrozen.set(true);
+
+      service.toggleRecording();
+
+      expect(service.sceneFrozen()).toBeFalse();
+    });
+
+    it('should be completely still for the whole hold, slowing down just before Freeze at', fakeAsync(() => {
+      service.durationEnabled.set(true);
+      service.recordingDurationSeconds.set(10);
+      service.freezeFrameEnabled.set(true);
+      service.freezeAtSeconds.set(3);
+      service.freezeHoldSeconds.set(2);
+      service.startClipPreview();
+
+      tick(1900);
+      expect(service.sceneFrozen()).withContext('still moving before the slow-down').toBeFalse();
+      tick(200); // 2.1 s: slowing down, one ease before 3 s
+      expect(service.sceneFrozen()).toBeTrue();
+      tick(2800); // 4.9 s: still inside the 3 s to 5 s hold
+      expect(service.sceneFrozen()).toBeTrue();
+      tick(200); // 5.1 s
+      expect(service.sceneFrozen()).toBeFalse();
+      discardPeriodicTasks();
+    }));
+
+    it('should stop the clip preview and release a held frame when the photo is cleared', () => {
+      service.startClipPreview();
+      service.sceneFrozen.set(true);
+
+      service.clearImage();
+
+      expect(service.previewActive()).toBeFalse();
+      expect(service.sceneFrozen()).toBeFalse();
+    });
+
+    it('should restore Loop, Duration and Freeze frame on Reset Params', () => {
+      service.setLoopEnabled(false);
+      service.durationEnabled.set(true);
+      service.recordingDurationSeconds.set(12);
+      service.freezeFrameEnabled.set(true);
+      service.freezeAtSeconds.set(9);
+      service.freezeHoldSeconds.set(7);
+      service.sceneFrozen.set(true);
+
+      service.resetControlsToDefaults();
+
+      expect(service.loopEnabled()).toBeTrue();
+      expect(service.durationEnabled()).toBeFalse();
+      expect(service.recordingDurationSeconds()).toBe(30);
+      expect(service.freezeFrameEnabled()).toBeFalse();
+      expect(service.freezeAtSeconds()).toBe(5);
+      expect(service.freezeHoldSeconds()).toBe(3);
+      expect(service.sceneFrozen()).toBeFalse();
+    });
+
+    it('should replay a held scene when the direction or mode changes', () => {
+      service.sceneFrozen.set(true);
+      service.updateDirection('left');
+      expect(service.restartAnimationRequested()).toBeTrue();
+
+      service.restartAnimationRequested.set(false);
+      service.setRenderMode('3d');
+      expect(service.restartAnimationRequested()).toBeTrue();
+    });
+
+    it('should not restart a moving scene just because the direction changes', () => {
+      service.updateDirection('left');
+      expect(service.restartAnimationRequested()).toBeFalse();
+    });
+
+    it('should restart the preview timer when switching between a timed clip and a Custom Path', fakeAsync(() => {
+      // Run the service's effects once, as the app does on start-up.
+      TestBed.tick();
+      service.startClipPreview();
+      tick(10000);
+      expect(service.previewElapsedSeconds()).toBe(10);
+
+      service.updateDirection('path');
+      service.setCameraStart();
+      service.updateLiveCamera({ panX: 200, panY: 0, scale: 1 });
+      service.setCameraEnd();
+      service.finalizePath();
+      TestBed.tick();
+      expect(service.previewElapsedSeconds()).toBe(0);
+      // The old 30 s timed end must not cut the path preview short.
+      tick(25000);
+      expect(service.restartAnimationRequested()).toBeFalse();
+
+      service.updateDirection('forward');
+      TestBed.tick();
+      expect(service.previewElapsedSeconds()).toBe(0);
+      tick(30000);
+      // Back to a timed clip: the preview ends at 30 s instead of counting on.
+      expect(service.restartAnimationRequested()).toBeTrue();
+      discardPeriodicTasks();
+    }));
+
+    it('should stop the clip preview while a Custom Path is being framed', fakeAsync(() => {
+      TestBed.tick();
+      service.startClipPreview();
+      service.updateDirection('path');
+      TestBed.tick();
+      expect(service.previewActive()).toBeFalse();
+      service.startClipPreview();
+      expect(service.previewActive()).withContext('no preview while framing').toBeFalse();
+      discardPeriodicTasks();
+    }));
+
+    it('should release a held frame when a Custom Path is set, edited or reset', () => {
+      service.updateDirection('path');
+      service.setCameraStart();
+      service.updateLiveCamera({ panX: 200, panY: 0, scale: 1 });
+      service.setCameraEnd();
+      service.sceneFrozen.set(true);
+      service.finalizePath();
+      expect(service.sceneFrozen()).toBeFalse();
+      service.sceneFrozen.set(true);
+      service.editPath();
+      expect(service.sceneFrozen()).toBeFalse();
+      service.sceneFrozen.set(true);
+      service.resetPath();
+      expect(service.sceneFrozen()).toBeFalse();
+    });
+
+    it('should replay a held clip end when Loop is switched back on', () => {
+      service.setLoopEnabled(false);
+      service.sceneFrozen.set(true);
+      service.setLoopEnabled(true);
+      expect(service.sceneFrozen()).toBeFalse();
+      expect(service.restartAnimationRequested()).toBeTrue();
+    });
+
+    it('should start a running preview again with the default timing after Reset Params', fakeAsync(() => {
+      service.durationEnabled.set(true);
+      service.recordingDurationSeconds.set(60);
+      service.startClipPreview();
+      tick(45000);
+      service.resetControlsToDefaults();
+      expect(service.previewElapsedSeconds()).toBe(0);
+      tick(30000);
+      expect(service.restartAnimationRequested()).toBeTrue();
+      discardPeriodicTasks();
+    }));
+
+    it('should estimate a Custom Path clip by its pass and hold, not the 30 s default', () => {
+      service.updateDirection('path');
+      service.setCameraStart();
+      service.updateLiveCamera({ panX: 200, panY: 0, scale: 1 });
+      service.setCameraEnd();
+      service.finalizePath();
+      service.setPathDuration(6);
+      service.freezeFrameEnabled.set(true);
+      service.freezeHoldSeconds.set(2);
+
+      expect(service.estimatedClipSeconds()).toBe(8);
+    });
+  });
+
+  describe('sideways directions', () => {
+    it('should treat Left, Right, Up and Down as sideways travel, and nothing else', () => {
+      for (const direction of ['left', 'right', 'up', 'down'] as const) {
+        service.updateDirection(direction);
+        expect(service.isLateralDirection()).withContext(direction).toBeTrue();
+      }
+      for (const direction of ['forward', 'backward', 'path'] as const) {
+        service.updateDirection(direction);
+        expect(service.isLateralDirection()).withContext(direction).toBeFalse();
+      }
+    });
+  });
+
   describe('startRecording', () => {
     /** Recorder instances created by the test double, in construction order. */
     let recorders: FakeMediaRecorder[];
@@ -987,6 +1271,132 @@ describe('SimulationService', () => {
         recorders[0].emitError();
 
         expect(service.restartAnimationRequested()).toBe(true);
+      });
+    });
+
+    describe('clip-end behavior (loop / duration / freeze)', () => {
+      it('should auto-stop at the custom duration and restart the animation when Loop is on', fakeAsync(() => {
+        service.durationEnabled.set(true);
+        service.recordingDurationSeconds.set(5);
+        startRecordingAsApp();
+        recorders[0].emitChunk(1000);
+
+        tick(4999);
+        expect(recorders[0].state).toBe('recording');
+        tick(1);
+        expect(recorders[0].state).toBe('inactive');
+        expect(service.restartAnimationRequested()).toBe(true);
+        expect(service.sceneFrozen()).toBe(false);
+        discardPeriodicTasks();
+      }));
+
+      it('should hold the final frame at the clip end when Loop is off', fakeAsync(() => {
+        service.setLoopEnabled(false);
+        service.durationEnabled.set(true);
+        service.recordingDurationSeconds.set(3);
+        startRecordingAsApp();
+        recorders[0].emitChunk(1000);
+
+        tick(3000);
+
+        expect(recorders[0].state).toBe('inactive');
+        expect(service.sceneFrozen()).toBe(true);
+        expect(service.restartAnimationRequested()).toBe(false);
+        discardPeriodicTasks();
+      }));
+
+      it('should keep the default 30s cap when no custom duration is set', fakeAsync(() => {
+        startRecordingAsApp();
+        recorders[0].emitChunk(1000);
+
+        tick(29_999);
+        expect(recorders[0].state).toBe('recording');
+        tick(1);
+        expect(recorders[0].state).toBe('inactive');
+        discardPeriodicTasks();
+      }));
+
+      it('should freeze mid-clip and resume motion after the hold', fakeAsync(() => {
+        service.durationEnabled.set(true);
+        service.recordingDurationSeconds.set(10);
+        service.freezeFrameEnabled.set(true);
+        service.freezeAtSeconds.set(3);
+        service.freezeHoldSeconds.set(4);
+        startRecordingAsApp();
+        recorders[0].emitChunk(1000);
+
+        tick(3000);
+        expect(service.sceneFrozen()).toBe(true);
+        tick(4000);
+        expect(service.sceneFrozen()).toBe(false);
+        expect(recorders[0].state).toBe('recording');
+        tick(3000);
+        expect(recorders[0].state).toBe('inactive');
+        discardPeriodicTasks();
+      }));
+
+      it('should stay frozen to the clip end when the hold overruns the duration', fakeAsync(() => {
+        service.setLoopEnabled(false);
+        service.durationEnabled.set(true);
+        service.recordingDurationSeconds.set(5);
+        service.freezeFrameEnabled.set(true);
+        service.freezeAtSeconds.set(2);
+        service.freezeHoldSeconds.set(30);
+        startRecordingAsApp();
+        recorders[0].emitChunk(1000);
+
+        tick(2000);
+        expect(service.sceneFrozen()).toBe(true);
+        tick(3000);
+        expect(recorders[0].state).toBe('inactive');
+        expect(service.sceneFrozen()).toBe(true);
+        discardPeriodicTasks();
+      }));
+
+      it('should end a path clip after the end-of-pass hold when freeze is on', fakeAsync(() => {
+        service.updateDirection('path');
+        service.setCameraStart();
+        service.setCameraEnd();
+        service.finalizePath();
+        service.freezeFrameEnabled.set(true);
+        service.freezeHoldSeconds.set(2);
+        startRecordingAsApp();
+
+        service.onPassComplete(true);
+
+        expect(service.sceneFrozen()).toBe(true);
+        expect(recorders[0].state).toBe('recording');
+        tick(2000);
+        expect(recorders[0].state).toBe('inactive');
+        discardPeriodicTasks();
+      }));
+
+      it('should end a path clip immediately at pass end when freeze is off', fakeAsync(() => {
+        service.updateDirection('path');
+        service.setCameraStart();
+        service.setCameraEnd();
+        service.finalizePath();
+        startRecordingAsApp();
+
+        service.onPassComplete(true);
+
+        expect(recorders[0].state).toBe('inactive');
+        expect(service.restartAnimationRequested()).toBe(true);
+        discardPeriodicTasks();
+      }));
+
+      it('should ignore a pass completion when nothing is recording', () => {
+        service.onPassComplete(true);
+
+        expect(service.sceneFrozen()).toBe(false);
+      });
+
+      it('should release a held frame when Loop is switched back on', () => {
+        service.sceneFrozen.set(true);
+
+        service.setLoopEnabled(true);
+
+        expect(service.sceneFrozen()).toBe(false);
       });
     });
 

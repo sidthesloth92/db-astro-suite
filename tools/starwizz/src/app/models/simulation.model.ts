@@ -1,5 +1,8 @@
 export type RecordingState = 'idle' | 'recording' | 'processing';
 
+/** Which control-panel tab is active: scene/camera/recording vs star options. */
+export type PanelSection = 'scene' | 'stars';
+
 export type ControlKey =
   | 'zoomRate'
   | 'rotationRate'
@@ -63,6 +66,8 @@ export interface StarMotionDefaults {
 
 export interface ControlMetadata {
   label: string;
+  /** Shorter label for the compact inline panel rows, where the tab already gives context. */
+  shortLabel?: string;
   description: string;
   min: number;
   max: number;
@@ -76,4 +81,11 @@ export interface ControlMetadata {
    * control that works both ways from a middle value sets that value here.
    */
   origin?: number;
+}
+
+/** The 2D Stars-tab sliders, split into the panel's Field, Look and Motion groups. */
+export interface StarFieldGroups {
+  field: readonly ControlKey[];
+  look: readonly ControlKey[];
+  motion: readonly ControlKey[];
 }

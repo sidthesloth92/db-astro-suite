@@ -1,0 +1,36 @@
+<svg [attr.viewBox]="viewBox" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+  @for (shape of shapes(); track $index) {
+    @switch (shape.kind) {
+      @case ('dot') {
+        <circle
+          class="star"
+          [class.is-tinted]="shape.isTinted"
+          [attr.cx]="shape.x"
+          [attr.cy]="shape.y"
+          [attr.r]="shape.r"
+          [attr.fill-opacity]="shape.opacity"
+        />
+        @if (shape.hasSpikes) {
+          <path
+            class="stroke"
+            stroke-opacity="0.5"
+            stroke-width="0.5"
+            [attr.d]="'M' + (shape.x - 4) + ' ' + shape.y + 'h8M' + shape.x + ' ' + (shape.y - 4) + 'v8'"
+          />
+        }
+      }
+      @case ('line') {
+        <line
+          class="stroke"
+          stroke-width="0.9"
+          stroke-linecap="round"
+          [attr.x1]="shape.x1"
+          [attr.y1]="shape.y1"
+          [attr.x2]="shape.x2"
+          [attr.y2]="shape.y2"
+          [attr.stroke-opacity]="shape.opacity"
+        />
+      }
+    }
+  }
+</svg>

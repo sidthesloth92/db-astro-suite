@@ -36,6 +36,8 @@ import {
   travelPose,
   travelVelocity,
 } from '../../utils/camera-path.util';
+import { motionScaleFor, stepMotionRamp } from '../../utils/freeze-ease.util';
+import { FREEZE_EASE_DURATION_SECONDS } from '../../constants/simulation.constant';
 
 /**
  * @class Scene3d
@@ -95,7 +97,9 @@ export class Scene3d implements AfterViewInit {
 
   /**
    * The settings that shape the star volume. A change to any of them rebuilds the stars and
-   * restarts the shot; the rest (speed, size, twinkle, cloud depth) are read live each frame.
+   * restarts the shot; the rest (speed, size, twinkle, cloud depth) are read live each frame,
+   * Spikes is changed in place by its own effect, and Stars return at end only fades the
+   * returning stars in, so neither restarts the shot.
    * Rotation is one of them: how far the frame turns decides how wide the stars are spread and
    * how far the backdrop has to reach past the photo. While the view turns, so is Speed,
    * because it sets how long the shot lasts and so how far the frame turns.
@@ -103,7 +107,6 @@ export class Scene3d implements AfterViewInit {
   private readonly structure = computed(() => {
     const s = this.scene3d.settings();
     const travel = s.style === 'travel';
-    const sharp = s.starStyle === 'sharp';
     // Only settings that matter to the current style take part, so toggling one that has no
     // effect right now does not restart the shot.
     return [
@@ -113,9 +116,7 @@ export class Scene3d implements AfterViewInit {
       s.starStyle,
       s.starAmount,
       travel ? s.starDepth : 0,
-      sharp ? s.spikes : 0,
       travel ? '' : s.zoomIn,
-      !travel && sharp ? s.starsReturn : '',
       s.rotation,
       s.rotation !== 0 ? s.speed : '',
     ].join('|');
@@ -136,6 +137,8 @@ export class Scene3d implements AfterViewInit {
   private seconds = 0;
   /** Seconds spent resting on the object at the end of Arrive. */
   private heldSeconds = 0;
+  /** Freeze progress, 1 (full speed) to 0 (stopped); see {@link stepMotionRamp}. */
+  private motionRamp = 1;
   /** True while the user drags the preview to move the aim point. */
   private isDraggingAim = false;
 
@@ -174,6 +177,14 @@ export class Scene3d implements AfterViewInit {
     }
   });
 
+  /** Effect: apply a Spikes change to the stars in place, without restarting the shot. */
+  private readonly _spikesEffect = effect(() => {
+    const spikes = this.scene3d.controls.spikes();
+    untracked(() => {
+      if (this.volume?.setSpikes(spikes)) this.renderer?.refreshStarLooks();
+    });
+  });
+
   /** Effect: start or stop the recorder in response to recording state changes. */
   private readonly _recordingEffect = effect(() => {
     const state = this.simService.recordingState();
@@ -189,6 +200,8 @@ export class Scene3d implements AfterViewInit {
   private readonly _resetAndRecordEffect = effect(() => {
     if (this.simService.resetAndRecordRequested()) {
       this.restart();
+      // The recorded clip starts at full speed, with no ease-in at frame 0.
+      this.motionRamp = 1;
       this.simService.resetAndRecordRequested.set(false);
       requestAnimationFrame(() => {
         this.drawFrame(0);
@@ -201,7 +214,13 @@ export class Scene3d implements AfterViewInit {
   private readonly _restartEffect = effect(() => {
     if (this.simService.restartAnimationRequested()) {
       this.restart();
+      // A restart releases any held frame and starts at full speed.
+      this.simService.sceneFrozen.set(false);
+      this.motionRamp = 1;
       this.simService.restartAnimationRequested.set(false);
+      // As in 2D, every restart plays the clip timeline the way a recording would, so the
+      // Loop, Duration, Freeze and hold settings can be previewed without recording.
+      untracked(() => this.simService.startClipPreview());
     }
   });
 
@@ -230,7 +249,8 @@ export class Scene3d implements AfterViewInit {
 
   /** Pointer down on the preview: start moving the aim point (Custom direction only). */
   protected onPointerDown(event: PointerEvent): void {
-    if (!this.scene3d.isAiming()) return;
+    // The aim is locked while recording: moving it restarts the shot.
+    if (!this.scene3d.isAiming() || this.simService.recordingState() !== 'idle') return;
     this.isDraggingAim = true;
     this.canvasRef().nativeElement.setPointerCapture?.(event.pointerId);
     this.aimAt(event);
@@ -256,6 +276,7 @@ export class Scene3d implements AfterViewInit {
 
   /** Arrow keys on the aim marker nudge the aim point, for keyboard users; Shift moves further. */
   protected onAimKey(event: KeyboardEvent): void {
+    if (this.simService.recordingState() !== 'idle') return;
     const amount = event.shiftKey ? AIM_KEY_STEP_LARGE : AIM_KEY_STEP;
     const step: Record<string, [number, number]> = {
       ArrowLeft: [-amount, 0],
@@ -309,7 +330,8 @@ export class Scene3d implements AfterViewInit {
       far,
       start: plan?.start ?? { x: 0, y: 0, z: 0 },
       velocity: plan !== null ? travelVelocity(plan) : { x: 0, y: 0, z: -1 },
-      returnStars: arrive && settings.starsReturn,
+      // Always kept in Arrive: with Stars return at end off they simply never fade in.
+      returnStars: arrive,
       seed: SCENE_SEED,
     });
     if (this.uploadedScene !== scene) {
@@ -338,7 +360,15 @@ export class Scene3d implements AfterViewInit {
         ? 0
         : Math.min(MAX_FRAME_SECONDS, Math.max(0, (now - this.lastFrameMs) / 1000));
     this.lastFrameMs = now;
-    this.drawFrame(elapsed);
+    // A freeze (or a Loop-off clip end) glides the shot to a stop over the same curve as the
+    // 2D scene, and back up to speed when it ends, by scaling the time the shot advances.
+    this.motionRamp = stepMotionRamp(
+      this.motionRamp,
+      this.simService.sceneFrozen(),
+      elapsed,
+      FREEZE_EASE_DURATION_SECONDS,
+    );
+    this.drawFrame(elapsed * motionScaleFor(this.motionRamp));
   };
 
   /** Advances the shot by `elapsed` seconds and draws it. */
@@ -355,7 +385,16 @@ export class Scene3d implements AfterViewInit {
         this.progress = Math.min(1, this.progress + elapsed / plan.duration);
       } else {
         this.heldSeconds += elapsed;
-        if (this.heldSeconds >= plan.hold) this.restart();
+        // The arrival includes its settle (when the stars return), as on the live site.
+        if (this.heldSeconds >= plan.hold) {
+          if (this.simService.isRecording() || this.simService.previewActive()) {
+            // During a clip the arrival is the whole shot: the service adds any "Hold at end"
+            // and then ends the clip, so the shot does not start over on its own.
+            this.simService.onPassComplete(false);
+          } else {
+            this.restart();
+          }
+        }
       }
       pose = arrivePose(plan, this.progress, this.heldSeconds, settings);
     } else {
