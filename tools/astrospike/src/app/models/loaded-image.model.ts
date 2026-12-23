@@ -8,6 +8,11 @@ export interface LoadedImage {
   width: number;
   /** Full-resolution image height in pixels. */
   height: number;
+  /**
+   * Bits per channel the file stored, present only when it was deeper than
+   * the 8 bits the editor works in (a 16-bit TIFF, for example).
+   */
+  sourceBitsPerSample?: number;
 }
 
 /**

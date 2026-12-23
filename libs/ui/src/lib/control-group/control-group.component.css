@@ -1,0 +1,35 @@
+:host {
+  display: block;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--db-color-border);
+}
+
+:host(:first-of-type) .group {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 600 12.5px/1.2 var(--db-font-ui);
+  color: var(--db-color-text-primary);
+}
+
+.tag {
+  margin-left: auto;
+  font: 500 10px/1 var(--db-font-mono-code);
+  color: var(--db-color-neon-pink);
+  background: var(--db-color-pink-soft);
+  border: 1px solid var(--db-color-border-active);
+  border-radius: 4px;
+  padding: 3px 6px;
+}

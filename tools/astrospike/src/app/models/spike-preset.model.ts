@@ -34,6 +34,25 @@ export interface HaloProfile {
 }
 
 /**
+ * A second, smaller set of arms some optics add between the main ones. The
+ * James Webb Space Telescope is the well-known case: its mirror edges make six
+ * large spikes, and one of the struts holding the secondary mirror adds a
+ * short horizontal pair.
+ */
+export interface SecondaryArms {
+  /** Number of secondary arms, spread evenly around the star. */
+  count: number;
+  /** Angle of the first secondary arm from the first main arm, in degrees. */
+  angleOffsetDeg: number;
+  /** Secondary arm length as a fraction of the main arm length. */
+  lengthRatio: number;
+  /** Secondary arm brightness as a fraction of the main arm brightness. */
+  intensityRatio: number;
+  /** Secondary arm thickness as a fraction of the main arm thickness. */
+  thicknessRatio: number;
+}
+
+/**
  * A named diffraction-spike style: arm count plus the geometry and intensity
  * ratios the renderer scales by image size and user controls.
  *
@@ -77,4 +96,10 @@ export interface SpikePreset {
    * the same thing whatever style is active.
    */
   haloProfile: HaloProfile;
+  /**
+   * Smaller arms drawn between the main ones, when the optics this preset
+   * imitates produce them. They belong to the preset's own arm pattern, so
+   * they are drawn only while the arm count is the preset's own.
+   */
+  secondaryArms?: SecondaryArms;
 }

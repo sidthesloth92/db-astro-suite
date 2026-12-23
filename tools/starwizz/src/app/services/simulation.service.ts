@@ -1,4 +1,13 @@
-import { computed, inject, Injectable, OnDestroy, signal, WritableSignal } from '@angular/core';
+import {
+  computed,
+  effect,
+  inject,
+  Injectable,
+  OnDestroy,
+  signal,
+  untracked,
+  WritableSignal,
+} from '@angular/core';
 import {
   ASSUMED_FPS,
   CONTROLS,
@@ -14,25 +23,35 @@ import {
   PATH_SCALE_DISTANCE_WEIGHT,
   PATH_SPEED_DEFAULT,
   PATH_STAR_SPEED_FACTOR,
+  DIRECTION_VECTORS,
+  FREEZE_EASE_DURATION_SECONDS,
 } from '../constants/simulation.constant';
 import {
+  DEFAULT_FREEZE_AT_SECONDS,
+  DEFAULT_FREEZE_HOLD_SECONDS,
+  DEFAULT_RECORDING_DURATION_SECONDS,
   DEFAULT_RECORDING_PRESET,
   MAX_RECORDING_SECONDS,
+  PATH_RECORDING_SAFETY_CAP_SECONDS,
   RECORDING_ERROR_EMPTY,
   RECORDING_ERROR_SHARE,
   RECORDING_ERROR_UNSUPPORTED,
   RECORDING_PRESETS,
+  RECORDING_QUALITY_WARNING_SECONDS,
   RECORDING_REQUEST_DATA_NUDGE_MS,
   RECORDING_WATCHDOG_MS,
 } from '../constants/recording.constant';
 import { ShootingStar } from '../models/shooting-star.model';
 import { RecordingPreset } from '../models/recording.model';
 import { RenderMode } from '../models/render-mode.model';
+import { ClipKind } from '../models/clip-kind.model';
+import { planArrive } from '../utils/camera-path.util';
 import { isImageReady } from '../utils/image-ready.util';
 import { RecordingResult } from '../models/recording-result.model';
 import {
   CameraKeyframe,
   ControlKey,
+  PanelSection,
   RecordingState,
   StarDepth,
   TravelDirection,
@@ -128,6 +147,15 @@ export class SimulationService implements OnDestroy {
 
   /** True when the active mode is the cinematic Custom Path (A→B). */
   public readonly isPathMode = computed(() => this.travelDirection() === 'path');
+
+  /**
+   * True for the sideways directions (Left, Right, Up, Down): the backdrop glides instead of
+   * zooming and spinning, so Zoom speed and Rotation do nothing and Star Speed sets the pace.
+   */
+  public readonly isLateralDirection = computed(() => {
+    const vector = DIRECTION_VECTORS[this.travelDirection()];
+    return vector.z === 0 && (vector.x !== 0 || vector.y !== 0);
+  });
 
   /**
    * The framing the user is currently composing in the preview (pan + zoom).
@@ -254,10 +282,184 @@ export class SimulationService implements OnDestroy {
   recordingDuration = signal<number>(0);
 
   /**
+   * Active control-panel tab, shared between the desktop panel's segmented
+   * tabs and the mobile sheet's bottom navigation.
+   */
+  activePanelSection = signal<PanelSection>('scene');
+
+  /**
    * Whether to reset animation to the beginning before recording.
    * Controlled by the 'From Beginning' checkbox in the control panel.
    */
   recordFromBeginning = signal<boolean>(false);
+
+  /**
+   * Whether the animation restarts from its starting state when the clip ends
+   * (seamlessly loopable video). When off, the animation stops on the final
+   * frame instead and the scene stays held until restarted.
+   */
+  loopEnabled = signal<boolean>(true);
+
+  /** Whether a custom total recording duration is active (regular modes only). */
+  durationEnabled = signal<boolean>(false);
+
+  /** Custom total recording duration in seconds (regular modes only). */
+  recordingDurationSeconds = signal<number>(DEFAULT_RECORDING_DURATION_SECONDS);
+
+  /**
+   * Whether the Freeze frame option is active: a mid-clip pause in regular
+   * modes, or an end-of-pass hold in Custom Path mode.
+   */
+  freezeFrameEnabled = signal<boolean>(false);
+
+  /** Seconds into the clip at which the animation freezes (regular modes only). */
+  freezeAtSeconds = signal<number>(DEFAULT_FREEZE_AT_SECONDS);
+
+  /**
+   * Seconds the frozen frame is held: mid-clip in regular modes (the
+   * animation resumes afterwards), or at the end of the pass in path mode.
+   */
+  freezeHoldSeconds = signal<number>(DEFAULT_FREEZE_HOLD_SECONDS);
+
+  /**
+   * Whether the scene is currently frozen: the simulator keeps rendering (so
+   * an active recording keeps capturing) but skips all motion updates.
+   */
+  sceneFrozen = signal<boolean>(false);
+
+  /**
+   * Whether a preview clip timeline is running: after a restart the animation
+   * plays exactly as a recording would (freeze, hold, duration end, loop),
+   * so the user can visualise the clip without recording it.
+   */
+  previewActive = signal<boolean>(false);
+
+  /** Elapsed seconds of the active preview timeline. */
+  previewElapsedSeconds = signal<number>(0);
+
+  /** Whether the on-canvas clip timer should be shown. */
+  isClipTimerVisible = computed<boolean>(
+    () => this.recordingState() === 'recording' || this.previewActive(),
+  );
+
+  /**
+   * On-canvas clip timer text: elapsed vs. the clip's planned length. Path
+   * clips show the derived pass length (plus any end hold) as an estimate.
+   */
+  clipTimerLabel = computed<string>(() => {
+    const elapsed =
+      this.recordingState() === 'recording'
+        ? this.recordingDuration()
+        : this.previewElapsedSeconds();
+    if (this.isPassClip()) {
+      const hold = this.freezeFrameEnabled() ? this.freezeHoldSeconds() : 0;
+      const total = Math.round(this.passSeconds() + hold);
+      return `${elapsed}s / ~${total}s`;
+    }
+    return `${elapsed}s / ${this.recordingTargetSeconds()}s`;
+  });
+
+  /** Whether the clip is a finalised 2D Custom Path pass (ends when the camera reaches B). */
+  isPathClip = computed<boolean>(
+    () => !this.is3dMode() && this.isPathMode() && this.pathFinalized(),
+  );
+
+  /** Whether the clip is a 3D Arrive shot (ends when the camera settles on the object). */
+  isArriveClip = computed<boolean>(() => this.is3dMode() && this.scene3d.style() === 'arrive');
+
+  /**
+   * Whether the clip is a single camera move that ends on its own (Custom
+   * Path or Arrive): the move sets the length, and Freeze becomes a hold at
+   * the end instead of a mid-clip pause.
+   */
+  isPassClip = computed<boolean>(() => this.isPathClip() || this.isArriveClip());
+
+  /**
+   * What the next clip would be: a pass (set Custom Path, Arrive), a timed clip, or nothing yet
+   * because a Custom Path is still being framed.
+   */
+  private readonly clipKind = computed<ClipKind>(() => {
+    if (this.isPassClip()) return 'pass';
+    return this.isPathMode() && !this.is3dMode() ? 'framing' : 'timed';
+  });
+
+  /** {@link clipKind} as of the last check, so the effect below only acts on a change. */
+  private lastClipKind: ClipKind | null = null;
+
+  /**
+   * Effect: keep the clip preview in step with the kind of clip. While a Custom Path is being
+   * framed there is no clip to preview, so the preview (and its timer) stops. Switching between a
+   * pass and a timed clip starts the preview afresh: a pass preview arms no end timer, so a timed
+   * preview carried over from it would count past its length, and the reverse would end mid-pass.
+   */
+  private readonly _clipKindEffect = effect(() => {
+    const kind = this.clipKind();
+    untracked(() => {
+      const previous = this.lastClipKind;
+      this.lastClipKind = kind;
+      if (previous === null || previous === kind || this.recordingState() !== 'idle') return;
+      if (kind === 'framing') {
+        this.stopClipPreview();
+        this.sceneFrozen.set(false);
+      } else if (previous === 'framing' || this.previewActive()) {
+        this.startClipPreview();
+      }
+    });
+  });
+
+  /**
+   * Whether the panel shows the pass-style options (no Duration, "Hold at
+   * end" instead of a mid-clip freeze). Unlike {@link isPassClip} this is
+   * already true while a Custom Path is still being framed.
+   */
+  isPassMode = computed<boolean>(
+    () => (!this.is3dMode() && this.isPathMode()) || this.isArriveClip(),
+  );
+
+  /** Seconds the camera move of a pass clip takes, before any hold at the end. */
+  passSeconds = computed<number>(() => {
+    if (!this.isArriveClip()) return this.pathDurationSeconds();
+    // The arrival plus its settle, when "Stars return at end" fades the photo's stars back in.
+    const plan = planArrive(this.scene3d.settings());
+    return plan.duration + plan.hold;
+  });
+
+  /**
+   * Whether the current pass will come to rest at its end (a hold at the end
+   * while a clip or preview runs, or Loop off) rather than jumping straight
+   * back to the start. Only then does the camera glide into the final frame.
+   */
+  passEndsInStop(): boolean {
+    const isClipRunning = this.isRecording() || this.previewActive();
+    const holds = this.freezeFrameEnabled() && this.freezeHoldSeconds() > 0;
+    return (isClipRunning && holds) || !this.loopEnabled();
+  }
+
+  /**
+   * Effective total clip length in seconds for regular (non-path) modes: the
+   * custom duration when enabled, otherwise the default recording cap.
+   */
+  recordingTargetSeconds = computed<number>(() =>
+    this.durationEnabled() ? this.recordingDurationSeconds() : MAX_RECORDING_SECONDS,
+  );
+
+  /**
+   * Expected length in seconds of the next clip, for size estimates: the pass plus its hold for
+   * Custom Path and Arrive, otherwise {@link recordingTargetSeconds}.
+   */
+  estimatedClipSeconds = computed<number>(() => {
+    if (!this.isPassClip()) return this.recordingTargetSeconds();
+    const hold = this.freezeFrameEnabled() ? this.freezeHoldSeconds() : 0;
+    return Math.max(1, Math.round(this.passSeconds() + hold));
+  });
+
+  /**
+   * Whether the configured clip length is long enough that social platforms
+   * are likely to recompress it noticeably (drives the panel hint).
+   */
+  isLongClipWarning = computed<boolean>(
+    () => !this.isPassMode() && this.recordingTargetSeconds() > RECORDING_QUALITY_WARNING_SECONDS,
+  );
 
   /**
    * Signal to request animation reset before recording.
@@ -296,13 +498,17 @@ export class SimulationService implements OnDestroy {
   toggleRecording(): void {
     const currentState = this.recordingState();
     if (currentState === 'idle') {
-      if (this.recordFromBeginning()) {
+      // A pass clip (Custom Path, Arrive) is one whole camera move, so it always records from
+      // the start of the move: started mid-rest or after the pass it would end at once or never.
+      if (this.recordFromBeginning() || this.isPassClip()) {
         this.resetAndRecordRequested.set(true);
       } else {
         this.recordingState.set('recording');
       }
     } else if (currentState === 'recording') {
       this.recordingState.set('idle');
+      // Stopping by hand mid-freeze must not leave the scene held.
+      this.sceneFrozen.set(false);
     }
   }
 
@@ -396,6 +602,23 @@ export class SimulationService implements OnDestroy {
 
   /** Interval handle for updating recording duration counter */
   private timerInterval: ReturnType<typeof setInterval> | null = null;
+
+  /** Timeout handle that freezes the scene mid-clip (regular modes). */
+  private freezeTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  /** Timeout handle that resumes motion after a mid-clip hold (regular modes). */
+  private freezeResumeTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  /** Timeout handle that ends the clip after a path-end hold (path mode). */
+  private pathHoldTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  /** Timeout handles driving the preview clip timeline (freeze/resume/end). */
+  private previewTimeouts: ReturnType<typeof setTimeout>[] = [];
+  /** Whether the current pass clip's end has already been handled (renderers report it every frame). */
+  private passCompleteHandled = false;
+
+  /** Interval handle ticking the preview elapsed-seconds counter. */
+  private previewInterval: ReturnType<typeof setInterval> | null = null;
 
   /** Canvas being recorded — retained so a codec fallback can re-capture it. */
   private recordingCanvas: HTMLCanvasElement | null = null;
@@ -504,6 +727,17 @@ export class SimulationService implements OnDestroy {
       this.applyStarDefaults(direction);
     }
     this.deactivateShootingStars();
+    this.replayIfHeld();
+  }
+
+  /**
+   * A held frame (a Loop-off clip end) belongs to the shot that made it. After a new direction
+   * or mode, play the new shot from its start instead of leaving the scene still.
+   */
+  private replayIfHeld(): void {
+    if (this.sceneFrozen() && this.recordingState() === 'idle') {
+      this.restartAnimationRequested.set(true);
+    }
   }
 
   /** Sets the star depth + angle + lateral flag from a preset's defaults. */
@@ -682,6 +916,7 @@ export class SimulationService implements OnDestroy {
     // Fresh ones respawn with the correct depth + lateral drift.
     this.deactivateShootingStars();
     this.pathFinalized.set(true);
+    this.sceneFrozen.set(false);
     this.playPath();
   }
 
@@ -696,6 +931,7 @@ export class SimulationService implements OnDestroy {
   editPath(): void {
     this.pathFinalized.set(false);
     this.stopPath();
+    this.sceneFrozen.set(false);
   }
 
   /**
@@ -715,6 +951,7 @@ export class SimulationService implements OnDestroy {
   /** Clears all path state, zeroes the star motion, and recentres the live framing. */
   resetPath(): void {
     this.stopPath();
+    this.sceneFrozen.set(false);
     this.pathFinalized.set(false);
     this.cameraStart.set(null);
     this.cameraEnd.set(null);
@@ -734,11 +971,26 @@ export class SimulationService implements OnDestroy {
     }
     this.shootingStarsEnabled.set(true);
     this.starsEnabled.set(true);
+    this.resetClipOptions();
     // Clear any custom path, then go through updateDirection so the star
     // direction/depth are reset to the 'forward' preset defaults too (a bare
     // travelDirection.set would leave the stars streaming the old way).
     this.resetPath();
     this.updateDirection('forward');
+    // A running preview was armed with the old timing options: start it again with the defaults.
+    if (this.previewActive() && this.recordingState() === 'idle') {
+      this.startClipPreview();
+    }
+  }
+
+  /** Restores Loop, Duration and Freeze frame to their defaults, releasing any held frame. */
+  private resetClipOptions(): void {
+    this.durationEnabled.set(false);
+    this.recordingDurationSeconds.set(DEFAULT_RECORDING_DURATION_SECONDS);
+    this.freezeFrameEnabled.set(false);
+    this.freezeAtSeconds.set(DEFAULT_FREEZE_AT_SECONDS);
+    this.freezeHoldSeconds.set(DEFAULT_FREEZE_HOLD_SECONDS);
+    this.setLoopEnabled(true);
   }
 
   // ==================== Image Management ====================
@@ -794,6 +1046,7 @@ export class SimulationService implements OnDestroy {
     if (this.isDefaultImage() || this.isLoadingDefaultImage()) {
       this.showDefaultPhoto(mode);
     }
+    this.replayIfHeld();
   }
 
   /** Shows a mode's default photo, at once if it has loaded, otherwise once it arrives. */
@@ -918,6 +1171,9 @@ export class SimulationService implements OnDestroy {
    * Called when user clicks the "Clear" button.
    */
   clearImage(): void {
+    // No photo, no clip: stop the preview timer and release any held frame.
+    this.stopClipPreview();
+    this.sceneFrozen.set(false);
     this.isDefaultImage.set(false);
     this.isImageLoaded.set(false);
     this.userImage.set(null);
@@ -1123,10 +1379,12 @@ export class SimulationService implements OnDestroy {
       // so the counter always matches actually-captured footage.
       this.recordingDuration.set(0);
       this.clearRecordingTimers();
+      this.stopClipPreview();
+      this.sceneFrozen.set(false);
       this.timerInterval = setInterval(() => {
         this.recordingDuration.update((d) => d + 1);
       }, 1000);
-      this.recordingTimeout = setTimeout(() => this.stopRecording(), MAX_RECORDING_SECONDS * 1000);
+      this.armClipEndTimers();
       this.armEncoderWatchdog(this.mediaRecorder);
     } catch (e) {
       console.error('Error starting recording attempt:', e);
@@ -1225,8 +1483,8 @@ export class SimulationService implements OnDestroy {
     this.mediaRecorder = null;
     this.videoChunks = [];
 
-    // Honor "record from beginning" on the retry too.
-    if (this.recordFromBeginning()) {
+    // Honor "record from beginning" (always on for pass clips) on the retry too.
+    if (this.recordFromBeginning() || this.isPassClip()) {
       this.restartAnimationRequested.set(true);
     }
 
@@ -1250,7 +1508,201 @@ export class SimulationService implements OnDestroy {
     this.recordingState.set('idle');
   }
 
-  /** Clears the duration interval, auto-stop, watchdog, and nudge timers. */
+  /**
+   * Arms the timers that end the clip at its planned boundary for one
+   * recording attempt.
+   *
+   * Regular modes: the clip always ends at {@link recordingTargetSeconds};
+   * when Freeze frame is on (and the freeze point falls inside the clip) the
+   * scene freezes at F seconds and resumes at F + hold — unless the hold
+   * runs past the clip end, in which case it stays frozen until the finish.
+   *
+   * Pass clips (Custom Path, Arrive): the clip ends when the camera move
+   * completes (the renderer calls {@link onPassComplete}); the timeout armed
+   * here is only a runaway safety net.
+   */
+  private armClipEndTimers(): void {
+    this.passCompleteHandled = false;
+    if (this.isPassClip()) {
+      this.recordingTimeout = setTimeout(
+        () => this.finishClip(),
+        PATH_RECORDING_SAFETY_CAP_SECONDS * 1000,
+      );
+      return;
+    }
+
+    const target = this.recordingTargetSeconds();
+    this.recordingTimeout = setTimeout(() => this.finishClip(), target * 1000);
+
+    const freezeAt = this.freezeAtSeconds();
+    if (this.freezeFrameEnabled() && freezeAt < target) {
+      this.freezeTimeout = setTimeout(() => this.sceneFrozen.set(true), this.freezeStartSeconds() * 1000);
+      const resumeAt = freezeAt + this.freezeHoldSeconds();
+      if (resumeAt < target) {
+        this.freezeResumeTimeout = setTimeout(
+          () => this.sceneFrozen.set(false),
+          resumeAt * 1000,
+        );
+      }
+    }
+  }
+
+  /**
+   * When the scene starts slowing for the freeze frame: one ease before the freeze second, so
+   * the picture is completely still from "Freeze at" for the whole "Holds for" time.
+   */
+  private freezeStartSeconds(): number {
+    return Math.max(0, this.freezeAtSeconds() - FREEZE_EASE_DURATION_SECONDS);
+  }
+
+  /**
+   * Ends the clip at its planned boundary: stops the recorder, then applies
+   * the Loop setting — on, the animation restarts from its starting state at
+   * this exact moment so the exported video loops seamlessly; off, the scene
+   * holds its final frame until the user restarts or records again.
+   */
+  private finishClip(): void {
+    this.stopRecording();
+    if (this.restartsAfterClip()) {
+      this.sceneFrozen.set(false);
+      this.restartAnimationRequested.set(true);
+    } else {
+      this.sceneFrozen.set(true);
+    }
+  }
+
+  /**
+   * Whether the animation starts again when a clip ends. Arrive has no Loop
+   * option: its arrival always plays again, as it does between clips.
+   */
+  private restartsAfterClip(): boolean {
+    return this.isArriveClip() || this.loopEnabled();
+  }
+
+  /**
+   * Called by a renderer when a pass clip's camera move completes (the 2D
+   * Custom Path reaching B, or a 3D Arrive settling) while a recording or a
+   * preview timeline is active: optionally holds the final frame for the
+   * configured seconds, then ends the clip (or its preview). Repeat calls for
+   * the same pass are ignored, since renderers report every frame at the end.
+   *
+   * @param freezeScene - Whether to stop all motion during the hold. Arrive
+   *   keeps it running, so its stars can still fade back in and twinkle.
+   */
+  onPassComplete(freezeScene: boolean): void {
+    if (this.passCompleteHandled) {
+      return;
+    }
+    const isClipRunning = this.isRecording();
+    if (!isClipRunning && !this.previewActive()) {
+      return;
+    }
+    this.passCompleteHandled = true;
+    const holdSeconds = this.freezeFrameEnabled() ? this.freezeHoldSeconds() : 0;
+    const finish = (): void => (isClipRunning ? this.finishClip() : this.finishPreview());
+    if (holdSeconds <= 0) {
+      finish();
+      return;
+    }
+    if (freezeScene) {
+      this.sceneFrozen.set(true);
+    }
+    if (isClipRunning) {
+      this.pathHoldTimeout = setTimeout(finish, holdSeconds * 1000);
+    } else {
+      this.previewTimeouts.push(setTimeout(finish, holdSeconds * 1000));
+    }
+  }
+
+  /**
+   * Plays the animation exactly as a recording would — same freeze, hold,
+   * duration end and Loop behaviour — so the user can visualise the clip
+   * without recording. Started on every animation restart; a real recording
+   * supersedes it.
+   */
+  startClipPreview(): void {
+    if (this.isRecording()) {
+      return;
+    }
+    // Nothing to preview while a Custom Path is still being framed.
+    if (this.clipKind() === 'framing') {
+      this.stopClipPreview();
+      return;
+    }
+    this.stopClipPreview();
+    this.sceneFrozen.set(false);
+    this.passCompleteHandled = false;
+    this.previewActive.set(true);
+    this.previewElapsedSeconds.set(0);
+    this.previewInterval = setInterval(() => {
+      this.previewElapsedSeconds.update((s) => s + 1);
+    }, 1000);
+
+    // Pass clips end when the camera move completes (onPassComplete drives it).
+    if (this.isPassClip()) {
+      return;
+    }
+
+    const target = this.recordingTargetSeconds();
+    const freezeAt = this.freezeAtSeconds();
+    if (this.freezeFrameEnabled() && freezeAt < target) {
+      this.previewTimeouts.push(
+        setTimeout(() => this.sceneFrozen.set(true), this.freezeStartSeconds() * 1000),
+      );
+      const resumeAt = freezeAt + this.freezeHoldSeconds();
+      if (resumeAt < target) {
+        this.previewTimeouts.push(
+          setTimeout(() => this.sceneFrozen.set(false), resumeAt * 1000),
+        );
+      }
+    }
+    this.previewTimeouts.push(setTimeout(() => this.finishPreview(), target * 1000));
+  }
+
+  /**
+   * Ends the preview at the clip boundary, applying the Loop setting the way
+   * a real clip end would: on → restart (which begins the next preview run);
+   * off → hold the final frame.
+   */
+  private finishPreview(): void {
+    this.stopClipPreview();
+    if (this.restartsAfterClip()) {
+      this.sceneFrozen.set(false);
+      this.restartAnimationRequested.set(true);
+    } else {
+      this.sceneFrozen.set(true);
+    }
+  }
+
+  /** Cancels the preview timeline and its timers (a recording supersedes it). */
+  stopClipPreview(): void {
+    this.previewActive.set(false);
+    for (const timeout of this.previewTimeouts) {
+      clearTimeout(timeout);
+    }
+    this.previewTimeouts = [];
+    if (this.previewInterval) {
+      clearInterval(this.previewInterval);
+      this.previewInterval = null;
+    }
+  }
+
+  /**
+   * Updates the Loop option; switching it on releases a clip-end hold so the
+   * scene visibly resumes.
+   */
+  setLoopEnabled(on: boolean): void {
+    this.loopEnabled.set(on);
+    if (on) {
+      // A held clip end replays from its start, so a Custom Path stopped at B moves again.
+      if (this.sceneFrozen() && this.recordingState() === 'idle') {
+        this.restartAnimationRequested.set(true);
+      }
+      this.sceneFrozen.set(false);
+    }
+  }
+
+  /** Clears the duration interval, auto-stop, freeze, watchdog, and nudge timers. */
   private clearRecordingTimers(): void {
     if (this.recordingTimeout) {
       clearTimeout(this.recordingTimeout);
@@ -1259,6 +1711,18 @@ export class SimulationService implements OnDestroy {
     if (this.timerInterval) {
       clearInterval(this.timerInterval);
       this.timerInterval = null;
+    }
+    if (this.freezeTimeout) {
+      clearTimeout(this.freezeTimeout);
+      this.freezeTimeout = null;
+    }
+    if (this.freezeResumeTimeout) {
+      clearTimeout(this.freezeResumeTimeout);
+      this.freezeResumeTimeout = null;
+    }
+    if (this.pathHoldTimeout) {
+      clearTimeout(this.pathHoldTimeout);
+      this.pathHoldTimeout = null;
     }
     this.disarmEncoderWatchdog();
   }
@@ -1320,6 +1784,7 @@ export class SimulationService implements OnDestroy {
       this.pendingObjectUrl = null;
     }
     this.clearRecordingTimers();
+    this.stopClipPreview();
   }
 
   /**

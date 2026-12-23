@@ -78,6 +78,27 @@ describe('MicroSliderComponent', () => {
     expect(host.querySelector('.origin')).toBeNull();
   });
 
+  it('should leave the slider unnamed and unvoiced when no ariaLabel or valueText is given', () => {
+    TestBed.configureTestingModule({ imports: [HostComponent] });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    const native = (fixture.nativeElement as HTMLElement).querySelector('.native') as HTMLInputElement;
+    expect(native.hasAttribute('aria-label')).toBeFalse();
+    expect(native.hasAttribute('aria-valuetext')).toBeFalse();
+  });
+
+  it('should name the slider and speak the value text for screen readers', () => {
+    TestBed.configureTestingModule({ imports: [MicroSliderComponent] });
+    const fixture = TestBed.createComponent(MicroSliderComponent);
+    fixture.componentRef.setInput('value', 3);
+    fixture.componentRef.setInput('ariaLabel', 'Spin');
+    fixture.componentRef.setInput('valueText', '3 clockwise');
+    fixture.detectChanges();
+    const native = (fixture.nativeElement as HTMLElement).querySelector('.native') as HTMLInputElement;
+    expect(native.getAttribute('aria-label')).toBe('Spin');
+    expect(native.getAttribute('aria-valuetext')).toBe('3 clockwise');
+  });
+
   describe('with a resting point inside the range', () => {
     function create(value: number): HTMLElement {
       TestBed.configureTestingModule({ imports: [TwoWayHostComponent] });

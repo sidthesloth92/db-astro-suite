@@ -10,6 +10,20 @@
   border: 1px solid var(--db-color-border);
 }
 
+:host(.is-full) {
+  display: flex;
+}
+
+.group.is-full {
+  display: flex;
+  flex: 1;
+}
+
+.group.is-full .tab {
+  flex: 1;
+  justify-content: center;
+}
+
 .group[data-size="sm"] {
   padding: 2px;
   border-radius: 7px;

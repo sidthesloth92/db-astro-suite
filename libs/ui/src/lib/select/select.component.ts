@@ -30,6 +30,8 @@ export class SelectComponent {
   noBox = input<boolean>(false);
   /** Accessible name of the native select, for a select without a visible label. */
   ariaLabel = input<string>('');
+  /** When true, the select cannot be changed. */
+  disabled = input<boolean>(false);
 
   /** Emits the new selected value as a string (native `<select>` behaviour). */
   valueChange = output<string | number | boolean>();

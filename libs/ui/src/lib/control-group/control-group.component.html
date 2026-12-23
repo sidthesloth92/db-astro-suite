@@ -1,0 +1,9 @@
+<section class="group" [attr.aria-label]="title()">
+  <h3 class="head">
+    <span>{{ title() }}</span>
+    @if (tag(); as t) {
+      <span class="tag">{{ t }}</span>
+    }
+  </h3>
+  <ng-content />
+</section>

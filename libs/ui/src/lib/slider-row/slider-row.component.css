@@ -1,0 +1,37 @@
+:host {
+  display: block;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr) 3.4rem;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--db-color-text-dim);
+}
+
+.label-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slider {
+  min-width: 0;
+}
+
+.value {
+  font: 500 11px/1 var(--db-font-mono-code);
+  color: var(--db-color-text-primary);
+  text-align: right;
+  white-space: nowrap;
+}

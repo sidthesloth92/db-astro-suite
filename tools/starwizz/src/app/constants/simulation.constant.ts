@@ -1,11 +1,27 @@
-import { SelectItem } from '@db-astro-suite/ui';
+import { BottomNavItem, SegmentedTabOption, SelectItem } from '@db-astro-suite/ui';
 import {
   ControlKey,
   ControlMetadata,
   StarMotionDefaults,
   TravelDirection,
+  StarFieldGroups,
 } from '../models/simulation.model';
 import { RenderMode } from '../models/render-mode.model';
+
+/**
+ * Control-panel tab definitions, in render order: Scene (format, camera,
+ * path and recording options) and Stars (every star-appearance control).
+ */
+export const PANEL_SECTION_TABS: readonly SegmentedTabOption[] = [
+  { id: 'scene', label: 'Scene' },
+  { id: 'stars', label: 'Stars' },
+];
+
+/** The same panel sections as bottom-navigation items for the mobile sheet. */
+export const PANEL_SECTION_NAV_ITEMS: readonly BottomNavItem[] = [
+  { id: 'scene', label: 'Scene', iconName: 'scene' },
+  { id: 'stars', label: 'Stars', iconName: 'stars' },
+];
 
 export const CANVAS_DIMENSIONS = {
   width: 1080,
@@ -53,6 +69,7 @@ export const FORMAT_GROUPS: readonly { label: string; keys: readonly FormatKey[]
 export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   zoomRate: {
     label: 'Zoom Speed',
+    shortLabel: 'Zoom speed',
     description:
       'Controls how fast the camera zooms into the background. Higher values create a faster, more dramatic zoom.',
     min: 1,
@@ -76,6 +93,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   shootingStarSpeed: {
     label: 'Shooting Star Speed',
+    shortLabel: 'Shooting speed',
     description:
       'How fast shooting stars streak, as a multiple of the background star speed — so they always travel in the same direction as the stars, just faster.',
     min: 1,
@@ -89,6 +107,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   starSpeed: {
     label: 'Star Speed',
+    shortLabel: 'Speed',
     description: 'Controls the movement speed of background stars that create depth.',
     min: 0.5,
     max: 10,
@@ -101,6 +120,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   baseStarSize: {
     label: 'Star Size Multiplier',
+    shortLabel: 'Size',
     description: 'Controls the overall size of all stars in the simulation.',
     min: 1,
     max: 40,
@@ -110,6 +130,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   starCount: {
     label: 'Star Count',
+    shortLabel: 'Count',
     description:
       'Controls how many background stars are generated. Higher values create a denser starfield.',
     min: 500,
@@ -120,6 +141,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   starColorIntensity: {
     label: 'Star Color Intensity',
+    shortLabel: 'Color intensity',
     description:
       'Controls how saturated the star colours are. 1 is a light pastel wash, 3 is the natural default, and higher values push the tints into deep, vivid saturation.',
     min: 1,
@@ -130,6 +152,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   colorfulStarRatio: {
     label: 'Colorful Stars',
+    shortLabel: 'Colorful stars',
     description:
       'Controls how many stars get a colour other than white. 1 keeps the field mostly white; higher values trade white stars for blue, yellow and orange ones.',
     min: 1,
@@ -140,6 +163,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   twinkleStrength: {
     label: 'Star Twinkle',
+    shortLabel: 'Twinkle',
     description:
       'Controls how strongly stars shimmer. 0 disables the twinkle, 1–3 gives a subtle shimmer that survives video export cleanly, and higher values make stars pulse dramatically — at 10 they blink in and out.',
     min: 0,
@@ -150,6 +174,7 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
   },
   spikeAmount: {
     label: 'Diffraction Spikes',
+    shortLabel: 'Spikes',
     description:
       'Controls the four-point spikes on bright stars: how many stars get them and how long and bright the arms grow. 0 disables spikes; at 10 most stars carry prominent crosses.',
     min: 0,
@@ -165,6 +190,13 @@ export const CONTROLS: Record<ControlKey, ControlMetadata> = {
  * motion and stay visible regardless of the master Stars switch.
  */
 export const CAMERA_CONTROL_KEYS: readonly ControlKey[] = ['zoomRate', 'rotationRate'];
+
+/** The 2D Stars-tab sliders in their panel groups (Field, Look, Motion), in render order. */
+export const STAR_FIELD_GROUPS: StarFieldGroups = {
+  field: ['starCount', 'twinkleStrength'],
+  look: ['baseStarSize', 'starColorIntensity', 'colorfulStarRatio', 'spikeAmount'],
+  motion: ['starSpeed'],
+};
 
 /**
  * Background-starfield slider controls, in render order. These live inside the
@@ -230,6 +262,14 @@ export const STAR_LATERAL_FACTOR = 1;
 export const STAR_DEPTH_FACTOR = 1;
 
 /**
+ * Seconds the scene takes to glide to a full stop when freezing (and to
+ * spin back up on resume). Motion follows a smoothstep curve over this
+ * window, so it lingers near full speed briefly and then decelerates evenly
+ * into the stop rather than lurching the instant the freeze begins.
+ */
+export const FREEZE_EASE_DURATION_SECONDS = 1;
+
+/**
  * Galaxy (DSO) lateral glide speed for the Left/Right/Up/Down presets, in
  * on-screen px per frame per unit of internal `starSpeed`. Kept below 1 so the
  * backdrop always moves slower than even the most distant star (which drifts at
@@ -284,6 +324,23 @@ export const STAR_ANGLE_STEP = 5;
 
 /** Maximum zoom scale reachable by the path zoom slider / wheel. */
 export const MAX_ZOOM = 5;
+
+/**
+ * Custom Path wheel zoom: how much the view zooms per pixel of scroll. The zoom follows the
+ * scroll distance, so a trackpad swipe (many small wheel events) zooms as gently as a mouse
+ * wheel; about 5% per mouse notch.
+ */
+export const WHEEL_ZOOM_PER_PIXEL = 0.0005;
+
+/** Same as {@link WHEEL_ZOOM_PER_PIXEL} for a trackpad pinch, which reports far smaller deltas. */
+export const PINCH_ZOOM_PER_PIXEL = 0.006;
+
+/** Largest zoom step one wheel event can make (10%), so a fast flick stays controllable. */
+export const WHEEL_ZOOM_MAX_STEP = 0.1;
+
+/** Pixels per wheel "line" and "page", for browsers that report wheel deltas in those units. */
+export const WHEEL_LINE_PIXELS = 16;
+export const WHEEL_PAGE_PIXELS = 400;
 
 /** Travel-speed bounds for a Custom Path glide, in world px per second. */
 export const PATH_SPEED_MIN = 20;

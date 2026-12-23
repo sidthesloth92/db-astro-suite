@@ -105,10 +105,10 @@ test.describe("Starwizz simulator flow", () => {
     await starwizz.uploadImage(STARWIZZ_FIXTURE_IMAGE);
     await expect(starwizz.getClearButton()).toBeVisible({ timeout: 10000 });
 
-    const before = await starwizz.getControlReadout("Zoom Speed");
-    await starwizz.setControlValue("Zoom Speed", 6);
+    const before = await starwizz.getControlReadout("Zoom speed");
+    await starwizz.setControlValue("Zoom speed", 6);
     await expect
-      .poll(async () => starwizz.getControlReadout("Zoom Speed"))
+      .poll(async () => starwizz.getControlReadout("Zoom speed"))
       .not.toBe(before);
   });
 });
@@ -122,21 +122,24 @@ test.describe("Starwizz 3D mode", () => {
   });
 
   test("should swap the 2D controls for the 3D controls when 3D is chosen", async () => {
-    await expect(starwizz.getControlLabel("Zoom Speed")).toBeVisible();
+    await expect(starwizz.getControlLabel("Zoom speed")).toBeVisible();
 
     await starwizz.selectMode("3D");
-    await expect(starwizz.getControlLabel("Sharp Stars")).toBeVisible();
-    await expect(starwizz.getControlLabel("Star Amount")).toBeVisible();
-    await expect(starwizz.getControlLabel("Zoom Speed")).toBeHidden();
+    await expect(starwizz.getControlLabel("Style")).toBeVisible();
+    await expect(starwizz.getControlLabel("Zoom speed")).toBeHidden();
+
+    await starwizz.openSection("Stars");
+    await expect(starwizz.getControlLabel("Count")).toBeVisible();
+    await expect(starwizz.getControlLabel("Spikes")).toBeVisible();
   });
 
   test("should bring the 2D controls back when 2D is chosen again", async () => {
     await starwizz.selectMode("3D");
-    await expect(starwizz.getControlLabel("Star Amount")).toBeVisible();
+    await expect(starwizz.getControlLabel("Style")).toBeVisible();
 
     await starwizz.selectMode("2D");
-    await expect(starwizz.getControlLabel("Zoom Speed")).toBeVisible();
-    await expect(starwizz.getControlLabel("Star Amount")).toBeHidden();
+    await expect(starwizz.getControlLabel("Zoom speed")).toBeVisible();
+    await expect(starwizz.getControlLabel("Style")).toBeHidden();
   });
 });
 

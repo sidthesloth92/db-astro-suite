@@ -79,3 +79,8 @@ optgroup {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+.field:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

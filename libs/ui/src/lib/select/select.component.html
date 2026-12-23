@@ -7,6 +7,7 @@
       class="field"
       [attr.aria-label]="ariaLabel() || null"
       [value]="value()"
+      [disabled]="disabled()"
       (change)="onChange($event)"
     >
       @for (item of options(); track item.label) {

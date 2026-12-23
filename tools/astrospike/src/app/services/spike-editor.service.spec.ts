@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AnalyticsService, SharePromptService } from '@db-astro-suite/ui';
+import { COMPARE_INITIAL_POSITION } from '../constants/compare-handle.constants';
 import { CONTROLS } from '../constants/controls.constants';
 import {
   DETECTION_FAILED,
@@ -11,10 +12,13 @@ import {
   SAMPLE_IMAGE_MOBILE_FILE_NAME,
 } from '../constants/sample-image.constants';
 import { DIFFUSION_PRESET_SEED_AMOUNT } from '../constants/spike-presets.constants';
+import { EDIT_COALESCE_WINDOW_MS } from '../constants/edit-history.constants';
+import { CustomPreset } from '../models/custom-preset.model';
 import { DetectedStar } from '../models/detected-star.model';
 import { SupersededError } from '../models/detection.error';
 import { ExportResult } from '../models/export-result.model';
 import { UnsupportedFormatError } from '../models/image-load.error';
+import { defaultLook } from '../utils/editor-look.util';
 import { ImageLoadService } from './image-load.service';
 import { SpikeEditorService } from './spike-editor.service';
 import { SpikeExportService } from './spike-export.service';
@@ -567,7 +571,7 @@ describe('SpikeEditorService', () => {
       expect(service.controls.mist()).toBe(0);
       expect(service.overrides().size).toBe(0);
       expect(service.starAdjustments().size).toBe(0);
-      expect(service.comparePosition()).toBe(0);
+      expect(service.comparePosition()).toBe(COMPARE_INITIAL_POSITION);
       expect(service.isDirty()).toBeFalse();
     });
 
@@ -847,6 +851,632 @@ describe('SpikeEditorService', () => {
       expect(service.hasImage()).toBeFalse();
       // The sample is a nicety; its failure must never read as a user error.
       expect(service.imageError()).toBeNull();
+    });
+  });
+
+  // ==================== Added with undo/redo, custom presets and the brush ====================
+
+  /** A saved look built on JWST with a longer Length. */
+  function makeCustomPreset(id: string, length: number): CustomPreset {
+    const base = defaultLook();
+    return {
+      id,
+      name: `Look ${id}`,
+      look: {
+        ...base,
+        presetId: 'jwst',
+        spikeCount: 6,
+        controls: { ...base.controls, length },
+        customPresetId: id,
+      },
+    };
+  }
+
+  /** Makes the loader and detector succeed with the four fixture stars. */
+  async function stubSuccessfulLoad(): Promise<void> {
+    const bitmap = await buildBitmap(64, 64);
+    imageLoadSpy.loadImageFile.and.resolveTo({
+      bitmap,
+      meta: { fileName: 'm31.png', width: 64, height: 64 },
+    });
+    detectionSpy.detect.and.resolveTo([...STARS]);
+  }
+
+  /** Puts a ready image with the fixture stars in place, recording no history. */
+  async function placeReadyImage(): Promise<void> {
+    service.sourceImage.set(await buildBitmap(64, 64));
+    service.imageMeta.set({ fileName: 'm31.png', width: 64, height: 64 });
+    service.allStars.set(STARS);
+  }
+
+  describe('undo and redo', () => {
+    let now: number;
+
+    beforeEach(async () => {
+      now = 1000;
+      // The coalescing window is measured with performance.now, which
+      // jasmine.clock does not mock.
+      spyOn(performance, 'now').and.callFake(() => now);
+      await placeReadyImage();
+    });
+
+    it('should have nothing to undo or redo at first', () => {
+      expect(service.canUndo()).toBeFalse();
+      expect(service.canRedo()).toBeFalse();
+    });
+
+    it('should undo and redo a slider change', () => {
+      service.updateControl('length', 2);
+
+      service.undo();
+      expect(service.controls.length()).toBe(CONTROLS.length.initial);
+      expect(service.canRedo()).toBeTrue();
+
+      service.redo();
+      expect(service.controls.length()).toBe(2);
+      expect(analyticsSpy.trackEvent).toHaveBeenCalledWith('astrospike_undo', {});
+      expect(analyticsSpy.trackEvent).toHaveBeenCalledWith('astrospike_redo', {});
+    });
+
+    it('should undo a whole slider drag in one step', () => {
+      service.updateControl('length', 1.5);
+      now += 300;
+      service.updateControl('length', 2);
+      now += 300;
+      service.updateControl('length', 2.5);
+
+      service.undo();
+
+      expect(service.controls.length()).toBe(CONTROLS.length.initial);
+      expect(service.canUndo()).toBeFalse();
+    });
+
+    it('should start a new step after a pause longer than the join window', () => {
+      service.updateControl('length', 1.5);
+      now += EDIT_COALESCE_WINDOW_MS + 1;
+      service.updateControl('length', 2);
+
+      service.undo();
+
+      expect(service.controls.length()).toBe(1.5);
+      expect(service.canUndo()).toBeTrue();
+    });
+
+    it('should keep quick changes to two different sliders as separate steps', () => {
+      service.updateControl('length', 2);
+      now += 10;
+      service.updateControl('glow', 0.5);
+
+      service.undo();
+
+      expect(service.controls.glow()).toBe(CONTROLS.glow.initial);
+      expect(service.controls.length()).toBe(2);
+    });
+
+    it('should drop the redo side when a new edit is made after an undo', () => {
+      service.updateControl('length', 2);
+      service.undo();
+      expect(service.canRedo()).toBeTrue();
+
+      service.updateControl('glow', 0.3);
+
+      expect(service.canRedo()).toBeFalse();
+    });
+
+    it('should not record a slider set to the value it already has', () => {
+      service.updateControl('length', CONTROLS.length.initial);
+      expect(service.canUndo()).toBeFalse();
+    });
+
+    const mutators: readonly { name: string; edit: () => void; read: () => unknown }[] = [
+      { name: 'a preset change', edit: () => service.applyPreset('jwst'), read: () => service.look() },
+      { name: 'an arm-count change', edit: () => service.setSpikeCount(6), read: () => service.spikeCount() },
+      { name: 'a star toggle', edit: () => service.toggleStar(0), read: () => service.overrides() },
+      {
+        name: 'a star tweak',
+        edit: () => service.adjustStar(0, { lengthFactor: 2 }),
+        read: () => service.starAdjustments(),
+      },
+      { name: 'a star move', edit: () => service.moveStar(0, 3, 3), read: () => service.allStars() },
+      {
+        name: 'a brush stroke',
+        edit: () => {
+          service.beginExcludeStroke({ x: 10, y: 20 }, 0.6);
+          service.endExcludeStroke();
+        },
+        read: () => service.excludeStrokes(),
+      },
+    ];
+    for (const { name, edit, read } of mutators) {
+      it(`should take back ${name} in one undo step`, () => {
+        const before = read();
+
+        edit();
+        expect(service.canUndo()).toBeTrue();
+        service.undo();
+
+        expect(read()).toEqual(before);
+        expect(service.canUndo()).toBeFalse();
+      });
+    }
+
+    it('should take back a Reset', () => {
+      service.updateControl('length', 2);
+      now += EDIT_COALESCE_WINDOW_MS + 1;
+      service.resetAll();
+      expect(service.controls.length()).toBe(CONTROLS.length.initial);
+
+      service.undo();
+
+      expect(service.controls.length()).toBe(2);
+    });
+
+    it('should take back dropping a star tweak', () => {
+      service.adjustStar(0, { lengthFactor: 2 });
+      service.resetStarAdjustment(0);
+
+      service.undo();
+
+      expect(service.adjustmentFor(0).lengthFactor).toBe(2);
+    });
+
+    it('should not re-apply a preset that changes nothing as an undo step', () => {
+      service.applyPreset('classic');
+      expect(service.canUndo()).toBeFalse();
+    });
+
+    it('should refuse to undo or redo while the editor is busy', () => {
+      service.updateControl('length', 2);
+      service.isDetecting.set(true);
+
+      service.undo();
+      expect(service.controls.length()).toBe(2);
+
+      service.isDetecting.set(false);
+      service.undo();
+      service.isDetecting.set(true);
+      service.redo();
+      expect(service.controls.length()).toBe(CONTROLS.length.initial);
+    });
+
+    it('should forget the history when a new image loads', async () => {
+      service.updateControl('length', 2);
+      await stubSuccessfulLoad();
+
+      await service.loadImage(new File([''], 'm31.png', { type: 'image/png' }));
+
+      expect(service.canUndo()).toBeFalse();
+      expect(service.canRedo()).toBeFalse();
+    });
+
+    it('should forget an edit made while detection was running once the stars arrive', async () => {
+      const bitmap = await buildBitmap(64, 64);
+      imageLoadSpy.loadImageFile.and.resolveTo({
+        bitmap,
+        meta: { fileName: 'm31.png', width: 64, height: 64 },
+      });
+      let releaseStars: (stars: DetectedStar[]) => void = () => undefined;
+      detectionSpy.detect.and.returnValue(
+        new Promise<DetectedStar[]>((resolve) => {
+          releaseStars = resolve;
+        }),
+      );
+
+      const loading = service.loadImage(new File([''], 'm31.png', { type: 'image/png' }));
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(service.isDetecting()).toBeTrue();
+      service.updateControl('length', 2);
+      expect(service.canUndo()).toBeTrue();
+      releaseStars([...STARS]);
+      await loading;
+
+      expect(service.canUndo()).toBeFalse();
+      expect(service.allStars()).toEqual(STARS);
+      expect(service.controls.length()).toBe(2);
+    });
+
+    it('should forget the history when the image is cleared', () => {
+      service.updateControl('length', 2);
+
+      service.clearImage();
+
+      expect(service.canUndo()).toBeFalse();
+    });
+  });
+
+  describe('custom presets', () => {
+    it('should apply the whole saved look and name it in the picker', () => {
+      service.applyCustomPreset(makeCustomPreset('p1', 2));
+
+      expect(service.presetId()).toBe('jwst');
+      expect(service.spikeCount()).toBe(6);
+      expect(service.controls.length()).toBe(2);
+      expect(service.customPresetId()).toBe('p1');
+      expect(analyticsSpy.trackEvent).toHaveBeenCalledWith('astrospike_custom_preset_applied', {
+        preset: 'jwst',
+      });
+    });
+
+    it('should let the user undo applying a saved look', () => {
+      service.applyCustomPreset(makeCustomPreset('p1', 2));
+
+      service.undo();
+
+      expect(service.look()).toEqual(defaultLook());
+    });
+
+    it('should not spend an undo step on re-applying the look already on screen', () => {
+      const preset = makeCustomPreset('p1', 2);
+      service.applyCustomPreset(preset);
+
+      service.applyCustomPreset(preset);
+      service.undo();
+
+      expect(service.look()).toEqual(defaultLook());
+      expect(service.canUndo()).toBeFalse();
+    });
+
+    it('should name a just-saved preset without touching the look or the history', () => {
+      service.updateControl('length', 2);
+      const lookBefore = service.look();
+      const preset = makeCustomPreset('p1', 2);
+
+      service.noteCustomPresetSaved(preset, true);
+
+      expect(service.customPresetId()).toBe('p1');
+      expect(service.look().controls).toEqual(lookBefore.controls);
+      expect(service.look().presetId).toBe(lookBefore.presetId);
+      expect(analyticsSpy.trackEvent).toHaveBeenCalledWith('astrospike_custom_preset_saved', {
+        preset: 'jwst',
+        replaced: true,
+      });
+      service.undo();
+      expect(service.canUndo()).toBeFalse();
+    });
+
+    it('should name an updated preset as the active one', () => {
+      service.noteCustomPresetUpdated(makeCustomPreset('p2', 2));
+
+      expect(service.customPresetId()).toBe('p2');
+      expect(analyticsSpy.trackEvent).toHaveBeenCalledWith('astrospike_custom_preset_updated', {
+        preset: 'jwst',
+      });
+    });
+
+    it('should stop naming a deleted preset and keep its look on screen', () => {
+      service.applyCustomPreset(makeCustomPreset('p1', 2));
+
+      service.noteCustomPresetDeleted('p1');
+
+      expect(service.customPresetId()).toBeNull();
+      expect(service.presetId()).toBe('jwst');
+      expect(service.controls.length()).toBe(2);
+      expect(analyticsSpy.trackEvent).toHaveBeenCalledWith('astrospike_custom_preset_deleted', {});
+    });
+
+    it('should keep naming the active preset when a different one is deleted', () => {
+      service.applyCustomPreset(makeCustomPreset('p1', 2));
+
+      service.noteCustomPresetDeleted('p2');
+
+      expect(service.customPresetId()).toBe('p1');
+    });
+
+    it('should drop the saved look name when a built-in preset is picked', () => {
+      service.applyCustomPreset(makeCustomPreset('p1', 2));
+
+      service.applyPreset('classic');
+
+      expect(service.customPresetId()).toBeNull();
+      // The sliders carry over, as they do between built-ins.
+      expect(service.controls.length()).toBe(2);
+    });
+  });
+
+  describe('compare divider', () => {
+    it('should start in from the left edge, clear of the phone swipe-back zone', () => {
+      expect(service.comparePosition()).toBe(COMPARE_INITIAL_POSITION);
+    });
+
+    it('should report a fresh editor as clean with the divider at its start', () => {
+      expect(service.isDirty()).toBeFalse();
+    });
+
+    it('should report a moved divider as dirty and return it to its start on Reset', () => {
+      service.comparePosition.set(0);
+      expect(service.isDirty()).toBeTrue();
+
+      service.resetAll();
+
+      expect(service.comparePosition()).toBe(COMPARE_INITIAL_POSITION);
+      expect(service.isDirty()).toBeFalse();
+    });
+  });
+
+  describe('clearImage', () => {
+    it('should keep the look while removing the image', async () => {
+      await placeReadyImage();
+      service.applyPreset('jwst');
+      service.updateControl('length', 2);
+      service.exportFormat.set('jpeg');
+
+      service.clearImage();
+
+      expect(service.hasImage()).toBeFalse();
+      expect(service.allStars()).toEqual([]);
+      expect(service.presetId()).toBe('jwst');
+      expect(service.controls.length()).toBe(2);
+      expect(service.exportFormat()).toBe('jpeg');
+    });
+  });
+
+  describe('loadPastedImage', () => {
+    it('should load the pasted file like a dropped one and count the paste', async () => {
+      await stubSuccessfulLoad();
+      const file = new File([''], 'pasted.png', { type: 'image/png' });
+
+      await service.loadPastedImage(file);
+
+      expect(analyticsSpy.trackEvent).toHaveBeenCalledWith('astrospike_image_pasted', {});
+      expect(imageLoadSpy.loadImageFile).toHaveBeenCalledWith(file);
+      expect(analyticsSpy.trackEvent).toHaveBeenCalledWith(
+        'astrospike_image_loaded',
+        jasmine.objectContaining({ source: 'user' }),
+      );
+      expect(service.allStars()).toEqual(STARS);
+    });
+  });
+
+  describe('hide-spikes brush', () => {
+    beforeEach(async () => {
+      // Stars 0 and 1 are inside the default brightness cut; 2 and 3 are not.
+      await placeReadyImage();
+    });
+
+    /** Paints (or erases, per the brush mode) one dab over an image point. */
+    function dab(x: number, y: number, radius = 0.6): void {
+      service.beginExcludeStroke({ x, y }, radius);
+      service.endExcludeStroke();
+    }
+
+    function renderedIds(): number[] {
+      return service.renderedStars().map((star) => star.id);
+    }
+
+    it('should enter brush mode and set aside the other canvas tools', () => {
+      service.toggleAddStarMode();
+      service.starControlsId.set(1);
+      service.hoveredStarId.set(0);
+
+      service.toggleBrushMode();
+
+      expect(service.isBrushing()).toBeTrue();
+      expect(service.isAddingStar()).toBeFalse();
+      expect(service.starControlsId()).toBeNull();
+      expect(service.hoveredStarId()).toBeNull();
+      expect(analyticsSpy.trackEvent).toHaveBeenCalledWith('astrospike_brush_opened', {});
+    });
+
+    it('should leave brush mode on a second toggle and keep the painted areas', () => {
+      service.toggleBrushMode();
+      dab(10, 20);
+
+      service.toggleBrushMode();
+
+      expect(service.isBrushing()).toBeFalse();
+      expect(service.excludeStrokes().length).toBe(1);
+      expect(renderedIds()).toEqual([1]);
+    });
+
+    it('should leave brush mode when place-a-star mode is switched on', () => {
+      service.toggleBrushMode();
+
+      service.toggleAddStarMode();
+
+      expect(service.isBrushing()).toBeFalse();
+      expect(service.isAddingStar()).toBeTrue();
+    });
+
+    it('should start a stroke in the current brush mode', () => {
+      service.brushMode.set('erase');
+
+      service.beginExcludeStroke({ x: 5, y: 6 }, 4);
+
+      expect(service.activeStroke()).toEqual({ mode: 'erase', radius: 4, points: [{ x: 5, y: 6 }] });
+    });
+
+    it('should not start a stroke without an image or with no brush size', () => {
+      service.beginExcludeStroke({ x: 5, y: 6 }, 0);
+      expect(service.activeStroke()).toBeNull();
+
+      service.sourceImage.set(null);
+      service.beginExcludeStroke({ x: 5, y: 6 }, 4);
+
+      expect(service.activeStroke()).toBeNull();
+      expect(service.canUndo()).toBeFalse();
+    });
+
+    it('should extend the stroke in progress and finish it into the painted areas', () => {
+      service.beginExcludeStroke({ x: 1, y: 1 }, 2);
+      service.extendExcludeStroke({ x: 2, y: 2 });
+      service.extendExcludeStroke({ x: 3, y: 3 });
+
+      service.endExcludeStroke();
+
+      expect(service.activeStroke()).toBeNull();
+      expect(service.excludeStrokes()).toEqual([
+        { mode: 'paint', radius: 2, points: [{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }] },
+      ]);
+    });
+
+    it('should ignore a brush move when no stroke is in progress', () => {
+      service.extendExcludeStroke({ x: 2, y: 2 });
+      expect(service.activeStroke()).toBeNull();
+    });
+
+    it('should hide the spikes of a star under the stroke while it is still being painted', () => {
+      service.beginExcludeStroke({ x: 10, y: 20 }, 0.6);
+
+      expect(service.excludedStarIds().has(0)).toBeTrue();
+      expect(renderedIds()).toEqual([1]);
+    });
+
+    it('should take spikes away from painted stars only', () => {
+      dab(10, 20);
+
+      expect([...service.excludedStarIds()]).toEqual([0]);
+      expect(renderedIds()).toEqual([1]);
+      expect(service.renderParams()?.stars.map((star) => star.id)).toEqual([1]);
+    });
+
+    it('should give spikes back where an erasing stroke passes', () => {
+      dab(10, 20);
+      service.brushMode.set('erase');
+
+      dab(10, 20);
+
+      expect(service.excludedStarIds().size).toBe(0);
+      expect(renderedIds()).toEqual([0, 1]);
+    });
+
+    it('should still show a star the user turned on inside a painted area', () => {
+      service.overrides.set(new Map([[0, true]]));
+      service.excludeStrokes.set([{ mode: 'paint', radius: 0.6, points: [{ x: 10, y: 20 }] }]);
+
+      expect(renderedIds()).toEqual([0, 1]);
+    });
+
+    it('should bring a hidden star back when it is clicked', () => {
+      dab(10, 20);
+
+      service.toggleStar(0);
+
+      expect(renderedIds()).toEqual([0, 1]);
+      expect(service.overrides().get(0)).toBeTrue();
+    });
+
+    it('should hide a star that was turned on when a later stroke paints over it', () => {
+      service.toggleStar(3); // beyond the cut, so it is forced on
+      service.toggleStar(2);
+      expect(renderedIds()).toEqual([0, 1, 2, 3]);
+
+      dab(13, 23);
+
+      expect(service.overrides().has(3)).toBeFalse();
+      expect(service.overrides().get(2)).toBeTrue();
+      expect(renderedIds()).toEqual([0, 1, 2]);
+    });
+
+    it('should leave turned-on stars alone when erasing', () => {
+      service.toggleStar(3);
+      service.brushMode.set('erase');
+
+      dab(13, 23);
+
+      expect(service.overrides().get(3)).toBeTrue();
+    });
+
+    it('should count only the spikes the areas take away', () => {
+      expect(service.hiddenSpikeCount()).toBe(0);
+
+      dab(10, 20); // inside the cut: loses its spikes
+      dab(13, 23); // below the cut: had no spikes to lose
+
+      expect(service.hiddenSpikeCount()).toBe(1);
+    });
+
+    it('should make the look dirty once an area is painted', () => {
+      expect(service.isDirty()).toBeFalse();
+
+      dab(10, 20);
+
+      expect(service.isDirty()).toBeTrue();
+    });
+
+    it('should undo each stroke as one step, however many points it has', () => {
+      dab(10, 20);
+      service.beginExcludeStroke({ x: 30, y: 30 }, 2);
+      service.extendExcludeStroke({ x: 31, y: 30 });
+      service.extendExcludeStroke({ x: 32, y: 30 });
+      service.endExcludeStroke();
+
+      service.undo();
+      expect(service.excludeStrokes().length).toBe(1);
+
+      service.undo();
+      expect(service.excludeStrokes()).toEqual([]);
+      expect(service.canUndo()).toBeFalse();
+    });
+
+    it('should refuse to undo in the middle of a stroke', () => {
+      dab(10, 20);
+      service.beginExcludeStroke({ x: 30, y: 30 }, 2);
+
+      service.undo();
+      expect(service.activeStroke()).not.toBeNull();
+      expect(service.excludeStrokes().length).toBe(1);
+
+      service.endExcludeStroke();
+      expect(service.excludeStrokes().length).toBe(2);
+    });
+
+    it('should refuse to redo in the middle of a stroke', () => {
+      dab(10, 20);
+      service.undo();
+      expect(service.canRedo()).toBeTrue();
+      // Painting starts a new line of edits, so the redo side is dropped
+      // the moment the stroke begins.
+      service.beginExcludeStroke({ x: 30, y: 30 }, 2);
+
+      service.redo();
+
+      expect(service.activeStroke()).not.toBeNull();
+      expect(service.excludeStrokes()).toEqual([]);
+    });
+
+    it('should clear every painted area as one undo step', () => {
+      dab(10, 20);
+      dab(13, 23);
+
+      service.clearExcludeAreas();
+      expect(service.excludeStrokes()).toEqual([]);
+      expect(renderedIds()).toEqual([0, 1]);
+      expect(analyticsSpy.trackEvent).toHaveBeenCalledWith('astrospike_brush_cleared', {});
+
+      service.undo();
+      expect(service.excludeStrokes().length).toBe(2);
+    });
+
+    it('should record nothing when there is nothing to clear', () => {
+      service.clearExcludeAreas();
+
+      expect(service.canUndo()).toBeFalse();
+      expect(analyticsSpy.trackEvent).not.toHaveBeenCalledWith('astrospike_brush_cleared', {});
+    });
+
+    it('should remove the painted areas and leave brush mode on Reset', () => {
+      service.toggleBrushMode();
+      dab(10, 20);
+      service.beginExcludeStroke({ x: 30, y: 30 }, 2);
+
+      service.resetAll();
+
+      expect(service.excludeStrokes()).toEqual([]);
+      expect(service.activeStroke()).toBeNull();
+      expect(service.isBrushing()).toBeFalse();
+      expect(renderedIds()).toEqual([0, 1]);
+    });
+
+    it('should remove the painted areas and leave brush mode when a new image loads', async () => {
+      service.toggleBrushMode();
+      dab(10, 20);
+      await stubSuccessfulLoad();
+
+      await service.loadImage(new File([''], 'next.png', { type: 'image/png' }));
+
+      expect(service.excludeStrokes()).toEqual([]);
+      expect(service.activeStroke()).toBeNull();
+      expect(service.isBrushing()).toBeFalse();
     });
   });
 });

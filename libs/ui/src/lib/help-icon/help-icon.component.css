@@ -1,0 +1,43 @@
+:host {
+  display: inline-flex;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+:host-context(.dba-help-scope:hover),
+:host(:focus-within) {
+  opacity: 1;
+}
+
+/* No hover on touch screens: always show the help. */
+@media (hover: none) {
+  :host {
+    opacity: 1;
+  }
+}
+
+.help-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--db-color-text-dim);
+  cursor: help;
+  border-radius: 50%;
+  transition: color 150ms ease;
+}
+
+.help-icon:hover,
+.help-icon:focus-visible {
+  color: var(--db-color-cyan);
+  outline: none;
+}
+
+.help-icon:focus-visible {
+  box-shadow: 0 0 0 2px var(--db-color-cyan);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host {
+    transition: none;
+  }
+}

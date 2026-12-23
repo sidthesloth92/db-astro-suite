@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import {
   DIRECTION_VECTORS,
+  FREEZE_EASE_DURATION_SECONDS,
   GALAXY_PAN_FACTOR,
   MIN_SCALE,
 } from '../../constants/simulation.constant';
@@ -27,7 +28,9 @@ import { LateralGlide } from '../../models/lateral-glide.model';
 import { RgbColor, StarSprites } from '../../models/star-appearance.model';
 import { Scene3dService } from '../../services/scene3d.service';
 import { SimulationService } from '../../services/simulation.service';
+import { easedPassProgress, motionScaleFor, stepMotionRamp } from '../../utils/freeze-ease.util';
 import { computeLateralGlide, lateralGlideFrame } from '../../utils/lateral-glide.util';
+import { wheelZoomFactor } from '../../utils/wheel-zoom.util';
 import { colorMixForIntensity, mixRgb, tintForIntensity } from '../../utils/star-appearance.util';
 import { ClearImageButton } from './clear-image-button/clear-image-button';
 import { HudOverlay } from './hud-overlay/hud-overlay';
@@ -118,6 +121,24 @@ export class Simulator implements AfterViewInit {
   /** On-screen px the backdrop has glided in the current lateral (Left/Right/Up/Down) loop. */
   private lateralTravelled = 0;
   private starSprites: StarSprites | null = null;
+  /**
+   * Linear freeze progress in [0, 1]: 1 = full motion, 0 = frozen. Advanced
+   * at a fixed rate so the transition always spans
+   * {@link FREEZE_EASE_DURATION_SECONDS}.
+   */
+  private motionRamp = 1;
+  /**
+   * Smoothstep-shaped motion multiplier derived from {@link motionRamp} and
+   * applied to every per-frame delta, so freezes decelerate evenly into a
+   * stop (and accelerate back up on resume) rather than lurching.
+   */
+  private motionScale = 1;
+  /** Virtual scene clock (seconds) advanced by scaled frame time — drives the twinkle. */
+  private sceneTimeSeconds = 0;
+  /** Wall-clock timestamp (ms) of the previous animation frame. */
+  private lastFrameMs: number | null = null;
+  /** True once a Custom Path pass that ends in a stop has begun its closing slow-down. */
+  private pathEasingOut = false;
   private lastShootingStarSpawn = 0;
   private animationFrameId: number | null = null;
 
@@ -168,8 +189,12 @@ export class Simulator implements AfterViewInit {
       if (this.simService.isPathMode() && this.simService.canPlayPath()) {
         this.pathReversed = false;
         this.pathLegStart = performance.now();
+        this.pathEasingOut = false;
         this.simService.playPath();
       }
+      // The recorded clip starts at full speed — no ease-in at frame 0.
+      this.motionRamp = 1;
+      this.motionScale = 1;
       this.simService.resetAndRecordRequested.set(false);
       requestAnimationFrame(() => {
         this.renderFrame();
@@ -184,16 +209,25 @@ export class Simulator implements AfterViewInit {
     if (this.simService.is3dMode()) return;
     const shouldRestart = this.simService.restartAnimationRequested();
     if (shouldRestart) {
+      // A restart always releases a held frame (loop-off clip end or freeze).
+      this.simService.sceneFrozen.set(false);
       if (this.simService.isPathMode() && this.simService.pathFinalized()) {
         // Restart the fixed path from A (keeps looping).
         this.pathReversed = false;
         this.pathLegStart = performance.now();
+        this.pathEasingOut = false;
         this.simService.playPath();
       } else {
         this.currentRotation = 0;
         this.resetCameraFraming();
       }
       this.simService.restartAnimationRequested.set(false);
+      // A fresh run starts at full speed — easing only shapes mid-run freezes.
+      this.motionRamp = 1;
+      this.motionScale = 1;
+      // Every restart plays the clip timeline as a recording would, so the
+      // user can preview freeze/duration/loop behaviour without recording.
+      this.simService.startClipPreview();
     }
   });
 
@@ -425,9 +459,32 @@ export class Simulator implements AfterViewInit {
     // The 2D scene is hidden in 3D mode, so it neither advances nor draws.
     if (!this.ctx || this.simService.is3dMode()) return;
 
-    if (this.simService.isImageLoaded()) {
+    // Advance the freeze ramp at a fixed rate so the transition always spans
+    // FREEZE_EASE_DURATION_SECONDS, then smoothstep it: motion lingers near
+    // full speed briefly, decelerates evenly, and eases into a full stop
+    // (symmetric on resume). The scene keeps rendering throughout — an active
+    // recording must keep capturing.
+    // A Custom Path pass that ends in a stop also counts as stopping once it
+    // reaches its closing slow-down, so the stars settle together with the camera.
+    const nowMs = performance.now();
+    const dt = Math.min(0.05, this.lastFrameMs === null ? 0.016 : (nowMs - this.lastFrameMs) / 1000);
+    this.lastFrameMs = nowMs;
+    // The slow-into-B flag only means something while a Custom Path is playing. Once it has
+    // stopped, sceneFrozen alone decides whether B is held, so reframing A and B stays live.
+    if (!this.simService.isPathMode() || !this.simService.pathPlaying()) this.pathEasingOut = false;
+    const isStopping = this.simService.sceneFrozen() || this.pathEasingOut;
+    this.motionRamp = stepMotionRamp(this.motionRamp, isStopping, dt, FREEZE_EASE_DURATION_SECONDS);
+    this.motionScale = motionScaleFor(this.motionRamp);
+    this.sceneTimeSeconds += dt * this.motionScale;
+
+    // The path camera runs on its own eased clock, so it keeps advancing until
+    // it lands on B even after the star motion has settled.
+    const isPathPlaying = this.simService.isPathMode() && this.simService.pathPlaying();
+    if (this.simService.isImageLoaded() && (this.motionScale > 0 || isPathPlaying)) {
       this.updateGlobalState();
-      this.handleShootingStarSpawning();
+      if (!isStopping) {
+        this.handleShootingStarSpawning();
+      }
     }
 
     this.renderFrame();
@@ -494,7 +551,8 @@ export class Simulator implements AfterViewInit {
     if (!glide) {
       return;
     }
-    this.lateralTravelled += this.simService.getInternalValue('starSpeed') * GALAXY_PAN_FACTOR;
+    this.lateralTravelled +=
+      this.simService.getInternalValue('starSpeed') * GALAXY_PAN_FACTOR * this.motionScale;
     if (this.lateralTravelled > glide.travel) {
       this.lateralTravelled = 0;
     }
@@ -508,11 +566,12 @@ export class Simulator implements AfterViewInit {
     }
 
     const dir = DIRECTION_VECTORS[this.simService.travelDirection()];
-    const zoomStep = this.simService.getInternalValue('zoomRate');
+    const zoomStep = this.simService.getInternalValue('zoomRate') * this.motionScale;
+    const rotationStep = this.simService.getInternalValue('rotationRate') * this.motionScale;
 
     if (dir.z < 0) {
       // Forward — spin the vortex and zoom into the object, wrapping to MIN_SCALE.
-      this.currentRotation += this.simService.getInternalValue('rotationRate');
+      this.currentRotation += rotationStep;
       if (this.currentScale < TARGET_SCALE) {
         this.currentScale += zoomStep;
       } else {
@@ -520,7 +579,7 @@ export class Simulator implements AfterViewInit {
       }
     } else if (dir.z > 0) {
       // Backward — spin the vortex and zoom out (recede), wrapping to TARGET_SCALE.
-      this.currentRotation += this.simService.getInternalValue('rotationRate');
+      this.currentRotation += rotationStep;
       if (this.currentScale > MIN_SCALE) {
         this.currentScale -= zoomStep;
       } else {
@@ -576,6 +635,7 @@ export class Simulator implements AfterViewInit {
       // Playback just began — start the A→B timer on this exact frame so the
       // first elapsed reading is ~0 (otherwise the glide snaps straight to B).
       this.pathLegStart = performance.now();
+      this.pathEasingOut = false;
       this.pathReversed = false;
     }
     this.wasPlaying = playing;
@@ -608,7 +668,15 @@ export class Simulator implements AfterViewInit {
 
     const duration = Math.max(0.001, this.simService.pathDurationSeconds());
     const elapsed = (performance.now() - this.pathLegStart) / 1000;
-    const t = Math.min(1, elapsed / duration);
+    // A pass that stops at B (end hold, or Loop off) glides into it; one that
+    // loops straight back to A keeps a constant speed.
+    const isPassClip = this.simService.isPathClip();
+    const endsInStop = isPassClip ? this.simService.passEndsInStop() : !this.simService.loopEnabled();
+    const easeSeconds = endsInStop ? FREEZE_EASE_DURATION_SECONDS : 0;
+    const t = easedPassProgress(elapsed, duration, easeSeconds);
+    if (easeSeconds > 0 && elapsed >= duration - Math.min(easeSeconds, duration)) {
+      this.pathEasingOut = true;
+    }
 
     this.simService.setLiveCamera({
       panX: start.panX + (end.panX - start.panX) * t,
@@ -617,10 +685,22 @@ export class Simulator implements AfterViewInit {
     });
 
     if (t >= 1) {
-      // We've reached B this frame (lerp at t=1 == end). Restart the timer so the
-      // next frame begins a fresh A→B leg — looping from the beginning without
-      // skipping B (don't overwrite to A here, or B would never render).
-      this.pathLegStart = performance.now();
+      // We've reached B this frame (lerp at t=1 == end).
+      if (isPassClip && (this.simService.isRecording() || this.simService.previewActive())) {
+        // The clip (or its preview) ends with the pass — the service applies
+        // the optional end-of-path hold and the Loop setting.
+        this.simService.onPassComplete(true);
+      } else if (this.simService.loopEnabled()) {
+        // Restart the timer so the next frame begins a fresh A→B leg —
+        // looping from the beginning without skipping B (don't overwrite to A
+        // here, or B would never render).
+        this.pathLegStart = performance.now();
+        this.pathEasingOut = false;
+      } else {
+        // Loop off: hold the final framing until Restart / Loop re-enable.
+        this.simService.stopPath();
+        this.simService.sceneFrozen.set(true);
+      }
     }
   }
 
@@ -630,7 +710,12 @@ export class Simulator implements AfterViewInit {
    * a pinch-zoom once a second finger lands (path mode, while authoring).
    */
   protected onCanvasPointerDown(event: PointerEvent) {
-    if (!this.simService.isPathMode() || this.simService.pathFinalized()) {
+    // Framing is locked while recording, like every other setting.
+    if (
+      !this.simService.isPathMode() ||
+      this.simService.pathFinalized() ||
+      this.simService.recordingState() !== 'idle'
+    ) {
       return;
     }
     (event.target as HTMLElement).setPointerCapture?.(event.pointerId);
@@ -713,11 +798,15 @@ export class Simulator implements AfterViewInit {
 
   /** Wheel over the preview — zoom the live camera (path mode, not playing). */
   protected onCanvasWheel(event: WheelEvent) {
-    if (!this.simService.isPathMode() || this.simService.pathFinalized()) {
+    if (
+      !this.simService.isPathMode() ||
+      this.simService.pathFinalized() ||
+      this.simService.recordingState() !== 'idle'
+    ) {
       return;
     }
     event.preventDefault();
-    const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+    const factor = wheelZoomFactor(event);
     this.simService.updateLiveCamera({ scale: this.simService.liveCamera().scale * factor });
   }
 
@@ -834,11 +923,13 @@ export class Simulator implements AfterViewInit {
     // once the path is fixed (finalizePath derives the star motion).
     if (this.simService.isPathMode() && !this.simService.pathFinalized()) return;
 
-    const isMoving = this.simService.isImageLoaded();
-    const timeSeconds = performance.now() / 1000;
+    // Star motion and the twinkle clock both run on the eased motion scale,
+    // so a freeze glides the whole field to a fully static frame.
+    const isMoving = this.simService.isImageLoaded() && this.motionScale > 0;
+    const timeSeconds = this.sceneTimeSeconds;
 
     for (const star of this.simService.stars()) {
-      if (isMoving) star.update();
+      if (isMoving) star.update(this.motionScale);
       star.draw(this.ctx, this.width, this.currentScale, this.starSprites, timeSeconds);
     }
 
@@ -847,7 +938,7 @@ export class Simulator implements AfterViewInit {
       // tinted background field.
       const whiteGlow = this.starSprites?.glow[WHITE_STAR_INDEX] ?? null;
       for (const star of this.simService.shootingStars()) {
-        if (isMoving) star.update();
+        if (isMoving) star.update(this.motionScale);
         star.draw(this.ctx, this.width, this.currentScale, whiteGlow);
       }
     }

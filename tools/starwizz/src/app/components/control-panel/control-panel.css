@@ -24,6 +24,7 @@
   }
 
   /* Stacked layout: the page scrolls, so nothing is pinned. */
+  .panel-top,
   .panel-scroll,
   .panel-footer {
     display: contents;
@@ -43,10 +44,10 @@
   background: var(--db-color-surface);
   border: 1px solid var(--db-color-border);
   border-radius: 12px;
-  padding: 20px;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   color: var(--db-color-text-primary);
   font-family: var(--db-font-ui);
 }
@@ -72,6 +73,7 @@
 }
 
 /* The bottom sheet scrolls as a whole, so nothing is pinned inside it. */
+:host(.in-sheet) .panel-top,
 :host(.in-sheet) .panel-scroll,
 :host(.in-sheet) .panel-footer {
   display: contents;
@@ -79,6 +81,24 @@
 
 :host(.in-sheet) .record-row > .record-split {
   display: none;
+}
+
+/* In-sheet, the sheet's bottom navigation drives the tab switching. */
+:host(.in-sheet) .panel-tabs {
+  display: none;
+}
+
+/* Format, Mode and the Scene / Stars tabs: always visible above the scrolling settings. */
+.panel-top {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* The Scene / Stars tabs span the panel so the two halves read as equal. */
+.panel-tabs {
+  display: flex;
 }
 
 :host(.in-sheet) .record-row {
@@ -96,7 +116,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   margin-inline: -8px -14px;
   padding-inline: 8px 14px;
   overflow-y: auto;
@@ -107,15 +127,15 @@
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding-top: 16px;
+  gap: 10px;
+  padding-top: 12px;
   border-top: 1px solid var(--db-color-border);
 }
 
 .panel-header {
   display: flex;
   align-items: center;
-  padding-bottom: 12px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--db-color-border);
 }
 
@@ -163,25 +183,31 @@
   outline-offset: 2px;
 }
 
-.format-row,
-.slider-row {
+.field-row {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.format-label-row,
-.slider-label-row,
-.record-aux {
+/* A label and a compact control on one line (Format, Mode), to save height. */
+.field-row.is-inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* The format picker takes the rest of the line beside its label. */
+.field-row.is-inline dba-ui-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 220px;
+}
+
+.field-label-row {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.row-value {
-  margin-left: auto;
-  font: 500 11px/1 var(--db-font-mono-code);
-  color: var(--db-color-text-primary);
 }
 
 .row-label {
@@ -191,21 +217,6 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--db-color-text-dim);
-}
-
-.help-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--db-color-text-primary);
-  cursor: help;
-  transition: color 150ms ease;
-}
-
-.help-icon:hover,
-.help-icon:focus-visible {
-  color: var(--db-color-cyan);
-  outline: none;
 }
 
 .notice-icon {
@@ -299,20 +310,28 @@
   font-variant-numeric: tabular-nums;
 }
 
-.record-aux {
+/* "Clip length", "Starts at", "Holds for": a label and a seconds box on one line. */
+.inline-field {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-
-.record-aux-label {
-  font-family: var(--db-font-ui);
-  font-size: 11px;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
   color: var(--db-color-text-dim);
 }
 
-.path-section,
-.stars-section {
+.seconds-input {
+  width: 84px;
+}
+
+.record-warning {
+  margin: 0;
+  font: 500 11px/1.4 var(--db-font-ui);
+  color: var(--db-color-text-muted);
+}
+
+/* The Custom Path framing tools sit in their own card under Direction. */
+.path-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -322,11 +341,12 @@
   background: var(--db-color-surface-hi);
 }
 
-.stars-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+/* The master "Show stars" switch reads as the headline of the Stars tab. */
+.master-row {
+  padding: 4px 12px;
+  border: 1px solid var(--db-color-border);
+  border-radius: 10px;
+  background: var(--db-color-surface-hi);
 }
 
 .path-hint {
@@ -336,13 +356,36 @@
   color: var(--db-color-text-dim);
 }
 
-.path-keyframes {
+.button-row {
   display: flex;
   gap: 8px;
 }
 
-.path-keyframes dba-ui-text-button {
+.button-row dba-ui-text-button {
   flex: 1;
   min-width: 0;
   display: flex;
+}
+
+/* Wraps the settings so one switch locks them all while recording; lays out like .panel-scroll. */
+.settings-lock {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-lock:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.locked-note {
+  margin: 0;
+  font-family: var(--db-font-ui);
+  font-size: 12px;
+  color: var(--db-color-text-dim);
 }

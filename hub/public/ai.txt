@@ -39,6 +39,8 @@ Technical-Details:
 - Engine: Client-side star detection (luminance conversion, median-mesh background modelling, MAD noise thresholding, connected-component measurement) plus additive sprite-based spike rendering.
 - Rejection: Hot pixels, satellite trails, and large diffuse blobs are excluded so only genuine point sources are spiked.
 - Controls: Preset (Subtle / Classic / JWST), star count, spike length, brightness, rotation, 4- or 6-spike toggle, per-star click toggling.
+- Input: PNG, JPEG or TIFF (including 16-bit TIFF).
+- Areas: a brush marks regions whose stars get no spikes.
 - Output: PNG or JPEG at the source image's original resolution.
 Privacy: Fully client-side — the image is never uploaded; detection runs in a Web Worker in the browser.
 Usage-Context: Giving refractor captures the spiked look of a reflector, or matching the JWST aesthetic, without masking stars by hand in an editor.

@@ -29,6 +29,7 @@ export type SegmentedTabsSize = 'sm' | 'md';
   templateUrl: './segmented-tabs.component.html',
   styleUrls: ['./segmented-tabs.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.is-full]': 'fullWidth()' },
 })
 export class SegmentedTabsComponent {
   /** Tab descriptors rendered in order. Must contain at least one option. */
@@ -37,6 +38,8 @@ export class SegmentedTabsComponent {
   value = input.required<string>();
   /** Visual size of the pill group. Defaults to `'md'`. */
   size = input<SegmentedTabsSize>('md');
+  /** When true the tabs stretch to fill the container, sharing the width equally. */
+  fullWidth = input<boolean>(false);
   /** Disables interaction and dims the whole group. */
   disabled = input<boolean>(false);
   /**

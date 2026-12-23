@@ -1,4 +1,4 @@
-<div class="group" role="tablist" [attr.data-size]="size()" [class.is-disabled]="disabled()">
+<div class="group" role="tablist" [attr.data-size]="size()" [class.is-disabled]="disabled()" [class.is-full]="fullWidth()">
   @for (opt of options(); track opt.id) {
     <button
       type="button"

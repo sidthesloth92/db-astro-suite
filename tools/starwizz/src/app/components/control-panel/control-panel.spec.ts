@@ -23,6 +23,50 @@ describe('ControlPanel', () => {
     fixture.detectChanges();
   });
 
+  /** The panel's root element. */
+  function panel(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+  /** Accessible names of the sliders currently shown. */
+  function sliderNames(): string[] {
+    return Array.from(panel().querySelectorAll('input[type="range"]')).map(
+      (input) => input.getAttribute('aria-label') ?? '',
+    );
+  }
+  /** The slider with this accessible name, if shown. */
+  function slider(name: string): HTMLInputElement | null {
+    return panel().querySelector<HTMLInputElement>(`input[type="range"][aria-label="${name}"]`);
+  }
+  /** The whole inline row of the named slider (label, track and value). */
+  function sliderRow(name: string): HTMLElement | null {
+    return slider(name)?.closest<HTMLElement>('dba-ui-slider-row') ?? null;
+  }
+  /** Value of the named slider as shown and spoken (for example "3 ↻" or "Off"). */
+  function sliderValue(name: string): string | null {
+    return slider(name)?.getAttribute('aria-valuetext') ?? null;
+  }
+  /** Accessible names of the on/off switches currently shown. */
+  function switchNames(): string[] {
+    return Array.from(panel().querySelectorAll('[role="switch"]')).map(
+      (button) => button.getAttribute('aria-label') ?? '',
+    );
+  }
+  /** Labels of the select and tab rows (Format, Mode, Direction, Style). */
+  function fieldLabels(): string[] {
+    return Array.from(panel().querySelectorAll('.row-label')).map((label) => label.textContent?.trim() ?? '');
+  }
+  /** Titles of the setting groups in the active tab (Camera, Motion, Timing...). */
+  function groupTitles(): string[] {
+    return Array.from(panel().querySelectorAll('dba-ui-control-group section')).map(
+      (group) => group.getAttribute('aria-label') ?? '',
+    );
+  }
+  /** Shows the given tab of the panel. */
+  function openTab(section: 'scene' | 'stars'): void {
+    component.onPanelSectionChange(section);
+    fixture.detectChanges();
+  }
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
@@ -42,27 +86,19 @@ describe('ControlPanel', () => {
   });
 
   describe('2D Rotation', () => {
-    /** The Rotation slider row of the 2D panel. */
-    function rotationRow(): HTMLElement | undefined {
-      const rows = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.slider-row');
-      return Array.from(rows).find(
-        (candidate) => candidate.querySelector('.row-label')?.textContent?.trim() === 'Rotation',
-      );
-    }
-
     it('should start on the same gentle clockwise turn the app has always opened with', () => {
       expect(simService.getControlValue('rotationRate')).toBe(3);
-      expect(rotationRow()?.querySelector('.row-value')?.textContent?.trim()).toBe('3 \u21BB');
+      expect(sliderValue('Rotation')).toBe('3 \u21BB');
     });
 
     it('should mark the middle of the track, where the handle rests when rotation is off', () => {
-      expect(rotationRow()?.querySelector('.origin')).not.toBeNull();
+      expect(sliderRow('Rotation')?.querySelector('.origin')).not.toBeNull();
 
       component.updateControlValue('rotationRate', 0);
       fixture.detectChanges();
 
-      expect(rotationRow()?.querySelector<HTMLElement>('.dot')?.style.left).toBe('50%');
-      expect(rotationRow()?.querySelector('.row-value')?.textContent?.trim()).toBe('Off');
+      expect(sliderRow('Rotation')?.querySelector<HTMLElement>('.dot')?.style.left).toBe('50%');
+      expect(sliderValue('Rotation')).toBe('Off');
     });
 
     it('should read an anticlockwise turn when the handle is left of the middle', () => {
@@ -70,18 +106,13 @@ describe('ControlPanel', () => {
       fixture.detectChanges();
 
       expect(simService.getControlValue('rotationRate')).toBe(-5);
-      expect(rotationRow()?.querySelector<HTMLElement>('.dot')?.style.left).toBe('40%');
-      expect(rotationRow()?.querySelector('.row-value')?.textContent?.trim()).toBe('5 \u21BA');
+      expect(sliderRow('Rotation')?.querySelector<HTMLElement>('.dot')?.style.left).toBe('40%');
+      expect(sliderValue('Rotation')).toBe('5 \u21BA');
     });
 
     it('should leave the other 2D sliders filling from their left end', () => {
-      const rows = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.slider-row');
-      const zoom = Array.from(rows).find(
-        (candidate) => candidate.querySelector('.row-label')?.textContent?.trim() === 'Zoom Speed',
-      );
-
-      expect(zoom).toBeDefined();
-      expect(zoom?.querySelector('.origin')).toBeNull();
+      expect(sliderRow('Zoom speed')).not.toBeNull();
+      expect(sliderRow('Zoom speed')?.querySelector('.origin')).toBeNull();
     });
   });
 
@@ -89,19 +120,7 @@ describe('ControlPanel', () => {
     let scene3d: Scene3dService;
 
     function host(): HTMLElement {
-      return fixture.nativeElement as HTMLElement;
-    }
-    function rowLabels(): string[] {
-      return Array.from(host().querySelectorAll('.row-label')).map((label) => label.textContent?.trim() ?? '');
-    }
-    function switchLabels(): string[] {
-      return Array.from(host().querySelectorAll('.record-aux-label')).map((label) => label.textContent?.trim() ?? '');
-    }
-    /** The Sharp Stars switch in the 3D Stars box. */
-    function sharpSwitch(): HTMLButtonElement {
-      // Justification for the non-null assertion: the switch is always rendered in 3D mode,
-      // and every spec that calls this has entered 3D first.
-      return host().querySelector<HTMLButtonElement>('[role="switch"][aria-label="Sharp stars"]')!;
+      return panel();
     }
     function enter3d(): void {
       component.updateRenderMode('3d');
@@ -117,30 +136,32 @@ describe('ControlPanel', () => {
       expect(tabs).toContain('2D');
       expect(tabs).toContain('3D');
       expect(simService.renderMode()).toBe('2d');
-      expect(rowLabels()).toContain('Zoom Speed');
+      expect(sliderNames()).toContain('Zoom speed');
     });
 
     it('should replace the 2D controls with the 3D ones when 3D is chosen', () => {
       enter3d();
-      const labels = rowLabels();
       expect(simService.renderMode()).toBe('3d');
-      expect(labels).not.toContain('Zoom Speed');
-      expect(labels).not.toContain('Star Count');
-      expect(labels).toContain('Style');
-      expect(labels).toContain('Star Amount');
-      expect(labels).toContain('Twinkle');
+      expect(sliderNames()).not.toContain('Zoom speed');
+      expect(fieldLabels()).toContain('Style');
+
+      openTab('stars');
+      // The 2D master Stars switch is gone; the 3D star sliders use the 3D ranges.
+      expect(switchNames()).not.toContain('Show stars');
+      expect(slider('Count')?.max).toBe('300');
+      expect(sliderNames()).toContain('Twinkle');
     });
 
-    it('should keep every 3D control in one pane with a single Stars box, like 2D', () => {
+    it('should split the 3D controls across the Scene and Stars tabs, like 2D', () => {
       enter3d();
-      const boxes = host().querySelectorAll('.stars-section, .path-section');
-      expect(boxes.length).toBe(1);
-      // The camera controls are plain rows above the box; the star controls sit inside it.
-      const inBox = Array.from(boxes[0].querySelectorAll('.row-label')).map((l) => l.textContent?.trim());
-      expect(inBox).toContain('Star Amount');
-      expect(inBox).not.toContain('Style');
-      expect(inBox).not.toContain('Speed');
-      expect(rowLabels()).not.toContain('Star Style');
+      expect(groupTitles()).toEqual(['Camera', 'Motion', 'Timing']);
+      expect(sliderNames()).toContain('Speed');
+      expect(sliderNames()).not.toContain('Count');
+
+      openTab('stars');
+      expect(groupTitles()).toEqual(['Field', 'Look']);
+      expect(sliderNames()).toContain('Count');
+      expect(sliderNames()).not.toContain('Speed');
     });
 
     describe('smoothness notice', () => {
@@ -175,7 +196,7 @@ describe('ControlPanel', () => {
 
     it('should keep Format, Reset and Record available in 3D', () => {
       enter3d();
-      expect(rowLabels()).toContain('Format');
+      expect(fieldLabels()).toContain('Format');
       expect(host().textContent).toContain('Reset Animation');
       expect(host().querySelector('.record-row')).not.toBeNull();
     });
@@ -187,11 +208,12 @@ describe('ControlPanel', () => {
 
     it('should show Direction and Star Depth for Travel, but no cloud or arrival controls', () => {
       enter3d();
-      const labels = rowLabels();
-      expect(labels).toContain('Direction');
-      expect(labels).toContain('Star Depth');
-      expect(labels).not.toContain('Cloud Depth');
-      expect(switchLabels()).not.toContain('Zoom In');
+      expect(fieldLabels()).toContain('Direction');
+      expect(sliderNames()).not.toContain('Cloud depth');
+      expect(switchNames()).not.toContain('Zoom in');
+
+      openTab('stars');
+      expect(sliderNames()).toContain('Depth');
     });
 
     it('should show Cloud Depth and the two arrival switches for Arrive, and hide Direction and Star Depth', () => {
@@ -199,34 +221,21 @@ describe('ControlPanel', () => {
       component.updateSceneStyle('arrive');
       fixture.detectChanges();
 
-      const labels = rowLabels();
-      expect(labels).toContain('Cloud Depth');
-      expect(labels).not.toContain('Direction');
-      expect(labels).not.toContain('Star Depth');
-      expect(switchLabels()).toContain('Zoom In');
-      expect(switchLabels()).toContain('Stars Return At End');
+      expect(sliderNames()).toContain('Cloud depth');
+      expect(fieldLabels()).not.toContain('Direction');
+      expect(switchNames()).toContain('Zoom in');
+      expect(switchNames()).toContain('Stars return at end');
+
+      openTab('stars');
+      expect(sliderNames()).not.toContain('Depth');
     });
 
-    it('should offer sharp stars as one switch that is on to begin with, with Spikes', () => {
+    it('should draw crisp stars with Spikes as a plain slider, no Sharp stars switch', () => {
       enter3d();
-      expect(switchLabels()).toContain('Sharp Stars');
-      expect(sharpSwitch().getAttribute('aria-checked')).toBe('true');
+      openTab('stars');
+      expect(switchNames()).not.toContain('Sharp stars');
+      expect(sliderNames()).toContain('Spikes');
       expect(scene3d.settings().starStyle).toBe('sharp');
-      expect(rowLabels()).toContain('Spikes');
-    });
-
-    it("should keep the photo's own stars and hide Spikes when Sharp Stars is switched off", () => {
-      enter3d();
-
-      sharpSwitch().click();
-      fixture.detectChanges();
-      expect(scene3d.settings().starStyle).toBe('original');
-      expect(rowLabels()).not.toContain('Spikes');
-
-      sharpSwitch().click();
-      fixture.detectChanges();
-      expect(scene3d.settings().starStyle).toBe('sharp');
-      expect(rowLabels()).toContain('Spikes');
     });
 
     it('should explain how to aim when the Custom direction is chosen', () => {
@@ -246,31 +255,28 @@ describe('ControlPanel', () => {
 
     it('should offer Rotation with the camera controls in both 3D styles, off to begin with', () => {
       enter3d();
-      expect(rowLabels()).toContain('Rotation');
+      expect(sliderNames()).toContain('Rotation');
       expect(component.formatSceneControlValue('rotation')).toBe('Off');
-      const inBox = Array.from(host().querySelectorAll('.stars-section .row-label')).map((l) => l.textContent?.trim());
-      expect(inBox).not.toContain('Rotation');
 
       component.updateSceneStyle('arrive');
       fixture.detectChanges();
-      expect(rowLabels()).toContain('Rotation');
+      expect(sliderNames()).toContain('Rotation');
+
+      openTab('stars');
+      expect(sliderNames()).not.toContain('Rotation');
     });
 
     it('should rest the Rotation handle in the middle of its track and read which way it turns', () => {
       enter3d();
-      const row = Array.from(host().querySelectorAll<HTMLElement>('.slider-row')).find(
-        (candidate) => candidate.querySelector('.row-label')?.textContent?.trim() === 'Rotation',
-      );
-      expect(row).toBeDefined();
-      expect(row?.querySelector<HTMLElement>('.dot')?.style.left).toBe('50%');
-      expect(row?.querySelector('.origin')).not.toBeNull();
-      expect(row?.querySelector('.row-value')?.textContent?.trim()).toBe('Off');
+      expect(sliderRow('Rotation')?.querySelector<HTMLElement>('.dot')?.style.left).toBe('50%');
+      expect(sliderRow('Rotation')?.querySelector('.origin')).not.toBeNull();
+      expect(sliderValue('Rotation')).toBe('Off');
 
       component.updateSceneControl('rotation', -5);
       fixture.detectChanges();
       expect(scene3d.controls.rotation()).toBe(-5);
-      expect(row?.querySelector<HTMLElement>('.dot')?.style.left).toBe('25%');
-      expect(row?.querySelector('.row-value')?.textContent?.trim()).toBe('5\u00B0/s \u21BA');
+      expect(sliderRow('Rotation')?.querySelector<HTMLElement>('.dot')?.style.left).toBe('25%');
+      expect(sliderValue('Rotation')).toBe('5\u00B0/s \u21BA');
     });
 
     it('should show each 3D slider value and pass changes on', () => {
@@ -317,21 +323,55 @@ describe('ControlPanel', () => {
   });
 
   it('should collapse every star control when the starfield is removed', () => {
-    const host = fixture.nativeElement as HTMLElement;
-    const starsSection = host.querySelector('.stars-section');
-    expect(starsSection).not.toBeNull();
-    // Stars on: the field sliders and the Shooting Stars toggle live in the section.
-    expect(starsSection?.querySelectorAll('.slider-row').length).toBeGreaterThan(0);
-    expect(starsSection?.querySelector('.record-aux')).not.toBeNull();
+    openTab('stars');
+    // Stars on: the star sliders and the Shooting Stars switch are offered.
+    expect(sliderNames().length).toBeGreaterThan(0);
+    expect(switchNames()).toContain('Shooting stars');
 
     simService.starsEnabled.set(false);
     fixture.detectChanges();
 
-    // Stars off: the section header (with its master switch) stays, but all star
-    // controls are gone — leaving the user to focus on the camera/recording controls.
-    expect(host.querySelector('.stars-section')).not.toBeNull();
-    expect(host.querySelectorAll('.stars-section .slider-row').length).toBe(0);
-    expect(host.querySelector('.stars-section .record-aux')).toBeNull();
+    // Stars off: only the master switch stays, so the user can bring the stars back.
+    expect(switchNames()).toContain('Show stars');
+    expect(sliderNames().length).toBe(0);
+    expect(switchNames()).not.toContain('Shooting stars');
+  });
+
+  describe('panel tabs (Scene / Stars)', () => {
+    it('should default to the Scene tab with scene controls and no star sliders', () => {
+      expect(simService.activePanelSection()).toBe('scene');
+      expect(groupTitles()).toContain('Timing');
+      expect(switchNames()).toContain('Loop');
+      expect(sliderNames()).not.toContain('Count');
+    });
+
+    it('should swap to star controls when the Stars tab is selected', () => {
+      openTab('stars');
+
+      expect(switchNames()).toContain('Show stars');
+      expect(sliderNames()).toContain('Count');
+      expect(switchNames()).not.toContain('Loop');
+    });
+
+    it('should keep the reset buttons and record button visible on both tabs', () => {
+      const host = panel();
+      expect(host.querySelector('.panel-actions')).not.toBeNull();
+      expect(host.querySelector('.record-split')).not.toBeNull();
+
+      simService.activePanelSection.set('stars');
+      fixture.detectChanges();
+
+      expect(host.querySelector('.panel-actions')).not.toBeNull();
+      expect(host.querySelector('.record-split')).not.toBeNull();
+    });
+
+    it('should render the record button as the last control of the panel', () => {
+      const recordRow = panel().querySelector('.record-row');
+
+      expect(recordRow?.lastElementChild?.classList.contains('record-split')).toBeTrue();
+      // The record row ends the pinned footer, the panel's last visible block.
+      expect(recordRow?.nextElementSibling).toBeNull();
+    });
   });
 
   describe('record split-button', () => {
@@ -383,6 +423,92 @@ describe('ControlPanel', () => {
     });
   });
 
+  describe('clip-end controls (loop / duration / freeze)', () => {
+    it('should count down the remaining seconds while recording', () => {
+      simService.durationEnabled.set(true);
+      simService.recordingDurationSeconds.set(10);
+      simService.recordingState.set('recording');
+      simService.recordingDuration.set(3);
+
+      expect(component.buttonText()).toBe('Recording... 7s');
+    });
+
+    it('should reflect a custom duration in the idle label and the size estimates', () => {
+      simService.durationEnabled.set(true);
+      simService.recordingDurationSeconds.set(60);
+
+      expect(component.buttonText()).toBe('Start Recording · 60s · Social Media');
+      // Double the default 30s clip → double the ~47 MB social estimate.
+      expect(component.presetMenuItems()[0].detail).toBe('~93 MB');
+    });
+
+    it('should count elapsed seconds (not a countdown) for a finalized path clip', () => {
+      simService.updateDirection('path');
+      simService.setCameraStart();
+      simService.setCameraEnd();
+      simService.finalizePath();
+      simService.recordingState.set('recording');
+      simService.recordingDuration.set(7);
+
+      expect(component.buttonText()).toBe('Recording... (7s)');
+    });
+
+    it('should restart the clip preview when a duration or freeze setting changes', () => {
+      component.onDurationSecondsChange('12');
+      expect(simService.restartAnimationRequested()).toBeTrue();
+
+      simService.restartAnimationRequested.set(false);
+      component.onFreezeToggle(true);
+      expect(simService.restartAnimationRequested()).toBeTrue();
+    });
+
+    it('should clamp typed duration values into the allowed range', () => {
+      component.onDurationSecondsChange('9999');
+      expect(simService.recordingDurationSeconds()).toBe(300);
+
+      component.onDurationSecondsChange('0');
+      expect(simService.recordingDurationSeconds()).toBe(1);
+
+      component.onDurationSecondsChange('nonsense');
+      expect(simService.recordingDurationSeconds()).toBe(30);
+    });
+
+    it('should render the loop, duration and freeze rows with the seconds inputs', () => {
+      simService.durationEnabled.set(true);
+      simService.freezeFrameEnabled.set(true);
+      fixture.detectChanges();
+
+      expect(switchNames()).toContain('Loop');
+      expect(switchNames()).toContain('Duration');
+      expect(switchNames()).toContain('Freeze frame');
+      // Clip length + freeze starts-at + freeze holds-for inputs.
+      expect(panel().querySelectorAll('.panel-scroll input[type="number"]').length).toBe(3);
+    });
+
+    it('should hide the duration row and freeze-at input in Custom Path mode', () => {
+      simService.updateDirection('path');
+      simService.freezeFrameEnabled.set(true);
+      fixture.detectChanges();
+
+      expect(switchNames()).not.toContain('Duration');
+      // Freeze becomes a hold at the end of the pass, with only its seconds input.
+      expect(switchNames()).toContain('Hold at end');
+      expect(panel().querySelectorAll('.panel-scroll input[type="number"]').length).toBe(1);
+    });
+
+    it('should show the long-clip quality warning only past sixty seconds', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      simService.durationEnabled.set(true);
+      simService.recordingDurationSeconds.set(45);
+      fixture.detectChanges();
+      expect(host.querySelector('.record-warning')).toBeNull();
+
+      simService.recordingDurationSeconds.set(90);
+      fixture.detectChanges();
+      expect(host.querySelector('.record-warning')).not.toBeNull();
+    });
+  });
+
   describe('pinned footer', () => {
     /** The footer that stays visible below the scrolling controls. */
     function footer(): HTMLElement | null {
@@ -398,10 +524,10 @@ describe('ControlPanel', () => {
       expect(labels).toContain('Reset Animation');
       expect(labels).toContain('Reset Params');
       expect(
-        footer()?.querySelector('[role="switch"][aria-label="Record from beginning"]'),
+        footer()?.querySelector('[role="switch"][aria-label="From beginning"]'),
       ).not.toBeNull();
       expect(footer()?.querySelector('.record-split')).not.toBeNull();
-      expect(scroll?.querySelector('.record-split, [aria-label="Record from beginning"]')).toBeNull();
+      expect(scroll?.querySelector('.record-split, [aria-label="From beginning"]')).toBeNull();
     });
 
     it('should place From beginning above the record button, which comes last', () => {
@@ -418,7 +544,11 @@ describe('ControlPanel', () => {
         footer()?.querySelectorAll(
           '.panel-actions, .record-last, .record-aux, .record-error, .record-split',
         ) ?? [],
-      ).map((el) => el.classList[0]);
+      ).map((el) =>
+        ['panel-actions', 'record-last', 'record-aux', 'record-error', 'record-split'].find((name) =>
+          el.classList.contains(name),
+        ),
+      );
 
       expect(order).toEqual([
         'panel-actions',
