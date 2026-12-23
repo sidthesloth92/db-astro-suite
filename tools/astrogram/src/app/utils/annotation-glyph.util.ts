@@ -10,7 +10,6 @@ import {
   PLANETARY_INNER_RATIO,
   STAR_CROSSHAIR_INNER_RATIO,
   SUPERNOVA_INNER_RATIO,
-  UNDER_STROKE_EXTRA_PX,
 } from './annotation-glyph.constants';
 
 /** Rounds a coordinate to two decimals, keeping the path strings short. */
@@ -142,21 +141,23 @@ export function buildBracketGlyph(half: number, leg: number): AnnotationGlyphPat
 }
 
 /**
- * A straight leader line between two points, as a 1 px round-capped path.
+ * A straight leader line between two points, as a round-capped path.
  *
  * @param from Where the line starts (at the marker).
  * @param to Where it ends (at the label).
  * @param width Its stroke width in px.
+ * @param underWidth Stroke width of the dark under-stroke beneath it, in px.
  */
 export function buildLeaderGlyph(
   from: { readonly x: number; readonly y: number },
   to: { readonly x: number; readonly y: number },
   width: number,
+  underWidth: number,
 ): AnnotationGlyphPath {
   return {
     d: `M${n(from.x)} ${n(from.y)}L${n(to.x)} ${n(to.y)}`,
     cap: 'round',
     width,
-    underWidth: width + UNDER_STROKE_EXTRA_PX,
+    underWidth,
   };
 }

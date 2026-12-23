@@ -15,12 +15,12 @@ export interface MarkInput {
   readonly tier: AnnotationLabelTier;
   /** True for an anonymous field star, which stays a small mark. */
   readonly isFieldStar: boolean;
-  /** Stroke width in px. */
+  /** Stroke width in px at the base label size; it is drawn times `labelScale`. */
   readonly thickness: number;
   /** Opacity of the marker, 0 to 1. */
   readonly opacity: number;
   /** The Callout leader to draw with the marker, if any. */
   readonly leader: { readonly from: AnnotationPoint; readonly to: AnnotationPoint } | null;
-  /** The image scale of the labels, which widens the leader with them. */
+  /** The image scale of the labels, which widens the lines and the leader with them. */
   readonly labelScale: number;
 }

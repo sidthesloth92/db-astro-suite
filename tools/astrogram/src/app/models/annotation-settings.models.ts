@@ -26,7 +26,7 @@ import type { AnnotationLabelStyle } from './annotation-label-style.types';
 export interface AnnotationStyle {
   /** Circle border colour. Overrides the object's kind colour and the global colour. */
   color?: string;
-  /** Circle border thickness in px. Overrides global thickness. */
+  /** Circle border thickness in px on a 1080 px photo (see the global one). Overrides global thickness. */
   thickness?: number;
   /** Absolute radius in px. When set, replaces the WCS-derived radiusDb. */
   radiusOverride?: number;
@@ -60,7 +60,10 @@ export interface GlobalAnnotationSettings {
    * `AnnotationStyleColorsService`); `'#00f3ff'` only when its token cannot be read.
    */
   color: string;
-  /** Circle border thickness in px. Default 3. */
+  /**
+   * Circle border thickness in px on a photo 1080 px across its short side.
+   * A larger photo draws it thicker in proportion, like the labels. Default 3.
+   */
   thickness: number;
   /** Circle opacity (0.0–1.0). Default 0.85. */
   circleOpacity: number;

@@ -75,22 +75,29 @@ function markOpacity(input: MarkInput): number {
  * (Minimal, Callout, Tag), the type symbol (Atlas, a plain ring once the
  * radius passes 28 px), or four corner brackets (Signal), plus the Callout
  * leader. Every line sits on a dark under-stroke 2 px wider so it survives
- * bright stars behind it. The canvas is sized to hold everything drawn.
+ * bright stars behind it. The thickness, the under-stroke and the leader are
+ * sizes at the base label size: all three are drawn times the image scale. The canvas is sized to hold everything drawn.
  *
  * @param input The marker to draw.
  */
 export function buildAnnotationMark(input: MarkInput): AnnotationMarkView {
   const leader = input.leader;
+  // Lines grow with the picture like the labels do, so a ring is as bold on
+  // a large photo scaled down to the screen as on a small one.
+  const underExtra = UNDER_STROKE_EXTRA_PX * input.labelScale;
   const leaderWidth = LEADER_WIDTH_PX * input.labelScale;
   const paths = leader
-    ? [...markPaths(input), buildLeaderGlyph(leader.from, leader.to, leaderWidth)]
+    ? [
+        ...markPaths(input),
+        buildLeaderGlyph(leader.from, leader.to, leaderWidth, leaderWidth + underExtra),
+      ]
     : markPaths(input);
   const margin = resolveMarkMargin(input.style, input.isFieldStar);
   const shapeReach = (input.radius + margin) * (input.style === 'signal' ? Math.SQRT2 : 1);
   const leaderReach = leader ? Math.hypot(leader.to.x, leader.to.y) : 0;
-  const strokeWidth = input.thickness;
-  const underStrokeWidth = strokeWidth + UNDER_STROKE_EXTRA_PX;
-  const widestUnder = Math.max(underStrokeWidth, leader ? leaderWidth + UNDER_STROKE_EXTRA_PX : 0);
+  const strokeWidth = Math.round(input.thickness * input.labelScale * 100) / 100;
+  const underStrokeWidth = Math.round((strokeWidth + underExtra) * 100) / 100;
+  const widestUnder = Math.max(underStrokeWidth, leader ? leaderWidth + underExtra : 0);
   const half = Math.ceil(Math.max(shapeReach, leaderReach) + widestUnder + 1);
   return {
     paths,

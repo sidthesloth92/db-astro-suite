@@ -70,7 +70,8 @@ export function buildLabelLayoutInput(input: MarkerViewInput): LabelLayoutInput 
     scale: input.labelScale,
     radius: resolveAnnotationRadius(annotation, kind),
     markMargin: resolveMarkMargin(style, isAnonymousStar(annotation, kind)),
-    strokeWidth: own.thickness ?? settings.thickness,
+    // As drawn: the thickness grows with the image like the label does.
+    strokeWidth: (own.thickness ?? settings.thickness) * input.labelScale,
     xPercent: annotation.xPercent,
     yPercent: annotation.yPercent,
     imageWidth: input.imageWidth,
@@ -114,7 +115,7 @@ export function buildAnnotationMarkerView(input: MarkerViewInput): AnnotationMar
   const layout = buildLabelLayoutInput(input);
   const { style, subtitle, radius } = layout;
   const fontRem = layout.fontPx / ROOT_FONT_SIZE_PX;
-  const thickness = layout.strokeWidth;
+  const thickness = own.thickness ?? settings.thickness;
   const placement = input.showLabel ? resolveLabelPlacement(layout, input.labelAnchor) : null;
 
   const mark = buildAnnotationMark({
