@@ -1,0 +1,31 @@
+<svg
+  class="mark"
+  [attr.viewBox]="mark().viewBox"
+  [attr.width]="mark().size"
+  [attr.height]="mark().size"
+  [style.opacity]="mark().opacity"
+  aria-hidden="true"
+  focusable="false"
+>
+  <!-- Every under-stroke first, then every line over them. -->
+  @for (path of mark().paths; track $index) {
+    <path
+      class="under"
+      [attr.d]="path.d"
+      [attr.stroke-dasharray]="path.dash ?? null"
+      [attr.stroke-linecap]="path.cap ?? null"
+      [attr.stroke-linejoin]="path.join ?? null"
+      [attr.stroke-width]="path.underWidth ?? mark().underStrokeWidth"
+    />
+  }
+  @for (path of mark().paths; track $index) {
+    <path
+      class="ink"
+      [attr.d]="path.d"
+      [attr.stroke-dasharray]="path.dash ?? null"
+      [attr.stroke-linecap]="path.cap ?? null"
+      [attr.stroke-linejoin]="path.join ?? null"
+      [attr.stroke-width]="path.width ?? mark().strokeWidth"
+    />
+  }
+</svg>

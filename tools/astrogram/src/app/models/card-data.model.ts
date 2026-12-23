@@ -1,6 +1,7 @@
 /**
  * AstroGram Data Models
  */
+import type { AnnotationKindStyles } from './annotation-kind.model';
 import {
   DEFAULT_GLOBAL_ANNOTATION_SETTINGS,
   GlobalAnnotationSettings,
@@ -97,16 +98,40 @@ export interface StellarMapData {
   filters: AnnotationFilters;
   /** Global visual theme applied to all annotations unless overridden per-annotation. */
   globalAnnotationSettings: GlobalAnnotationSettings;
+  /**
+   * Ring and label colour of each object kind (galaxy, nebula, star and so
+   * on), seeded from the theme palette. Sits between an annotation's own
+   * colour override and the global colour: see `resolveAnnotationColor`.
+   */
+  kindStyles: AnnotationKindStyles;
+  /**
+   * The type colours as they were when "Use one color" was switched on, put
+   * back when it is switched off. Present (not null) only while it is on.
+   */
+  kindStylesBeforeOneColor?: AnnotationKindStyles | null;
 }
 
 export interface AnnotationFilters {
   /**
-   * Declutter view: when true, only objects with a real catalogue designation
-   * (Messier/NGC/IC/Caldwell/Sharpless/Abell + named DSOs) and HD stars are
-   * shown; anonymous survey sources (Gaia/2MASS field stars, bracketed/
-   * coordinate IDs) are hidden. Applied additively on top of the other filters.
+   * Declutter view for deep-sky objects: when true, only deep-sky objects with
+   * a real catalogue designation (Messier, NGC, IC, Caldwell, Sharpless, Abell,
+   * UGC, Arp, HCG, vdB, and anything with a common name) are shown; ones that
+   * only have a survey number (ESO, MCG or PGC galaxies, the coordinate-style
+   * names of GLADE galaxies, bracketed IDs) are hidden. Applied additively on
+   * top of the catalogue and type filters. Stars are not affected: they are
+   * governed solely by the star toggles and the magnitude limit below.
    */
   onlyNamed: boolean;
+  /**
+   * "In my image only": when true, objects the server looked for in the
+   * uploaded picture and did not find (`isDetected === false`) are hidden.
+   * Objects the server did not measure (`isDetected` undefined: stars,
+   * nebulae, clusters, large objects, and everything from an older server)
+   * are never hidden by it. Applied before the catalogue and type filters,
+   * like `onlyNamed`. On by default, and a state that lacks the key counts
+   * as on.
+   */
+  onlyDetected: boolean;
   // Catalogs
   showMessier: boolean;
   showNGC: boolean;
@@ -120,14 +145,41 @@ export interface AnnotationFilters {
   showGlobularClusters: boolean;
   showPlanetaryNebulae: boolean;
   showNebulae: boolean;
+  /**
+   * Supernova remnants. A state that lacks the key (one saved before
+   * remnants had their own toggle) counts as on.
+   */
+  showSupernovaRemnants: boolean;
   showQuasars: boolean;
+  /**
+   * The Lynds catalogues of bright (LBN) and dark (LDN) nebulae. When not
+   * true, an object known only by its Lynds number is hidden, whatever the
+   * Nebulae toggle says: a nebula field holds dozens of these numbered
+   * patches. One with a popular name, or with an NGC, IC or Sharpless number,
+   * is not affected. Off by default, and a state that lacks the key counts as
+   * off.
+   */
+  showLyndsNebulae: boolean;
   // Stars (OR logic: star shows if a matching checkbox is on AND mag <= slider)
   showNamedStars: boolean;
   showHDStars: boolean;
   /** Anonymous survey stars (e.g. Gaia) that are neither named nor HD-catalogued. */
   showFieldStars: boolean;
   maxStarMagnitude: number;
+  /**
+   * Deep-sky objects fainter than this magnitude are hidden. At its top stop
+   * (`DEEP_SKY_MAGNITUDE_ALL`) nothing is hidden. An object with no known
+   * magnitude (most nebulae) is never hidden by it. Stars use
+   * `maxStarMagnitude` instead.
+   */
+  maxDeepSkyMagnitude: number;
 }
+
+/** Filter keys that are simple booleans (i.e. checkbox-driven). */
+export type BooleanAnnotationFilterKey = Exclude<
+  keyof AnnotationFilters,
+  'maxStarMagnitude' | 'maxDeepSkyMagnitude'
+>;
 
 // Default filter configurations
 export const DEFAULT_FILTERS: FilterExposure[] = [

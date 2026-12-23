@@ -9,7 +9,7 @@
     "init-local-catalog-db": "node scripts/data/init-local-catalog-db.mjs",
     "init-db": "npm run init-astrometry-db && npm run init-local-catalog-db",
     "start": "node src/index.js",
-    "test": "node --test src/**/*.test.js"
+    "test": "node --test \"src/**/*.test.js\""
   },
   "keywords": [],
   "author": "",
@@ -27,6 +27,7 @@
     "image-size": "^2.0.2",
     "p-queue": "^9.1.0",
     "pino": "^10.3.1",
+    "sharp": "^0.35.5",
     "ua-parser-js": "^2.0.0"
   }
 }

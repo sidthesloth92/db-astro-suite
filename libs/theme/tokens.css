@@ -272,6 +272,60 @@
 
   /** Error text colour used in inline form / upload validations. */
   --db-color-text-error: #ff6b6b;
+
+  /**
+   * Astrogram stellar-map annotation palette: the default ring and label
+   * colour of each object type, which every label style starts with.
+   * Galaxies are white; every other type is a soft colour of similar
+   * brightness from its own part of the colour wheel, so a crowded map reads
+   * evenly on a dark sky. Astrogram reads these into plain hex strings at
+   * runtime, so keep each value a six-digit hex colour.
+   */
+  --db-color-ann-galaxy: #ffffff;
+  --db-color-ann-galaxy-cluster: #93a9ff;
+  --db-color-ann-open-cluster: #7fd6ff;
+  --db-color-ann-globular-cluster: #c3eb78;
+  --db-color-ann-nebula: #ff7ca8;
+  --db-color-ann-planetary: #62e3c4;
+  --db-color-ann-supernova-remnant: #ffa06e;
+  --db-color-ann-quasar: #d59cff;
+  --db-color-ann-star: #ffe08a;
+
+  /**
+   * Global colours of the annotation label styles: custom circles, and the
+   * one colour "Use one color" gives every type. Picking the style writes
+   * them into the colour settings. Read at runtime like the palette above,
+   * so keep each a six-digit hex. `untyped` is the global colour of Signal
+   * and Tag.
+   */
+  --db-color-ann-minimal-ring: #9be8f5;
+  --db-color-ann-minimal-text: #ffffff;
+  --db-color-ann-atlas-ink: #f4efe6;
+  --db-color-ann-callout-ink: #ffffff;
+  --db-color-ann-untyped: #ffffff;
+
+  /** Fixed neutrals of the annotation label styles (never user-chosen). */
+  /** Dark line drawn beneath every ring, symbol, bracket and leader. */
+  --db-color-ann-understroke: rgba(3, 4, 8, 0.6);
+  /** Flat dark fill of the Signal card and the data half of the Tag pill. */
+  --db-color-ann-card-fill: rgba(9, 11, 18, 0.86);
+  /** Fill of a faint (smallest) Signal card. */
+  --db-color-ann-card-fill-faint: rgba(9, 11, 18, 0.72);
+  --db-color-ann-card-border: rgba(255, 255, 255, 0.14);
+  --db-color-ann-card-text: #ffffff;
+  --db-color-ann-card-text-secondary: #d5dae6;
+  --db-color-ann-card-text-dim: #a4abbd;
+  --db-color-ann-pill-outline: rgba(255, 255, 255, 0.16);
+  --db-color-ann-pill-divider: rgba(255, 255, 255, 0.18);
+  --db-color-ann-pill-text: #e7eaf2;
+  /** Ink on a colour block (Tag name), and its light form on a dark colour. */
+  --db-color-ann-ink-on-color: #0b0e16;
+  --db-color-ann-ink-on-dark: #ffffff;
+  /** Text halo that keeps a label readable over bright stars and nebulae. */
+  --db-shadow-ann-halo:
+    0 0 2px rgba(3, 4, 8, 0.98), 0 0 5px rgba(3, 4, 8, 0.95), 0 1px 12px rgba(3, 4, 8, 0.8);
+  /** Soft drop shadow under a Signal card or a Tag pill. */
+  --db-shadow-ann-card: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 
 /* ========================================

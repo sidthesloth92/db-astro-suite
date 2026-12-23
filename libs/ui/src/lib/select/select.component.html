@@ -5,6 +5,7 @@
   <div class="select-wrapper">
     <select
       class="field"
+      [attr.aria-label]="ariaLabel() || null"
       [value]="value()"
       [disabled]="disabled()"
       (change)="onChange($event)"

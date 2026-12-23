@@ -12,9 +12,20 @@ import {
   tagIcon,
   targetIcon,
 } from '@db-astro-suite/ui';
+import type { AnnotationFact } from '../../models/annotation-fact.model';
+import type { AnnotationColorField, AnnotationKind } from '../../models/annotation-kind.model';
 import type { AnnotationStyle } from '../../models/annotation-settings.models';
 import type { ImageAnnotation } from '../../models/annotation.models';
 import { CardDataService } from '../../services/card-data.service';
+import { resolveAnnotationColor } from '../../utils/annotation-color.util';
+import { buildAnnotationFacts } from '../../utils/annotation-facts.util';
+import { ANNOTATION_KIND_LABELS } from '../../utils/annotation-kind.constants';
+import { classifyAnnotationKind } from '../../utils/annotation-kind.util';
+import {
+  resolveAnnotationShowLabel,
+  resolveCustomLabelOverride,
+} from '../../utils/annotation-label.util';
+import { resolveAnnotationRadius } from '../../utils/annotation-star.util';
 
 /**
  * Inspector panel that exposes per-annotation overrides for the
@@ -22,10 +33,14 @@ import { CardDataService } from '../../services/card-data.service';
  * global Annotation Style panel (circle colour / thickness / opacity,
  * label colour / font size / opacity, show-magnitude) and layers in
  * the per-annotation extras: custom label, size override, delete.
+ * For a catalogue object it also lists what is known about it
+ * (magnitude, distance and so on) and says why a value is missing.
  *
  * Each override falls back to the matching `GlobalAnnotationSettings`
  * value when undefined, so the displayed slider/swatch always reflects
- * the effective render value.
+ * the effective render value. Colours fall back to the colour of the
+ * object's kind (galaxy, nebula, star and so on) before the global
+ * colour, and an overridden colour can be applied to the whole kind.
  */
 @Component({
   selector: 'dba-ag-annotation-selected-panel',
@@ -86,13 +101,36 @@ export class AnnotationSelectedPanelComponent {
   /** The name currently used as the label, for highlighting the matching chip. */
   readonly activeName = computed(() => this.effectiveLabel());
 
-  /** Effective circle radius for the size slider. */
+  /** Kind of the selected object (`'other'` for custom circles and when nothing is selected). */
+  readonly kind = computed<AnnotationKind>(() => {
+    const a = this.annotation();
+    return a ? classifyAnnotationKind(a) : 'other';
+  });
+
+  /**
+   * Read-only facts of the selected catalogue object: magnitude and distance
+   * (or why one is missing), then size, morphology, redshift and whether it
+   * shows in the picture, when known. Empty for a custom circle and when
+   * nothing is selected.
+   */
+  readonly facts = computed<AnnotationFact[]>(() => {
+    const a = this.annotation();
+    return a ? buildAnnotationFacts(a, this.kind()) : [];
+  });
+
+  /** True when the selected object's kind has a colour of its own (every kind but `'other'`). */
+  readonly hasKindColor = computed(() => this.kind() !== 'other');
+
+  /** Plural name of the selected object's kind (e.g. "galaxies"), for the apply-to-all action. */
+  readonly kindPluralLabel = computed(() => ANNOTATION_KIND_LABELS[this.kind()].plural);
+
+  /** Effective circle radius for the size slider (the size the ring is drawn at). */
   readonly effectiveRadius = computed(() => {
     const a = this.annotation();
     if (!a) {
       return 0;
     }
-    return a.style?.radiusOverride ?? a.radiusDb;
+    return resolveAnnotationRadius(a, this.kind());
   });
 
   /** Effective thickness for the thickness slider. */
@@ -113,9 +151,14 @@ export class AnnotationSelectedPanelComponent {
     return 400;
   });
 
-  /** Effective circle colour (override → global). */
-  readonly effectiveColor = computed(
-    () => this.annotation()?.style?.color ?? this.globalSettings().color,
+  /** Effective circle colour (override → kind colour → global). */
+  readonly effectiveColor = computed(() =>
+    resolveAnnotationColor(
+      'color',
+      this.annotation()?.style,
+      this.kind(),
+      this.dataService.stellarMapData(),
+    ),
   );
 
   /** Effective circle opacity 0–1 (override → global). */
@@ -128,9 +171,14 @@ export class AnnotationSelectedPanelComponent {
     Math.round(this.effectiveCircleOpacity() * 100),
   );
 
-  /** Effective label colour (override → global). */
-  readonly effectiveLabelColor = computed(
-    () => this.annotation()?.style?.labelColor ?? this.globalSettings().labelColor,
+  /** Effective label colour (override → kind colour → global). */
+  readonly effectiveLabelColor = computed(() =>
+    resolveAnnotationColor(
+      'labelColor',
+      this.annotation()?.style,
+      this.kind(),
+      this.dataService.stellarMapData(),
+    ),
   );
 
   /** Effective label font size (override → global). */
@@ -153,10 +201,19 @@ export class AnnotationSelectedPanelComponent {
     () => this.annotation()?.style?.showMagnitude ?? this.globalSettings().showMagnitude,
   );
 
-  /** Effective show-label toggle (override → global). */
-  readonly effectiveShowLabel = computed(
-    () => this.annotation()?.style?.showLabel ?? this.globalSettings().showLabels,
-  );
+  /**
+   * Effective show-label toggle: whether the label stays on while the object
+   * is not selected (override → anonymous-star rule → global). An anonymous
+   * field star reads off until it is pinned or field star labels are switched
+   * on, even though its label shows while it is selected.
+   */
+  readonly effectiveShowLabel = computed(() => {
+    const a = this.annotation();
+    if (!a) {
+      return this.globalSettings().showLabels;
+    }
+    return resolveAnnotationShowLabel(a, this.kind(), this.globalSettings());
+  });
 
   /** Effective show-distance toggle (override → global). */
   readonly effectiveShowDistance = computed(
@@ -195,6 +252,24 @@ export class AnnotationSelectedPanelComponent {
   readonly isShowLabelOverridden = this.isOverridden('showLabel');
   readonly isShowDistanceOverridden = this.isOverridden('showDistance');
 
+  /** Title of the circle-colour revert chip: names what the colour falls back to. */
+  readonly colorRevertTitle = computed(() =>
+    this.hasKindColor() ? 'Use type color' : 'Use global circle color',
+  );
+
+  /** Title of the label-colour revert chip: names what the colour falls back to. */
+  readonly labelColorRevertTitle = computed(() =>
+    this.hasKindColor() ? 'Use type color' : 'Use global label color',
+  );
+
+  /** True when the object's own circle colour can be applied to its whole kind. */
+  readonly canApplyColorToKind = computed(() => this.hasKindColor() && this.isColorOverridden());
+
+  /** True when the object's own label colour can be applied to its whole kind. */
+  readonly canApplyLabelColorToKind = computed(
+    () => this.hasKindColor() && this.isLabelColorOverridden(),
+  );
+
   /** Patches the annotation style for the current selection. */
   updateStyle(patch: Partial<AnnotationStyle>): void {
     const id = this.dataService.selectedAnnotationId();
@@ -229,6 +304,24 @@ export class AnnotationSelectedPanelComponent {
     this.dataService.clearAnnotationStyleField(id, field);
   }
 
+  /**
+   * Applies the selected object's own circle or label colour to its whole
+   * kind ("Apply to all galaxies"): the kind takes that colour and the
+   * object's override is cleared, so it follows the kind like the rest.
+   * Other objects of the kind that have their own colour keep it.
+   */
+  applyColorToKind(field: AnnotationColorField): void {
+    const annotation = this.annotation();
+    const kind = this.kind();
+    const hex = annotation?.style?.[field];
+    if (!annotation || kind === 'other' || hex === undefined) {
+      return;
+    }
+    this.analyticsService.trackButtonClicked('apply_color_to_kind', 'annotation');
+    this.dataService.updateKindColorField(kind, field, hex);
+    this.dataService.clearAnnotationStyleField(annotation.id, field);
+  }
+
   /** Sets the per-annotation circle opacity (slider emits 0–100, model stores 0–1). */
   setCircleOpacity(value: number): void {
     this.updateStyle({ opacity: Math.max(0, Math.min(100, value)) / 100 });
@@ -239,22 +332,33 @@ export class AnnotationSelectedPanelComponent {
     this.updateStyle({ labelOpacity: Math.max(0, Math.min(100, value)) / 100 });
   }
 
-  /** Handles edits to the custom-label input. */
+  /**
+   * Handles edits to the custom-label input. Typing the original name clears
+   * the override, except for a survey galaxy the map shows by a short label:
+   * there the full name is kept as the label (see `resolveCustomLabelOverride`).
+   */
   onLabelInput(event: Event): void {
+    const annotation = this.annotation();
+    if (!annotation) {
+      return;
+    }
     const target = event.target as HTMLInputElement;
-    const value = target.value.trim();
-    const original = this.annotation()?.label ?? '';
     this.analyticsService.trackButtonClicked('edit_annotation', 'annotation');
-    this.updateStyle({ customLabel: value && value !== original ? value : undefined });
+    this.updateStyle({ customLabel: resolveCustomLabelOverride(annotation, target.value) });
   }
 
   /**
    * Selects one of the object's known designations as the label. Picking the
-   * annotation's original name clears the override instead of pinning it.
+   * annotation's original name clears the override instead of pinning it,
+   * except for a survey galaxy the map shows by a short label: picking its full
+   * name pins it, so the map draws the full name.
    */
   selectName(name: string): void {
-    const original = this.annotation()?.label ?? '';
+    const annotation = this.annotation();
+    if (!annotation) {
+      return;
+    }
     this.analyticsService.trackButtonClicked('pick_annotation_name', 'annotation');
-    this.updateStyle({ customLabel: name && name !== original ? name : undefined });
+    this.updateStyle({ customLabel: resolveCustomLabelOverride(annotation, name) });
   }
 }

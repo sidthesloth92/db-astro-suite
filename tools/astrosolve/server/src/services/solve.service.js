@@ -1,16 +1,34 @@
 import { solveWithAstrometry } from "./astrometry.service.js";
 import { querySimbad } from "./simbad.service.js";
 import { findObjectsInRadius } from "./local-catalog.service.js";
+import { measureObjectsInImage } from "./image-measure.service.js";
 import { mergeObjects } from "../utils/catalog-merge.util.js";
 import { fieldRadiusDeg } from "../utils/field-radius.util.js";
+import { placeObjectsInFrame } from "../utils/frame-placement.util.js";
+import { parseWcsHeader } from "../utils/wcs-projection.util.js";
 import {
   classifyType,
   OBJECT_BUCKETS,
 } from "../utils/object-classifier.util.js";
 import { LocalCatalogDao } from "../dao/local-catalog.dao.js";
 import { SolveResult, SolveMetadata } from "../models/solve.model.js";
+import {
+  MeasurementStatus,
+  MeasurementSummary,
+} from "../models/image-measure.model.js";
 import { CatalogError } from "../models/errors.model.js";
 import config from "../config.js";
+
+/** @typedef {import("../models/solve.model.js").CatalogObject} CatalogObject */
+
+/**
+ * Collaborators of {@link processSolveRequest} that a test can replace. In
+ * production every one of them keeps its default.
+ *
+ * @typedef {Object} SolveDependencies
+ * @property {typeof solveWithAstrometry} [solveWithAstrometry] - Runs the plate solve
+ * @property {typeof measureObjectsInImage} [measureObjectsInImage] - Measures the picture
+ */
 
 /**
  * Wraps a catalog query so it always produces a `diagnostics` payload —
@@ -85,7 +103,92 @@ function buildObjectBreakdown(objects) {
 }
 
 /**
- * Orchestrates the full plate-solve pipeline: astrometry → catalog queries → merge.
+ * Places the objects of a solve in the picture and measures the picture at
+ * the faint ones.
+ *
+ * Every object is projected with the plate solution; objects of the search
+ * circle that are not in the picture are left out (a large object that
+ * overlaps it from outside is kept). The picture is then measured at each
+ * galaxy and quasar. Each returned object carries its `position` and its
+ * `visibility` (null when it was not measured).
+ *
+ * This step never fails a solve. When the measurement does not complete the
+ * objects come back all the same, with `visibility: null`; when the plate
+ * solution cannot be read they come back unfiltered, with `position: null`.
+ *
+ * @param {Object} request
+ * @param {string} request.filePath - Absolute path to the uploaded picture
+ * @param {string} request.wcsText - WCS header text of the solve
+ * @param {CatalogObject[]} request.objects - Merged objects of the search circle
+ * @param {Object} request.log - Fastify-compatible logger (request.log)
+ * @param {typeof measureObjectsInImage} [measure] - The measurement to run
+ * @returns {Promise<{ objects: CatalogObject[], measurement: MeasurementSummary, diagnostics: Object }>}
+ */
+export async function placeAndMeasureObjects(
+  { filePath, wcsText, objects, log },
+  measure = measureObjectsInImage,
+) {
+  const wcs = parseWcsHeader(wcsText);
+  if (!wcs) {
+    log.warn(
+      "The plate solution could not be read; objects are returned without a position and unmeasured",
+    );
+    return {
+      objects: objects.map((object) => object.withImageData(null, null)),
+      measurement: new MeasurementSummary(MeasurementStatus.SKIPPED, 0),
+      diagnostics: {
+        status: MeasurementStatus.SKIPPED,
+        error_message: "The WCS header of the solve is not a usable plate solution.",
+        objects_in_search_circle: objects.length,
+        objects_outside_picture: 0,
+      },
+    };
+  }
+
+  const frame = placeObjectsInFrame(objects, wcs);
+  const placement = {
+    objects_in_search_circle: objects.length,
+    objects_outside_picture: frame.outsideCount,
+  };
+  const withPositionsOnly = () =>
+    frame.objects.map((object, index) => object.withImageData(frame.positions[index], null));
+
+  let outcome;
+  try {
+    outcome = await measure({
+      filePath,
+      wcs,
+      objects: frame.objects,
+      positions: frame.positions,
+      log,
+    });
+  } catch (err) {
+    // The measurement reports its own failures; this guards the solve against
+    // anything it did not foresee.
+    log.warn({ err }, "Image measurement threw; the solve is returned without it");
+    return {
+      objects: withPositionsOnly(),
+      measurement: new MeasurementSummary(MeasurementStatus.FAILED, 0),
+      diagnostics: {
+        status: MeasurementStatus.FAILED,
+        error_message: err?.message ?? String(err),
+        ...placement,
+      },
+    };
+  }
+
+  return {
+    objects: frame.objects.map((object, index) =>
+      object.withImageData(frame.positions[index], outcome.visibilities[index] ?? null),
+    ),
+    measurement: outcome.summary,
+    diagnostics: { ...outcome.diagnostics, ...placement },
+  };
+}
+
+/**
+ * Orchestrates the full plate-solve pipeline: astrometry → catalog queries →
+ * merge → placement in the picture → image measurement.
  *
  * @param {string} filePath - Absolute path to the saved image file
  * @param {Object} hints - Solving hints extracted from the request
@@ -93,7 +196,8 @@ function buildObjectBreakdown(objects) {
  * @param {Object} log - Fastify-compatible logger (request.log)
  * @param {AbortSignal} [signal] - Aborts the underlying solve (and kills its
  *   process group) when the client disconnects.
- * @returns {Promise<SolveResult & { solveStats: Object, catalogStats: Object, diagnostics: Object, objectBreakdown: Object }>}
+ * @param {SolveDependencies} [deps] - Overrides for tests; production passes nothing
+ * @returns {Promise<SolveResult & { solveStats: Object, catalogStats: Object, diagnostics: Object, objectBreakdown: Object, measurement: MeasurementSummary }>}
  */
 export async function processSolveRequest(
   filePath,
@@ -101,13 +205,15 @@ export async function processSolveRequest(
   localCatalogDao,
   log,
   signal,
+  deps = {},
 ) {
+  const solve = deps.solveWithAstrometry ?? solveWithAstrometry;
   const warnings = [];
 
   // Step 1: Plate Solve using local Astrometry.net
   // On failure this throws AstrometryError, which the route handler
   // unpacks. On success it carries its own diagnostics payload.
-  const solveResult = await solveWithAstrometry(filePath, hints, log, signal);
+  const solveResult = await solve(filePath, hints, log, signal);
 
   // Step 2: Hybrid Search (Local + SIMBAD)
   // Size the search radius to the actual solved field: the half-diagonal of
@@ -183,7 +289,17 @@ export async function processSolveRequest(
   const simbadAvailable = config.simbadEnabled && !simbadResult.error;
 
   // Step 3: Deduplication & Merging
-  const objects = mergeObjects(localObjects, simbadObjects);
+  const merged = mergeObjects(localObjects, simbadObjects);
+
+  // Step 4: Placement and image measurement. The catalogue is searched in a
+  // circle around the picture; only what is in the picture is returned, each
+  // object with its position, and the picture itself is measured at the faint
+  // galaxies and quasars. Never throws and never outlasts its time limit.
+  const placed = await placeAndMeasureObjects(
+    { filePath, wcsText: solveResult.wcsData, objects: merged, log },
+    deps.measureObjectsInImage,
+  );
+  const objects = placed.objects;
 
   const result = new SolveResult(
     new SolveMetadata(
@@ -213,11 +329,15 @@ export async function processSolveRequest(
     astrometry: solveResult.diagnostics ?? null,
     simbad: simbadResult.diagnostics,
     local_catalog: localResult.diagnostics,
+    measurement: placed.diagnostics,
   };
   // Per-type and per-source tally of the *post-merge*, *post-dedup* object
-  // list. Computed here (not in the route handler) so the route stays
-  // routing-only and analytics consumers get a stable shape.
+  // list, after the objects outside the picture were left out. Computed here
+  // (not in the route handler) so the route stays routing-only and analytics
+  // consumers get a stable shape.
   result.objectBreakdown = buildObjectBreakdown(objects);
+  // Summary of the image measurement, sent as `details.measurement`.
+  result.measurement = placed.measurement;
 
   return result;
 }

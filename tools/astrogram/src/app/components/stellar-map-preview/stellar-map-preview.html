@@ -62,45 +62,31 @@
     (pointerup)="onLayerPointerup($event)"
     (pointercancel)="onLayerPointercancel($event)"
   >
-    @for (ann of visibleAnnotations(); track ann.id) {
+    @for (marker of markerViews(); track marker.annotation.id) {
+      @let ann = marker.annotation;
       <div
         class="annotation-marker"
+        data-testid="annotation-marker"
         [class.selected]="selectedAnnotationId() === ann.id"
         [style.left.%]="ann.xPercent"
         [style.top.%]="ann.yPercent"
-        [ngStyle]="markerStyle(ann)"
+        [ngStyle]="marker.markerStyle"
         [attr.data-annotation-id]="ann.id"
+        [attr.data-kind]="marker.kind"
+        [attr.data-anonymous-star]="marker.isAnonymousStar ? 'true' : null"
+        [attr.data-tier]="marker.tier"
+        [attr.data-hit-square]="marker.hitSquare"
         [title]="ann.label"
       >
-        @if (effectiveShowLabel(ann)) {
-          <span
+        <dba-ag-annotation-mark [mark]="marker.mark" />
+        @if (marker.labelView; as labelView) {
+          <dba-ag-annotation-label
             class="annotation-label"
-            [ngClass]="getLabelPosition(ann.xPercent, ann.yPercent)"
-            [ngStyle]="labelStyle(ann)"
-          >
-            {{ effectiveLabel(ann) }}
-            @if (
-              (effectiveShowMagnitude(ann) && ann.magnitude !== undefined) ||
-              (effectiveShowDistance(ann) && ann.distanceLy != null)
-            ) {
-              <span style="display: block; font-size: 0.85em; opacity: 0.8">
-                @if (effectiveShowMagnitude(ann) && ann.magnitude !== undefined) {
-                  <span>{{ ann.magnitude | number: '1.1-1' }}</span>
-                }
-                @if (
-                  effectiveShowMagnitude(ann) &&
-                  ann.magnitude !== undefined &&
-                  effectiveShowDistance(ann) &&
-                  ann.distanceLy != null
-                ) {
-                  <span style="opacity: 0.6">&nbsp;·&nbsp;</span>
-                }
-                @if (effectiveShowDistance(ann) && ann.distanceLy != null) {
-                  <span>{{ formatDistance(ann.distanceLy) }}</span>
-                }
-              </span>
-            }
-          </span>
+            data-testid="annotation-label"
+            [ngClass]="marker.labelClass"
+            [ngStyle]="marker.labelStyle"
+            [label]="labelView"
+          />
         }
       </div>
     }

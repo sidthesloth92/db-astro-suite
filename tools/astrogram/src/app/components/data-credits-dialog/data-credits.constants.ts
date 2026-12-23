@@ -90,14 +90,43 @@ export const DATA_CREDIT_GROUPS: readonly DataCreditGroup[] = [
         url: 'https://cds.unistra.fr',
       },
       {
+        name: 'HyperLEDA',
+        usedFor: 'Galaxy names, brightness, sizes, shapes, redshifts and distances.',
+        credit:
+          'We acknowledge the usage of the HyperLEDA database ' +
+          '(Makarov, D., Prugniel, P., Terekhova, N., Courtois, H. & Vauglin, I. 2014, A&A, 570, A13).',
+        url: 'http://leda.univ-lyon1.fr',
+      },
+      {
+        name: 'GLADE+',
+        usedFor: 'Faint galaxies and their distances.',
+        credit:
+          'Dálya, G., Díaz, R., Bouchet, F. R., et al. (2022). "GLADE+: an extended galaxy catalogue ' +
+          'for multimessenger searches with advanced gravitational-wave detectors." ' +
+          'Monthly Notices of the Royal Astronomical Society, 514, 1403.',
+        url: 'https://glade.elte.hu',
+      },
+      {
         name: 'Catalogs from VizieR',
-        usedFor: 'Nebulae, galaxies, clusters, quasars and star cross-identifications.',
+        usedFor:
+          'Nebulae, galaxies, galaxy groups, clusters, quasars, supernova remnants and star cross-identifications.',
         credit:
           'Sharpless HII regions (VII/20), Abell galaxy clusters (VII/110A), RC3 (VII/155), ' +
-          'HyperLEDA PGC (VII/237), Milliquas (VII/294), Lynds bright nebulae (VII/9B), ' +
-          'Lynds dark nebulae (VII/7A), Barnard dark nebulae (VII/220A), Milky Way Star Clusters ' +
-          '(J/A+A/558/A53), Harris globular clusters (VII/202), Hipparcos (I/239), Tycho-2 (I/259) ' +
-          'and Tycho-2 HD identifications (III/231). We acknowledge the usage of the HyperLEDA database.',
+          'Milliquas (VII/294), Lynds bright nebulae (VII/9B), Lynds dark nebulae (VII/7A), ' +
+          'Barnard dark nebulae (VII/220A), Milky Way Star Clusters (J/A+A/558/A53), integrated ' +
+          'magnitudes of open clusters (J/A+A/504/681), Harris globular clusters (VII/202), ' +
+          "Green's catalogue of Galactic supernova remnants (VII/297), van den Bergh reflection " +
+          "nebulae (VII/21), Hickson compact galaxy groups (VII/213), Arp's Atlas of Peculiar " +
+          'Galaxies (VII/192), the Strasbourg-ESO catalogue of Galactic planetary nebulae (V/84), ' +
+          'Hipparcos (I/239), Tycho-2 (I/259) and Tycho-2 HD identifications (III/231).',
+      },
+      {
+        name: 'Stellarium',
+        usedFor: 'Popular names of nebulae, clusters and galaxies.',
+        credit:
+          'Deep-sky object names from the name list of the Stellarium planetarium ' +
+          '(Stellarium contributors, GNU General Public License).',
+        url: 'https://stellarium.org',
       },
       {
         name: 'Published distances',

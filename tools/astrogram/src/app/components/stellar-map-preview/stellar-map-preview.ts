@@ -1,4 +1,4 @@
-import { DecimalPipe, NgClass, NgStyle } from '@angular/common';
+import { NgClass, NgStyle } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,21 +22,50 @@ import {
   rotateCcwIcon,
   trashIcon,
 } from '@db-astro-suite/ui';
-import { ImageAnnotation } from '../../models/annotation.models';
+import type { AnnotationKind } from '../../models/annotation-kind.model';
+import type { AnnotationLabelAnchor } from '../../models/annotation-label-anchor.types';
+import type { LabelLayoutItem } from '../../models/annotation-label-layout-item.model';
+import type { AnnotationLabelTier } from '../../models/annotation-label-tier.types';
+import type { MarkerViewInput } from '../../models/annotation-marker-view-input.model';
+import type { AnnotationMarkerView } from '../../models/annotation-marker-view.model';
+import { DistanceMethod, ImageAnnotation } from '../../models/annotation.models';
 import { ViewState } from '../../models/stellar-view.model';
 import { StellarUploadPanelComponent } from '../../panels/stellar-upload/stellar-upload-panel.component';
 import { CardDataService } from '../../services/card-data.service';
 import { DataCreditsDialogService } from '../../services/data-credits-dialog.service';
 import { ExportCoordinatorService } from '../../services/export-coordinator.service';
+import { resolveAnnotationColor } from '../../utils/annotation-color.util';
+import { buildAnnotationDataLine } from '../../utils/annotation-data-line.util';
+import { ANNOTATION_HIT_TOLERANCE_PX } from '../../utils/annotation-hit-test.constants';
 import { findHitAnnotationId } from '../../utils/annotation-hit-test.util';
-import { isNamedAnnotation } from '../../utils/annotation-named.util';
-import { formatLightYears } from '../../utils/format-distance.util';
+import { classifyAnnotationKind } from '../../utils/annotation-kind.util';
+import {
+  resolveAnnotationMapLabel,
+  resolveAnnotationShowLabel,
+} from '../../utils/annotation-label.util';
+import { chooseLabelAnchors } from '../../utils/annotation-label-declutter.util';
+import { isImageSizeKnown } from '../../utils/annotation-label-layout.util';
+import { resolveLabelImageScale } from '../../utils/annotation-label-scale.util';
+import {
+  buildAnnotationMarkerView,
+  buildLabelLayoutItem,
+} from '../../utils/annotation-marker-view.util';
+import { resolveSharedNameLabels } from '../../utils/annotation-shared-name.util';
+import {
+  formatDistanceSubline,
+  formatMagnitudeSubline,
+} from '../../utils/annotation-subline.util';
+import { haveSameTierInputs, resolveAnnotationTiers } from '../../utils/annotation-tier.util';
+import { createAnnotationViewMemo } from '../../utils/annotation-view-memo.util';
+import { filterShownAnnotations } from '../../utils/annotation-visibility.util';
 import {
   clampZoom,
   IDENTITY_VIEW,
   panByScreenDelta,
   zoomAtPoint,
 } from '../../utils/stellar-view.util';
+import { AnnotationLabelComponent } from '../annotation-label/annotation-label.component';
+import { AnnotationMarkComponent } from '../annotation-mark/annotation-mark.component';
 import { BaseCardPreviewComponent } from '../base-card-preview/base-card-preview';
 import { WHEEL_ZOOM_SENSITIVITY, ZOOM_BUTTON_FACTOR } from './stellar-view.constants';
 
@@ -54,7 +83,8 @@ import { WHEEL_ZOOM_SENSITIVITY, ZOOM_BUTTON_FACTOR } from './stellar-view.const
   imports: [
     NgClass,
     NgStyle,
-    DecimalPipe,
+    AnnotationLabelComponent,
+    AnnotationMarkComponent,
     BaseCardPreviewComponent,
     StellarUploadPanelComponent,
     IconButtonComponent,
@@ -270,11 +300,13 @@ export class StellarMapPreviewComponent implements OnInit {
 
   /**
    * Single pointerdown handler for the whole map. Selection is driven by the
-   * annotation's RING (`findHitAnnotationId`) or its LABEL — never the filled
-   * centre — so a small circle nested inside a bigger one stays selectable
+   * annotation's RING (`findHitAnnotationId`) or its LABEL, never the filled
+   * centre, so a small circle nested inside a bigger one stays selectable
    * (clicking the big circle's interior no longer always grabs the outer one).
-   * The already-selected annotation can be grabbed anywhere on its body for a
-   * forgiving drag. A press that lands on no annotation pans / pinches the map.
+   * A press on the outline of the already-selected annotation always grabs
+   * it, whatever other marker is near, and it can also be grabbed anywhere on
+   * its body for a forgiving drag. A press that lands on no annotation (the
+   * sky beside a ring included) pans / pinches the map.
    *
    * Pointer events unify mouse + touch; the pointer is captured on the layer so
    * subsequent move/up events keep firing even if the finger drifts away.
@@ -284,12 +316,14 @@ export class StellarMapPreviewComponent implements OnInit {
     const layer = this.annotationsLayerRef().nativeElement as HTMLElement;
     const selectedId = this.dataService.selectedAnnotationId();
 
-    // Label click selects its annotation; otherwise hit-test the ring.
+    // Label click selects its annotation; otherwise hit-test the outlines of
+    // this map's markers, the selected one first.
     const labelMarker = targetEl?.closest?.('.annotation-label')
       ? (targetEl.closest('.annotation-marker') as HTMLElement | null)
       : null;
     let hitId: string | null =
-      labelMarker?.dataset?.['annotationId'] ?? findHitAnnotationId(event, 10);
+      labelMarker?.dataset?.['annotationId'] ??
+      findHitAnnotationId(layer, event, ANNOTATION_HIT_TOLERANCE_PX, selectedId);
 
     // The selected annotation can be grabbed anywhere on its body to drag it.
     if (!hitId && selectedId) {
@@ -563,48 +597,37 @@ export class StellarMapPreviewComponent implements OnInit {
     this.dataService.selectAnnotation(current === id ? null : id);
   }
 
-  // TODO(stellar-annotation-color-mix): the `66` / `4d` alpha-hex suffixes
-  // below assume the bound colour is a 6-character hex string. The cleaner
-  // approach is `color-mix(in srgb, <color> 40%, transparent)`, but that
-  // requires the colour to come in as a CSS token rather than a hex
-  // literal — pre-existing pattern carried into this PR untouched.
-  markerStyle(ann: ImageAnnotation): Record<string, string> {
-    const g = this.mapData().globalAnnotationSettings;
-    const s = ann.style ?? {};
-    const color = s.color ?? g.color;
-    const thickness = s.thickness ?? g.thickness;
-    const opacity = s.opacity ?? g.circleOpacity;
-    const radius = (s.radiusOverride ?? ann.radiusDb) * 2;
-    return {
-      width: radius + 'px',
-      height: radius + 'px',
-      'border-width': thickness + 'px',
-      'border-color': color,
-      'box-shadow': `0 0 ${thickness * 4}px ${color}66`,
-      opacity: String(opacity),
-    };
-  }
-
-  labelStyle(ann: ImageAnnotation): Record<string, string> {
-    const g = this.mapData().globalAnnotationSettings;
-    const s = ann.style ?? {};
-    const color = s.labelColor ?? g.labelColor;
-    const opacity = s.labelOpacity ?? g.labelOpacity;
-    return {
-      color,
-      opacity: String(opacity),
-      'font-size': (s.fontSize ?? g.fontSize) + 'rem',
-      'font-family': g.fontFamily,
-      border: `1px solid ${color}4d`,
-    };
-  }
-
+  /**
+   * Full label of an annotation (the user's own, else the catalogue label),
+   * shown in the toolbar while it is selected. The label drawn on the map can
+   * be shorter: see `resolveAnnotationMapLabel`.
+   */
   effectiveLabel(ann: ImageAnnotation): string {
     return ann.style?.customLabel || ann.label;
   }
 
-  effectiveShowLabel(ann: ImageAnnotation): boolean {
-    return ann.style?.showLabel ?? this.mapData().globalAnnotationSettings.showLabels ?? true;
+  /**
+   * Whether an annotation's text label is drawn. Its own show-label override
+   * always wins; otherwise the global toggle decides, except that an anonymous
+   * field star is a bare mark and only shows its label while it is selected,
+   * unless field star labels are switched on in the Stars section.
+   * The rule itself lives in `resolveAnnotationShowLabel`.
+   *
+   * @param ann The annotation to test.
+   * @param kind Its kind, when the caller has already classified it.
+   */
+  effectiveShowLabel(
+    ann: ImageAnnotation,
+    kind: AnnotationKind = classifyAnnotationKind(ann),
+  ): boolean {
+    // The selection is read lazily, so `markerViews` only tracks it while a
+    // bare anonymous star is on the map and a click does not restyle every marker.
+    return resolveAnnotationShowLabel(
+      ann,
+      kind,
+      this.mapData().globalAnnotationSettings,
+      () => this.selectedAnnotationId() === ann.id,
+    );
   }
 
   effectiveShowMagnitude(ann: ImageAnnotation): boolean {
@@ -624,162 +647,151 @@ export class StellarMapPreviewComponent implements OnInit {
     return this.mapData().globalAnnotationSettings.showDistance ?? false;
   }
 
-  /** Compact light-year label for an annotation's distance (empty when unknown). */
-  formatDistance(distanceLy: number | undefined): string {
-    return formatLightYears(distanceLy);
+  /**
+   * Magnitude drawn under a label: one decimal place after a `mag ` prefix
+   * ("mag 14.2"). The band is left to the detail pane.
+   */
+  formatMagnitude(magnitude: number): string {
+    return formatMagnitudeSubline(magnitude);
   }
 
-  getLabelPosition(xPercent: number, yPercent: number): string {
-    if (yPercent > 90) {
-      return 'label-top';
-    }
-    if (xPercent < 10) {
-      return 'label-right';
-    }
-    if (xPercent > 90) {
-      return 'label-left';
-    }
-    return '';
+  /**
+   * Compact light-year label for an annotation's distance, marked `~` when the
+   * distance is an estimate (empty when unknown).
+   */
+  formatDistance(distanceLy: number | undefined, method?: DistanceMethod): string {
+    return formatDistanceSubline(distanceLy, method);
   }
 
-  // ── Type lookup sets (OpenNGC codes + SIMBAD OTYPEs, all uppercase) ────────
-  private static readonly STAR_TYPES = new Set([
-    'STAR',
-    '*',
-    '**',
-    '*ASS',
-    'V*',
-    'CE*',
-    'RR*',
-    'LP*',
-    'MI*',
-    'SR*',
-    'NO*',
-    'SN*',
-    'WR*',
-    'C*',
-    'BE*',
-    'HB*',
-    'WD*',
-    'N*',
-    'TT*',
-    'AE*',
-    'HS*',
-    'S*',
-    'SG*',
-    'S*R',
-    'S*B',
-    'S*Y',
-    'EM*',
-    'OR*',
-  ]);
-  private static readonly GALAXY_TYPES = new Set([
-    'G',
-    'GPAIR',
-    'GTRPL',
-    'GGROUP',
-    'GX',
-    'GIP',
-    'GIG',
-    'GIC',
-    'BCLG',
-    'SY*',
-    'SY1',
-    'SY2',
-    'LINER',
-    'EMG',
-  ]);
-  private static readonly OPEN_CLUSTER_TYPES = new Set(['OCL', 'CL+N', 'OPC', 'CL*', 'AS*', 'OAS']);
-  private static readonly GLOB_CLUSTER_TYPES = new Set(['GCL', 'GLC']);
-  private static readonly NEBULA_TYPES = new Set([
-    'HII',
-    'EMN',
-    'NEB',
-    'RFN',
-    'DARKNEB',
-    'SNR',
-    'NOVA',
-    'RNE',
-    'MOC',
-    'DNE',
-    'EMO',
-    'BUB',
-    'HH',
-  ]);
-  private static readonly GALAXY_CLUSTER_TYPES = new Set(['GCLUS', 'CLG']);
-  private static readonly QUASAR_TYPES = new Set(['QSO', 'BLA', 'AGN']);
+  /**
+   * Annotations that pass the filter panel and are drawn on the map. The rule
+   * itself lives in `isAnnotationShown`.
+   */
+  readonly visibleAnnotations = computed(() =>
+    filterShownAnnotations(this.mapData().annotations, this.mapData().filters),
+  );
 
-  readonly visibleAnnotations = computed(() => {
-    const f = this.mapData().filters;
-    const T = StellarMapPreviewComponent;
+  /** Whether labels are sized by importance (a state that lacks the setting counts as on). */
+  private readonly isSizedByImportance = computed(
+    () => this.mapData().globalAnnotationSettings.sizeLabelsByImportance !== false,
+  );
 
-    return this.mapData().annotations.filter((ann) => {
-      if (ann.source === 'custom') {
-        return ann.visible;
-      }
+  /** The shorter side of the image in px (0 while unknown), which decides the target. */
+  private readonly imageShortSide = computed(() => {
+    const d = this.mapData();
+    return Math.min(d.naturalWidth ?? 0, d.naturalHeight ?? 0);
+  });
 
-      // Declutter gate (additive): when "Named objects only" is on, drop any
-      // catalog/survey object that lacks a human-recognisable designation. The
-      // remaining catalog/type/magnitude filters below still apply on top.
-      if (f.onlyNamed && !isNamedAnnotation(ann)) {
-        return false;
-      }
+  /**
+   * The drawn annotations, as far as the tiers are concerned: a new list that
+   * only moves an object (a drag) counts as unchanged, so the tiers are not
+   * ranked again on every drag frame.
+   */
+  private readonly tierAnnotations = computed(() => this.visibleAnnotations(), {
+    equal: haveSameTierInputs,
+  });
 
-      const type = (ann.type ?? '').toUpperCase();
-      const catalog = (ann.catalog ?? '').toUpperCase();
-      const name = (ann.name ?? '').toUpperCase();
-      const label = (ann.label ?? '').toUpperCase();
-      const mag = ann.magnitude ?? Infinity;
+  /**
+   * How important each drawn annotation is, which sizes its label (see
+   * `resolveAnnotationTiers`), or null while "Size labels by importance" is
+   * off and every label is the normal size.
+   */
+  private readonly labelTiers = computed<ReadonlyMap<string, AnnotationLabelTier> | null>(() =>
+    this.isSizedByImportance()
+      ? resolveAnnotationTiers(this.tierAnnotations(), this.imageShortSide())
+      : null,
+  );
 
-      if (T.STAR_TYPES.has(type)) {
-        const isHD = catalog === 'HD' || name.startsWith('HD ') || label.startsWith('HD ');
-        const namedMatch =
-          f.showNamedStars && !!ann.commonName && !isHD && mag <= f.maxStarMagnitude;
-        const hdMatch = f.showHDStars && isHD && mag <= f.maxStarMagnitude;
-        // Anonymous survey stars (e.g. Gaia): a star that is neither named nor
-        // HD-catalogued. Without this branch they were filtered out entirely,
-        // so the magnitude slider appeared to do nothing for deep fields.
-        const isFieldStar = !isHD && !ann.commonName;
-        const fieldMatch = f.showFieldStars && isFieldStar && mag <= f.maxStarMagnitude;
-        return namedMatch || hdMatch || fieldMatch;
-      }
+  /** Reuses the view of an annotation whose object and inputs are unchanged. */
+  private readonly markerViewMemo = createAnnotationViewMemo<AnnotationMarkerView>();
 
-      let show = false;
+  /** Reuses the candidate label places of an annotation whose object and inputs are unchanged. */
+  private readonly labelItemMemo = createAnnotationViewMemo<LabelLayoutItem>();
 
-      if (catalog === 'M' || type === 'M') show ||= f.showMessier;
-      if (catalog === 'C' || type === 'C') show ||= f.showCaldwell;
-      if (catalog === 'SH2') show ||= f.showSharpless;
-      if (catalog === 'ACO') show ||= f.showAbellClusters;
-      if (name.startsWith('NGC') || (catalog === 'NGC/IC' && name.startsWith('NGC')))
-        show ||= f.showNGC;
-      if (name.startsWith('IC') || (catalog === 'NGC/IC' && name.startsWith('IC')))
-        show ||= f.showIC;
-      if (!name.startsWith('NGC') && label.startsWith('NGC')) show ||= f.showNGC;
-      if (!name.startsWith('IC') && label.startsWith('IC')) show ||= f.showIC;
-
-      if (T.GALAXY_TYPES.has(type)) show ||= f.showGalaxies;
-      if (T.OPEN_CLUSTER_TYPES.has(type)) show ||= f.showOpenClusters;
-      if (T.GLOB_CLUSTER_TYPES.has(type)) show ||= f.showGlobularClusters;
-      if (type === 'PN') show ||= f.showPlanetaryNebulae;
-      if (T.NEBULA_TYPES.has(type)) show ||= f.showNebulae;
-      if (T.GALAXY_CLUSTER_TYPES.has(type)) show ||= f.showAbellClusters;
-      if (T.QUASAR_TYPES.has(type)) show ||= f.showQuasars;
-
-      if (!show) {
-        if (catalog === 'NGC/IC' || name.startsWith('NGC') || label.startsWith('NGC'))
-          show = f.showNGC;
-        else if (name.startsWith('IC') || label.startsWith('IC')) show = f.showIC;
-        else if (catalog === 'M' || name.startsWith('M ') || label.startsWith('M '))
-          show = f.showMessier;
-        else if (catalog === 'C' || name.startsWith('C ') || label.startsWith('C '))
-          show = f.showCaldwell;
-        else if (catalog === 'SH2') show = f.showSharpless;
-        else if (catalog === 'ACO') show = f.showAbellClusters;
-        else if (catalog === 'HD' || name.startsWith('HD '))
-          show = f.showHDStars && mag <= f.maxStarMagnitude;
-      }
-
-      return show;
+  /**
+   * Render-ready markers, one per visible annotation, in the chosen label
+   * style. The drawing rules live in `buildAnnotationMarkerView`, which
+   * object a shared popular name is drawn on in `resolveSharedNameLabels`,
+   * and where each label sits among the others in `chooseLabelAnchors`. A
+   * view is rebuilt only when its annotation object (they are replaced, never
+   * changed), one of its inputs, its drawn label or its label's anchor
+   * changes, so dragging one object of a wide field (thousands of objects)
+   * rebuilds that view and those of the labels that make room for it, and
+   * change detection passes (pan, zoom, hover) rebuild none. The candidate
+   * places of a label are kept apart from its view and only depend on what
+   * the layout reads, so a colour or opacity change rebuilds no candidates.
+   */
+  readonly markerViews = computed<AnnotationMarkerView[]>(() => {
+    const d = this.mapData();
+    const g = d.globalAnnotationSettings;
+    const tiers = this.labelTiers();
+    const imageWidth = d.naturalWidth ?? 0;
+    const imageHeight = d.naturalHeight ?? 0;
+    const labelScale = resolveLabelImageScale(this.imageShortSide());
+    const visible = this.visibleAnnotations();
+    // A popular name that several objects carry is drawn on one of them only:
+    // the largest of those whose label is drawn.
+    const sharedNameLabels = resolveSharedNameLabels(
+      visible.filter(
+        (annotation) => !!annotation.commonName && this.effectiveShowLabel(annotation),
+      ),
+    );
+    // What the layout of every label depends on besides its own annotation
+    // (the label scale follows from the image size)...
+    const sharedLayoutKey = [g.labelStyle, g.fontSize, g.thickness, imageWidth, imageHeight].join('|');
+    // ...and what its view depends on besides that.
+    const sharedViewKey = `${g.circleOpacity}|${g.labelOpacity}`;
+    const drafts = visible.map((annotation) => {
+      const kind = classifyAnnotationKind(annotation);
+      const showLabel = this.effectiveShowLabel(annotation, kind);
+      const tier = tiers?.get(annotation.id) ?? 'notable';
+      const isDistanceShown = showLabel && this.effectiveShowDistance(annotation);
+      const isMagnitudeShown = showLabel && this.effectiveShowMagnitude(annotation);
+      const ringColor = resolveAnnotationColor('color', annotation.style, kind, d);
+      const textColor = resolveAnnotationColor('labelColor', annotation.style, kind, d);
+      const label = sharedNameLabels.get(annotation.id) ?? resolveAnnotationMapLabel(annotation);
+      // The drawn label comes last: it is free text, so it may hold the separator.
+      const layoutKey = `${sharedLayoutKey}|${tier}|${+showLabel}|${+isDistanceShown}|${+isMagnitudeShown}|${label}`;
+      const viewKey = `${sharedViewKey}|${ringColor}|${textColor}|${layoutKey}`;
+      const toInput = (labelAnchor?: AnnotationLabelAnchor): MarkerViewInput => ({
+        annotation,
+        kind,
+        tier,
+        showLabel,
+        label,
+        dataLine: showLabel
+          ? buildAnnotationDataLine(annotation, isDistanceShown, isMagnitudeShown)
+          : null,
+        ringColor,
+        textColor,
+        settings: g,
+        imageWidth,
+        imageHeight,
+        labelScale,
+        labelAnchor,
+      });
+      return { annotation, layoutKey, viewKey, showLabel, toInput };
+    });
+    // The labels are laid out together, so that they overlap as little as
+    // possible: each gets the anchor that keeps it clear of the others. While
+    // the size of the image is unknown there is nothing to lay them out on,
+    // and every label takes its usual place.
+    const anchors = isImageSizeKnown(imageWidth, imageHeight)
+      ? chooseLabelAnchors(
+          drafts
+            .filter((draft) => draft.showLabel)
+            .map((draft) =>
+              this.labelItemMemo(draft.annotation, draft.layoutKey, () =>
+                buildLabelLayoutItem(draft.toInput()),
+              ),
+            ),
+        )
+      : new Map<string, AnnotationLabelAnchor>();
+    return drafts.map((draft) => {
+      const anchor = anchors.get(draft.annotation.id);
+      return this.markerViewMemo(draft.annotation, `${anchor ?? ''}|${draft.viewKey}`, () =>
+        buildAnnotationMarkerView(draft.toInput(anchor)),
+      );
     });
   });
 }

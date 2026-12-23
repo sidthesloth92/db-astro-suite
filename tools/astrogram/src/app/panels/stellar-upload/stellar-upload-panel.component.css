@@ -34,10 +34,15 @@
   backdrop-filter: blur(6px);
 }
 
-.upload-card:hover {
+.upload-card:not(.is-preparing):hover {
   border-color: var(--db-color-neon-pink);
   background: var(--db-color-pink-soft);
   transform: translateY(-2px);
+}
+
+/* A photo is being prepared: the card is busy and takes no other photo. */
+.upload-card.is-preparing {
+  cursor: progress;
 }
 
 .upload-icon {

@@ -172,6 +172,12 @@ Object catalogs used for star map labels
     Licensed under Creative Commons Attribution-ShareAlike 4.0
     International (CC BY-SA 4.0).
 
+  - The deep-sky object name list of the Stellarium planetarium
+    (https://stellarium.org, file nebulae/default/names.dat), by the
+    Stellarium contributors, for the popular names of nebulae, clusters
+    and galaxies. Licensed under the GNU General Public License, version 2
+    or later.
+
   - Gaia DR3 (star positions, Gaia labels and star distances), downloaded
     from the ESA Gaia archive. This work has made use of data from the
     European Space Agency (ESA) mission Gaia
@@ -185,15 +191,29 @@ Object catalogs used for star map labels
   - IAU Catalog of Star Names (IAU Working Group on Star Names),
     https://www.pas.rochester.edu/~emamajek/WGSN/
 
+  - The HyperLEDA database (http://leda.univ-lyon1.fr), queried when the
+    catalog is built, for galaxy names, magnitudes, sizes, morphology,
+    redshifts and distances. We acknowledge the usage of the HyperLEDA
+    database (Makarov, D., Prugniel, P., Terekhova, N., Courtois, H. &
+    Vauglin, I. 2014, A&A, 570, A13).
+
+  - The GLADE+ galaxy catalogue (VizieR VII/291), for faint galaxies and
+    their distances: Dalya, G., Diaz, R., Bouchet, F. R., et al. 2022,
+    "GLADE+: an extended galaxy catalogue for multimessenger searches with
+    advanced gravitational-wave detectors", MNRAS, 514, 1403.
+
   - Catalogs retrieved through the VizieR catalogue access tool, operated
     at CDS, Strasbourg, France (https://cds.unistra.fr): Hipparcos (I/239),
     Tycho-2 (I/259), Tycho-2 HD identifications (III/231), Sharpless HII
     regions (VII/20), Abell galaxy clusters (VII/110A), RC3 (VII/155),
-    HyperLEDA PGC (VII/237), Milliquas (VII/294), Lynds bright nebulae
-    (VII/9B), Lynds dark nebulae (VII/7A), Barnard dark nebulae
-    (VII/220A), Milky Way Star Clusters (J/A+A/558/A53) and Harris
-    globular clusters (VII/202). We acknowledge the usage of the
-    HyperLEDA database (http://leda.univ-lyon1.fr).
+    Milliquas (VII/294), Lynds bright nebulae (VII/9B), Lynds dark nebulae
+    (VII/7A), Barnard dark nebulae (VII/220A), Milky Way Star Clusters
+    (J/A+A/558/A53), integrated magnitudes of open clusters
+    (J/A+A/504/681), Harris globular clusters (VII/202), Green's catalogue
+    of Galactic supernova remnants (VII/297), van den Bergh reflection
+    nebulae (VII/21), Hickson compact galaxy groups (VII/213), Arp's Atlas
+    of Peculiar Galaxies (VII/192) and the Strasbourg-ESO catalogue of
+    Galactic planetary nebulae (V/84).
 
   - The SIMBAD database, operated at CDS, Strasbourg, France. It supplies
     object distances every time the catalog is built, and the Astrosolve
@@ -252,5 +272,5 @@ Icons
 
 Fonts
   The bundled fonts (Orbitron, Rajdhani, Outfit, Fira Code, Inter,
-  JetBrains Mono and Manrope) are licensed under the SIL Open Font
-  License 1.1 (https://openfontlicense.org).
+  JetBrains Mono, Manrope and EB Garamond) are licensed under the SIL
+  Open Font License 1.1 (https://openfontlicense.org).

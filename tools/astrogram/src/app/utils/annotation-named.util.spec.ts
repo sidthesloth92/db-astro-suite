@@ -49,6 +49,32 @@ describe('isNamedAnnotation', () => {
       ).toBe(true);
     });
 
+    it('treats a UGC designation as named', () => {
+      expect(isNamedAnnotation(makeAnnotation({ name: 'UGC 2826', label: 'UGC 2826' }))).toBe(true);
+    });
+
+    it('treats an Arp designation as named', () => {
+      expect(isNamedAnnotation(makeAnnotation({ name: 'Arp 220', label: 'Arp 220' }))).toBe(true);
+    });
+
+    it('treats a Hickson compact group (HCG) designation as named', () => {
+      expect(isNamedAnnotation(makeAnnotation({ name: 'HCG 92', label: 'HCG 92' }))).toBe(true);
+    });
+
+    it('treats a van den Bergh (vdB) designation as named', () => {
+      expect(isNamedAnnotation(makeAnnotation({ name: 'vdB 152', label: 'vdB 152' }))).toBe(true);
+    });
+
+    it('treats a galaxy that leads with a UGC name and keeps its PGC number as an alias as named', () => {
+      const ann = makeAnnotation({
+        name: 'UGC 2826',
+        label: 'UGC 2826',
+        catalog: 'PGC',
+        aliases: [{ name: 'UGC 2826' }, { name: 'PGC 13693' }],
+      });
+      expect(isNamedAnnotation(ann)).toBe(true);
+    });
+
     it('recognises a named designation that appears only in the aliases', () => {
       const ann = makeAnnotation({
         name: 'PGC 28630',
@@ -77,6 +103,31 @@ describe('isNamedAnnotation', () => {
     it('rejects a 2MASS coordinate designation', () => {
       const ann = makeAnnotation({ name: '2MASS J09553318+6903549', label: '2MASS J09553318+6903549' });
       expect(isNamedAnnotation(ann)).toBe(false);
+    });
+
+    it('rejects a deep GLADE galaxy, which only has a coordinate-style name', () => {
+      for (const name of ['2MASX J14030580+5414503', 'WISEA J140305.80+541450.3']) {
+        const ann = makeAnnotation({ name, label: name, catalog: 'GLADE', type: 'G' });
+        expect(isNamedAnnotation(ann)).withContext(name).toBe(false);
+      }
+    });
+
+    it('rejects a galaxy that only has an ESO number', () => {
+      const ann = makeAnnotation({ name: 'ESO 137-001', label: 'ESO 137-001', catalog: 'PGC' });
+      expect(isNamedAnnotation(ann)).toBe(false);
+    });
+
+    it('rejects a galaxy that only has an MCG number', () => {
+      const ann = makeAnnotation({
+        name: 'MCG+09-23-028',
+        label: 'MCG+09-23-028',
+        aliases: [{ name: 'MCG+09-23-028' }, { name: 'PGC 50063' }],
+      });
+      expect(isNamedAnnotation(ann)).toBe(false);
+    });
+
+    it('rejects a UGCA dwarf, which is not in the UGC itself', () => {
+      expect(isNamedAnnotation(makeAnnotation({ name: 'UGCA 86', label: 'UGCA 86' }))).toBe(false);
     });
   });
 });

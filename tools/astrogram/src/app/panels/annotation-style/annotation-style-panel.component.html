@@ -1,13 +1,46 @@
 <div class="panel-root">
-  <dba-ui-inspector-section title="Circle" sub="Annotation circle parameters">
-    <dba-ui-icon slot="icon" [def]="targetIcon" [size]="14" />
-    <dba-ui-inspector-field label="Color" [dbaTooltip]="'Outline colour of every annotation circle.'">
-      <dba-ui-color-swatch-input
-        [value]="settings().color"
-        (valueChange)="update({ color: $event })"
+  <dba-ui-inspector-section title="Label style" sub="Look of every label on the map">
+    <dba-ui-icon slot="icon" [def]="paletteIcon" [size]="14" />
+    <div class="section-body">
+      <dba-ui-select
+        ariaLabel="Label style"
+        [options]="labelStyleOptions"
+        [value]="settings().labelStyle"
+        (valueChange)="setLabelStyle($event)"
+      />
+      <p class="field-hint">{{ labelStyleDescription() }}</p>
+    </div>
+    <dba-ui-inspector-field
+      label="Size labels by importance"
+      [dbaTooltip]="
+        'Draw the main object of the picture with the largest label and faint objects with smaller ones. Off, every label is the same size.'
+      "
+    >
+      <dba-ui-switch
+        [checked]="settings().sizeLabelsByImportance"
+        ariaLabel="Size labels by importance"
+        (checkedChange)="update({ sizeLabelsByImportance: $event })"
       />
     </dba-ui-inspector-field>
-    <dba-ui-inspector-field label="Thickness" [dbaTooltip]="'Line thickness of the annotation circle, in pixels.'">
+  </dba-ui-inspector-section>
+
+  <hr class="divider" aria-hidden="true" />
+
+  <dba-ui-inspector-section title="Circle" sub="Annotation circle parameters">
+    <dba-ui-icon slot="icon" [def]="targetIcon" [size]="14" />
+    <dba-ui-inspector-field
+      label="Color"
+      [dbaTooltip]="
+        'Outline color of every annotation circle. Picking one here draws every object type in the Circle and Label colors and switches Use one color on in Filters. Switch that off to bring the type colors back. Objects with their own color keep it.'
+      "
+    >
+      <dba-ui-color-swatch-input
+        [value]="settings().color"
+        ariaLabel="Circle color"
+        (valueChange)="setCircleColor($event)"
+      />
+    </dba-ui-inspector-field>
+    <dba-ui-inspector-field label="Thickness" [dbaTooltip]="'Line thickness of the annotation circles. Like the labels, lines are drawn thicker on a larger photo.'">
       <dba-ui-micro-slider
         [value]="settings().thickness"
         [min]="1"
@@ -32,11 +65,22 @@
 
   <dba-ui-inspector-section title="Label" sub="Annotation label parameters">
     <dba-ui-icon slot="icon" [def]="tagIcon" [size]="14" />
-    <dba-ui-inspector-field label="Color" [dbaTooltip]="'Text colour of every annotation label.'">
-      <dba-ui-color-swatch-input
-        [value]="settings().labelColor"
-        (valueChange)="update({ labelColor: $event })"
-      />
+    <dba-ui-inspector-field
+      label="Color"
+      [dbaTooltip]="
+        'Text color of every annotation label. Picking one here draws every object type in the Circle and Label colors and switches Use one color on in Filters. Switch that off to bring the type colors back. Objects with their own color keep it.'
+      "
+    >
+      <div class="color-stack">
+        <dba-ui-color-swatch-input
+          [value]="settings().labelColor"
+          ariaLabel="Label color"
+          (valueChange)="setLabelColor($event)"
+        />
+        @if (hasOwnTextColor()) {
+          <p class="field-hint">{{ ownTextColorNote }}</p>
+        }
+      </div>
     </dba-ui-inspector-field>
     <dba-ui-inspector-field label="Font size" [dbaTooltip]="'Text size of annotation labels.'">
       <dba-ui-micro-slider

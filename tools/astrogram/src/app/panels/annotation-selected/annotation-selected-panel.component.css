@@ -224,6 +224,58 @@
   padding: 2px 8px;
 }
 
+/* Read-only facts of a catalogue object (magnitude, distance and so on). Laid
+   out on the same two-column grid as the inspector fields above it, so the
+   headings line up with "Label" and "Type". */
+.facts {
+  margin: 0;
+  padding: 2px 0 8px;
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 5px 18px;
+}
+
+.fact-label {
+  font: 400 11px/1.2 var(--db-font-ui);
+  color: var(--db-color-text-dim);
+}
+
+.fact-body {
+  margin: 0;
+  min-width: 0;
+  font: 500 12px/1.35 var(--db-font-ui);
+  color: var(--db-color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* A value the catalogues do not give reads quieter than a real one. */
+.fact-value.is-missing {
+  color: var(--db-color-text-dim);
+}
+
+/* How a distance is known: reads on after the value, in a quieter tone. */
+.fact-note {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--db-color-text-dim);
+}
+
+/* Why a value is missing: one muted line under it. Dim rather than faint, so
+   the small text keeps enough contrast to read (same tone as .fact-note). */
+.fact-reason {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--db-color-text-dim);
+}
+
 /* Selectable name chip — click fills the label; active = current label.
    Small + tucked under the input so it reads as part of the Label field. */
 .name-chip {
@@ -245,4 +297,41 @@
 .name-chip.is-active {
   border-color: var(--db-color-neon-pink);
   color: var(--db-color-neon-pink);
+}
+
+/* Colour picker with its "Apply to all <type>" action stacked beneath it, so
+   the action reads as belonging to that colour field. */
+.color-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.color-stack dba-ui-color-swatch-input {
+  align-self: stretch;
+}
+
+/* "Apply to all galaxies": promotes this object's own colour to its type.
+   Styled like the name chips so it reads as a small, secondary action. */
+.apply-kind-btn {
+  font-family: var(--db-font-ui);
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--db-color-text-dim);
+  background: var(--db-color-surface-raised);
+  border: 1px solid var(--db-color-border);
+  border-radius: 8px;
+  padding: 2px 8px;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background 150ms ease;
+}
+
+.apply-kind-btn:hover {
+  color: var(--db-color-cyan);
+  border-color: var(--db-color-cyan);
+  background: var(--db-color-cyan-soft);
 }

@@ -28,6 +28,8 @@ export class SelectComponent {
   options = input<readonly SelectItem[]>([]);
   /** When true, drops the bordered container chrome. */
   noBox = input<boolean>(false);
+  /** Accessible name of the native select, for a select without a visible label. */
+  ariaLabel = input<string>('');
   /** When true, the select cannot be changed. */
   disabled = input<boolean>(false);
 

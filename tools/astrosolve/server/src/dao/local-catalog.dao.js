@@ -13,9 +13,10 @@
 export class LocalCatalogDao {
   /**
    * Queries celestial objects within a cone (center + radius), applying
-   * two-tier inclusion (all DSOs plus the brightest stars, each capped) and
-   * handling RA wraparound at the 0/360° seam. Returns a bounding-box
-   * prefilter for the service layer to refine conically.
+   * ranked, capped inclusion per class (showpiece deep-sky catalogues, survey
+   * galaxies, quasars brightest first, stars brightest first) and handling RA
+   * wraparound at the 0/360° seam. Returns a bounding-box prefilter for the
+   * service layer to refine conically.
    *
    * @param {Object} params - Region query parameters
    * @param {number} params.ra - Right Ascension of the search center (degrees)

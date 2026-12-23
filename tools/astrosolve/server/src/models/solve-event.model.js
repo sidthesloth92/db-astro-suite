@@ -71,6 +71,10 @@ export const SOLVE_EVENT_COLUMNS = Object.freeze([
   "objects_returned_other",
   "objects_returned_from_local",
   "objects_returned_from_simbad",
+  "measure_status",
+  "measure_duration_ms",
+  "objects_measured",
+  "objects_confirmed",
   "total_duration_ms",
   "diagnostics",
 ]);

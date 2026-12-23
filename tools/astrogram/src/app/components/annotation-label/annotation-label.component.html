@@ -1,0 +1,70 @@
+@let view = label();
+@switch (view.style) {
+  @case ('signal') {
+    <!-- A dark data card: icon and name, then the data line, or for a target
+         the kind and two stats. -->
+    <span class="ann-card" [class.ann-is-target]="view.tier === 'target'" [attr.data-tier]="view.tier" [style.border-top-color]="view.tier === 'target' ? view.accent : null">
+      <span class="ann-row">
+        @if (view.icon; as glyph) {
+          <svg class="ann-icon" [attr.viewBox]="glyph.viewBox" [style.color]="view.accent" aria-hidden="true" focusable="false">
+            @for (path of glyph.paths; track $index) {
+              <path [attr.d]="path.d" [attr.stroke-dasharray]="path.dash ?? null" [attr.stroke-linecap]="path.cap ?? null" [attr.stroke-linejoin]="path.join ?? null" />
+            }
+          </svg>
+        }
+        <span class="ann-name">{{ view.name }}</span>
+        @if (view.subtitle) {
+          &ngsp;<span class="ann-subtitle" [style.color]="view.accent">{{ view.subtitle }}</span>
+        }
+      </span>
+      @if (view.dataLine; as line) {
+        @if (view.tier === 'target') {
+          &ngsp;<span class="ann-stats">
+            @if (line.distance) {
+              <span class="ann-stat"><span class="ann-stat-label">{{ distanceStatLabel }}</span>&ngsp;<span class="ann-stat-value">{{ line.distance }}</span></span>
+            }
+            @if (line.magnitudeValue) {
+              &ngsp;<span class="ann-stat"><span class="ann-stat-label">{{ magnitudeStatLabel }}</span>&ngsp;<span class="ann-stat-value">{{ line.magnitudeValue }}</span></span>
+            }
+          </span>
+        } @else {
+          &ngsp;<span class="ann-data">{{ line.distance }}@if (line.distance && line.magnitude) {<span class="ann-sep" [style.color]="view.accent">&nbsp;·&nbsp;</span>}{{ line.magnitude }}</span>
+        }
+      }
+    </span>
+  }
+  @case ('tag') {
+    <!-- A one-line pill: the name on a solid colour block, then the data. -->
+    <span class="ann-pill" [attr.data-tier]="view.tier">
+      <span class="ann-seg ann-seg-name" [class.ann-is-light-ink]="view.isAccentDark" [style.background-color]="view.accent">
+        @if (view.icon; as glyph) {
+          <svg class="ann-icon" [attr.viewBox]="glyph.viewBox" aria-hidden="true" focusable="false">
+            @for (path of glyph.paths; track $index) {
+              <path [attr.d]="path.d" [attr.stroke-dasharray]="path.dash ?? null" [attr.stroke-linecap]="path.cap ?? null" [attr.stroke-linejoin]="path.join ?? null" />
+            }
+          </svg>
+        }
+        <span class="ann-name">{{ view.name }}</span>
+      </span>
+      @if (view.dataLine?.distance; as distance) {
+        &ngsp;<span class="ann-seg ann-seg-data"><span class="ann-data">{{ distance }}</span></span>
+      }
+      @if (view.dataLine?.magnitude; as magnitude) {
+        &ngsp;<span class="ann-seg ann-seg-data" [class.ann-is-divided]="!!view.dataLine?.distance"><span class="ann-data">{{ magnitude }}</span></span>
+      }
+    </span>
+  }
+  @default {
+    <!-- Text straight on the picture: Minimal, Atlas, or Callout (the name on
+         a shelf at the end of its leader). -->
+    <span class="ann-text" [attr.data-style]="view.style" [attr.data-align]="view.align" [attr.data-tier]="view.tier">
+      <span class="ann-name" [style.border-bottom-color]="view.shelfColor">{{ view.name }}</span>
+      @if (view.subtitle) {
+        &ngsp;<span class="ann-subtitle">{{ view.subtitle }}</span>
+      }
+      @if (view.dataLine; as line) {
+        &ngsp;<span class="ann-data">{{ line.text }}</span>
+      }
+    </span>
+  }
+}

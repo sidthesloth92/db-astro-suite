@@ -1,31 +1,63 @@
 import sqlite3 from "better-sqlite3";
 import path from "path";
-import { fileURLToPath } from "url";
 import fs from "fs";
 import { parse } from "csv-parse/sync";
 import axios from "axios";
 import {
   parallaxToLy,
   parsecsToLy,
-  kiloparsecsToLy,
-  redshiftVelocityToLy,
   measurementToLy,
 } from "../../src/utils/distance.util.js";
 import {
   formatDesignation,
   normalizeName,
 } from "../../src/utils/designation-key.util.js";
+import {
+  BUILD_PAGE_CACHE_KIB,
+  VIZIER_CATALOGUES,
+} from "../../src/constants/catalog-build.constants.js";
+import {
+  LEGACY_SPATIAL_TABLE,
+  SPATIAL_TIER_TABLES,
+} from "../../src/constants/catalog.constants.js";
 import { FAMOUS_DISTANCE_BY_KEY } from "./famous-object-distances.constants.mjs";
+import { loadAbell } from "./abell.loader.mjs";
+import { catalogBuildConfig } from "./catalog-build.config.mjs";
+import { createCatalogFetcher } from "./catalog-fetch.util.mjs";
+import { ensureCatalogSchema } from "./catalog-schema.util.mjs";
+import { fillOpenClusterDistances } from "./cluster-fill.loader.mjs";
+import { loadClusterMagnitudes } from "./cluster-magnitudes.loader.mjs";
+import { loadCommonNames } from "./common-names.loader.mjs";
+import { backfillDistanceMethods } from "./distance-method.loader.mjs";
+import { crossFillGalaxiesFromHyperLeda } from "./galaxy-crossfill.loader.mjs";
+import { loadGaia, verifyGaia } from "./gaia.loader.mjs";
+import { loadGlade } from "./glade.loader.mjs";
+import { loadGlobulars } from "./globulars.loader.mjs";
+import { loadHyperLeda } from "./hyperleda.loader.mjs";
+import { completeMessier } from "./messier.loader.mjs";
+import { loadMilliquas } from "./milliquas.loader.mjs";
+import { fillFromOpenNgc } from "./openngc-fill.loader.mjs";
+import { buildSpatialIndexes, ensureStarIndex } from "./spatial-index.util.mjs";
+import { loadVizierCatalogue } from "./vizier-catalogues.loader.mjs";
+import { fillStarDistances } from "./star-fill.loader.mjs";
+import {
+  loadCatalog,
+  reportUnloadedSources,
+  runStep,
+} from "./load-progress.util.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // The generated catalog is built off-box by this script and rsynced onto the
 // host-mounted volume at runtime — exactly like the Astrometry.net FITS
 // indexes. It is NOT committed to git and NOT baked into the Docker image
 // (see .dockerignore / .gitignore). Run `npm run init-db` to (re)build it.
-const dbPath = path.join(
-  __dirname,
-  "../../data/local-catalog/celestial.sqlite",
-);
+// LOCAL_CATALOG_DB points the build at another file (for example a clone of
+// the working catalogue); CATALOG_CACHE_DIR moves the download cache.
+const dbPath = catalogBuildConfig.dbPath;
+
+// Network access with mirror fallback (CDS primary, then the CfA mirror) and
+// the download cache, shared by every loader below.
+const fetcher = createCatalogFetcher({ cacheDir: catalogBuildConfig.cacheDir });
+const { fetchVizierTsv } = fetcher;
 
 // URLs for Pro-Grade Catalogs
 const OPEN_NGC_URL =
@@ -34,22 +66,10 @@ const OPEN_NGC_URL =
 // VizieR TAP (ADQL) endpoint shared by the deep-sky-object loaders.
 const VIZIER_TAP_URL = "https://tapvizier.u-strasbg.fr/TAPVizieR/tap/sync";
 
-// ESA Gaia archive TAP endpoint for the Gaia DR3 G≤15 stellar fetch.
-const GAIA_TAP_URL = "https://gea.esac.esa.int/tap-server/tap/sync";
-
-// Faintest Gaia G magnitude to ingest. G≤15 is ~90M stars — bright enough to
-// be useful labels without dragging in the full ~1.8B-row catalog.
-const GAIA_MAG_LIMIT = 15;
-
-// Minimum RC3 recession velocity (km/s) for a redshift→Hubble distance to be
-// trustworthy. Below this, peculiar motion dominates (and several nearby
-// galaxies are blueshifted), so those are left to the SIMBAD enrichment.
-const RC3_MIN_CZ_KM_S = 3000;
-
-// SIMBAD TAP endpoint, used ONLY at ingest time to backfill named DSO distances
-// from the mesDistance measurement table. SIMBAD is never queried at runtime
-// (the solve pipeline is local-only; see config.simbadEnabled).
-const SIMBAD_TAP_URL = "http://simbad.u-strasbg.fr/simbad/sim-tap/sync";
+// SIMBAD TAP is used ONLY at ingest time to backfill named DSO distances from
+// the mesDistance measurement table (through the fetcher's mirror list). It is
+// never queried at runtime (the solve pipeline is local-only; see
+// config.simbadEnabled).
 // Designations per SIMBAD batch query, and a polite pause between batches.
 const SIMBAD_DISTANCE_BATCH = 300;
 const SIMBAD_BATCH_PAUSE_MS = 800;
@@ -59,67 +79,15 @@ const SIMBAD_DISTANCE_CATALOGS = [
   "NGC/IC", "M", "Sh2", "LBN", "LDN", "Barnard", "Neb", "ACO", "OCL", "GCL",
 ];
 
-// RA/Dec tile size (degrees) for the Gaia sweep. A single TAP sync request
-// caps at a few million rows, so the sky is split into tiles.
-const GAIA_TILE_DEG = 10;
-
-// How many Gaia tiles to fetch concurrently. The sky is ~648 tiles at 10°;
-// fetching them one at a time means ~648 sequential ESA round-trips (hours).
-// A bounded pool turns that into ~20–40 min without hammering ESA. Tune down
-// if ESA starts returning 429/503.
-const GAIA_FETCH_CONCURRENCY = 6;
-
-// Per-tile retry budget. A tile that fails (transient ESA 5xx, network blip)
-// is retried with linear backoff before being given up on and skipped.
-const GAIA_TILE_MAX_ATTEMPTS = 3;
-
-// Retry budget for VizieR fetches. VizieR occasionally drops a connection
-// ("socket hang up") under load; a couple of retries with backoff turns those
-// transient failures into success instead of a whole catalog seeding 0 rows.
+// Retry budget for the bespoke fetches below (TAPVizieR, IAU-CSN), which have
+// no mirror. A couple of retries with backoff turns a transient "socket hang
+// up" into success instead of a whole catalog seeding 0 rows.
 const VIZIER_MAX_ATTEMPTS = 3;
 
 /**
- * Fetches a VizieR `asu-tsv` table and returns its non-comment data lines.
- * Mirrors the proven Sh2/ACO loaders: filters out comment (`#`), separator
- * (`-`), and blank lines so callers only see data rows. Transient network
- * failures are retried with linear backoff.
- *
- * @param {string} source - VizieR `-source` table id (e.g. "VII/237/pgc")
- * @param {string} out - Comma-separated `-out` column list
- * @param {number} [max=99999] - `-out.max` row cap
- * @returns {Promise<string[]>} Data lines (tab-separated)
- */
-async function fetchVizierTsv(source, out, max = 99999) {
-  let lastErr;
-  for (let attempt = 1; attempt <= VIZIER_MAX_ATTEMPTS; attempt++) {
-    try {
-      const response = await axios.get(
-        "https://vizier.cds.unistra.fr/viz-bin/asu-tsv",
-        {
-          params: { "-source": source, "-out": out, "-out.max": String(max) },
-          responseType: "text",
-          timeout: 300000,
-        },
-      );
-      return response.data
-        .split("\n")
-        .filter(
-          (l) => l && !l.startsWith("#") && !l.startsWith("-") && l.trim(),
-        );
-    } catch (err) {
-      lastErr = err;
-      if (attempt < VIZIER_MAX_ATTEMPTS) {
-        await new Promise((r) => setTimeout(r, attempt * 5000));
-      }
-    }
-  }
-  throw lastErr;
-}
-
-/**
- * Performs an `axios.get` with the same retry/backoff policy as VizieR fetches.
- * Used by the inline loaders (Hipparcos, Tycho) that issue bespoke requests not
- * covered by fetchVizierTsv, so a transient "socket hang up" no longer wipes a
+ * Performs an `axios.get` with a retry/backoff policy. Used by the inline
+ * loaders that issue bespoke requests with no mirror (the Tycho TAP join and
+ * the IAU star names), so a transient "socket hang up" no longer wipes a
  * catalog for the whole run.
  *
  * @param {string} url
@@ -142,125 +110,7 @@ async function axiosGetWithRetry(url, options) {
 }
 
 // Pass --rebuild (or REBUILD=1) to wipe everything and rebuild from scratch.
-const REBUILD =
-  process.argv.includes("--rebuild") || process.env.REBUILD === "1";
-
-/**
- * True when a previously-completed loader recorded itself in load_progress.
- * Always false under --rebuild so every source re-fetches.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {string} source
- * @returns {boolean}
- */
-function isLoaded(db, source) {
-  if (REBUILD) return false;
-  const row = db
-    .prepare("SELECT rows FROM load_progress WHERE source = ?")
-    .get(source);
-  return row != null;
-}
-
-/**
- * Records a loader as complete with its row count (idempotent upsert).
- *
- * @param {import('better-sqlite3').Database} db
- * @param {string} source
- * @param {number} rows
- */
-function markLoaded(db, source, rows) {
-  db.prepare(
-    `INSERT INTO load_progress (source, rows, completed_at)
-       VALUES (?, ?, datetime('now'))
-     ON CONFLICT(source) DO UPDATE SET rows = excluded.rows, completed_at = excluded.completed_at`,
-  ).run(source, rows);
-}
-
-/**
- * Deletes all rows owned by the given catalog tags. Used to clear stale/partial
- * data before a loader re-inserts, so re-runs never duplicate rows.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {string[]} tags
- */
-function clearCatalogs(db, tags) {
-  if (tags.length === 0) return;
-  const placeholders = tags.map(() => "?").join(",");
-  db.prepare(`DELETE FROM objects WHERE catalog IN (${placeholders})`).run(...tags);
-}
-
-/**
- * Skip-or-run wrapper for the expensive catalog loaders. Skips entirely when
- * the source is already recorded complete; otherwise clears the source's tags
- * (removing any partial rows from a prior crash), runs the loader, and records
- * completion with the resulting row count. A loader that legitimately yields 0
- * rows (e.g. a bad table id) is NOT marked complete, so it retries next run.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {string} source - Stable progress key
- * @param {string[]} tags - Catalog tags this loader owns
- * @param {() => Promise<number>} fn - Loader returning the number of rows inserted
- * @returns {Promise<boolean>} True when the loader actually ran (objects changed
- *   this run), false when skipped or it yielded 0 rows. Drives the R-tree rebuild.
- */
-async function runStep(db, source, tags, fn) {
-  if (isLoaded(db, source)) {
-    console.log(`✓ ${source} already loaded — skipping.`);
-    return false;
-  }
-  clearCatalogs(db, tags);
-  const n = await fn();
-  if (n > 0) {
-    markLoaded(db, source, n);
-    return true;
-  }
-  return false;
-}
-
-/**
- * Atomic, resumable loader for a single catalog. Skips entirely when already
- * recorded complete. Otherwise it fetches over the network FIRST (no DB writes),
- * then clears + inserts + marks-complete in ONE transaction — so a failed/empty
- * fetch leaves the prior rows intact, and an interrupted run rolls back cleanly.
- * A fetch that yields 0 rows is treated as a transient miss: prior rows are kept
- * and the source stays unmarked so it retries next run (no destructive clear).
- *
- * @param {import('better-sqlite3').Database} db
- * @param {import('better-sqlite3').Statement} insert - Shared object insert statement
- * @param {object} opts
- * @param {string} opts.source - Stable progress key (e.g. "openngc")
- * @param {string[]} opts.tags - Catalog tags this loader owns (cleared before reinsert)
- * @param {string} opts.label - Human label for log lines
- * @param {() => Promise<Array<Array>>} opts.fetchRows - Network+parse only; returns
- *   row tuples matching the `insert` column order. May throw on network failure.
- * @returns {Promise<boolean>} True when rows were (re)loaded this run, else false.
- */
-async function loadCatalog(db, insert, { source, tags, label, fetchRows }) {
-  if (isLoaded(db, source)) {
-    console.log(`✓ ${source} already loaded — skipping.`);
-    return false;
-  }
-  let rows;
-  try {
-    rows = await fetchRows();
-  } catch (err) {
-    console.warn(`${label} download failed (skipping):`, err.message);
-    return false;
-  }
-  if (rows.length === 0) {
-    console.warn(
-      `${label} returned 0 rows — keeping prior data, will retry next run.`,
-    );
-    return false;
-  }
-  db.transaction(() => {
-    clearCatalogs(db, tags);
-    for (const row of rows) insert.run(...row);
-    markLoaded(db, source, rows.length);
-  })();
-  console.log(`${label}: ${rows.length} rows loaded.`);
-  return true;
-}
+const REBUILD = catalogBuildConfig.rebuild;
 
 async function seed() {
   console.log("--- Master Seeder: Initializing Galactic Atlas ---");
@@ -271,44 +121,31 @@ async function seed() {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   }
 
+  console.log(`Catalog database: ${dbPath}`);
+  console.log(`Download cache:   ${catalogBuildConfig.cacheDir}`);
   const db = sqlite3(dbPath);
+  // A build touches index pages all over a multi-gigabyte file; the default
+  // page cache of a few megabytes would send every insert to the disk.
+  db.pragma(`cache_size = -${BUILD_PAGE_CACHE_KIB}`);
 
   // --rebuild starts from zero; otherwise the table (and prior progress)
   // persists so a re-run only fetches what is missing or stale.
   if (REBUILD) {
+    const spatialTables = [LEGACY_SPATIAL_TABLE, ...Object.values(SPATIAL_TIER_TABLES)];
     db.exec(`
       DROP TABLE IF EXISTS objects;
-      DROP TABLE IF EXISTS objects_rtree;
+      ${spatialTables.map((table) => `DROP TABLE IF EXISTS ${table};`).join("\n      ")}
       DROP TABLE IF EXISTS load_progress;
       DROP TABLE IF EXISTS gaia_tiles;
+      DROP TABLE IF EXISTS gaia_tile_checks;
     `);
   }
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS objects (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      catalog TEXT,
-      entryId TEXT,
-      name TEXT,
-      commonName TEXT,
-      type TEXT,
-      ra REAL,
-      dec REAL,
-      magnitude REAL,
-      sizeArcmin REAL,
-      distanceLy REAL
-    );
-    CREATE INDEX IF NOT EXISTS idx_coords ON objects (ra, dec);
-    CREATE TABLE IF NOT EXISTS load_progress (
-      source TEXT PRIMARY KEY,
-      rows INTEGER,
-      completed_at TEXT
-    );
-    CREATE TABLE IF NOT EXISTS gaia_tiles (
-      tile_key TEXT PRIMARY KEY,
-      rows INTEGER,
-      completed_at TEXT
-    );
-  `);
+  // Creates the tables on a new file; on an existing catalogue it only adds
+  // the columns that are missing, so the rows (and the Gaia sweep) are kept.
+  const addedColumns = ensureCatalogSchema(db);
+  if (addedColumns.length > 0) {
+    console.log(`Schema upgraded in place, added: ${addedColumns.join(", ")}.`);
+  }
 
   // Shared insert statement for every loader. Hoisted here (rather than inside
   // the OpenNGC block) so it exists even when the inline group is skipped on a
@@ -418,20 +255,11 @@ async function seed() {
         label: "Sharpless Sh2 catalog",
         fetchRows: async () => {
           console.log("Downloading Sharpless Sh2 catalog from VizieR...");
-          const sh2Response = await axiosGetWithRetry(
-            "https://vizier.cds.unistra.fr/viz-bin/asu-tsv",
-            {
-              params: {
-                "-source": "VII/20/catalog",
-                "-out": "_RAJ2000,_DEJ2000,Sh2,Diam",
-                "-out.max": "9999",
-              },
-              responseType: "text",
-            },
+          const sh2Lines = await fetchVizierTsv(
+            "VII/20/catalog",
+            "_RAJ2000,_DEJ2000,Sh2,Diam",
+            9999,
           );
-          const sh2Lines = sh2Response.data
-            .split("\n")
-            .filter((l) => l && !l.startsWith("#") && !l.startsWith("-") && l.trim());
           const rows = [];
           for (const line of sh2Lines) {
             const cols = line.split("\t").map((c) => c.trim());
@@ -442,45 +270,6 @@ async function seed() {
             const diam = parseFloat(cols[3]) || null;
             if (isNaN(ra) || isNaN(dec) || !sh2Num) continue;
             rows.push(["Sh2", `Sh2-${sh2Num}`, `Sh2 ${sh2Num}`, null, "HII", ra, dec, null, diam, null]);
-          }
-          return rows;
-        },
-      })) || changed;
-
-    // Abell galaxy clusters (VizieR VII/110A/table3). Uses the retrying fetch so
-    // a transient "socket hang up" doesn't drop the catalog for the whole run.
-    changed =
-      (await loadCatalog(db, insert, {
-        source: "aco",
-        tags: ["ACO"],
-        label: "Abell Galaxy Clusters (ACO)",
-        fetchRows: async () => {
-          console.log("Downloading Abell Galaxy Clusters (ACO) from VizieR...");
-          const acoResponse = await axiosGetWithRetry(
-            "https://vizier.cds.unistra.fr/viz-bin/asu-tsv",
-            {
-              params: {
-                "-source": "VII/110A/table3",
-                "-out": "_RAJ2000,_DEJ2000,ACO,m10,Diam",
-                "-out.max": "9999",
-              },
-              responseType: "text",
-            },
-          );
-          const acoLines = acoResponse.data
-            .split("\n")
-            .filter((l) => l && !l.startsWith("#") && !l.startsWith("-") && l.trim());
-          const rows = [];
-          for (const line of acoLines) {
-            const cols = line.split("\t").map((c) => c.trim());
-            if (cols.length < 3) continue;
-            const ra = parseFloat(cols[0]);
-            const dec = parseFloat(cols[1]);
-            const acoNum = cols[2];
-            const mag = parseFloat(cols[3]) || null;
-            const diam = parseFloat(cols[4]) || null;
-            if (isNaN(ra) || isNaN(dec) || !acoNum) continue;
-            rows.push(["ACO", `Abell ${acoNum}`, `Abell ${acoNum}`, null, "GClus", ra, dec, mag, diam, null]);
           }
           return rows;
         },
@@ -498,21 +287,11 @@ async function seed() {
           console.log(
             "Downloading Hipparcos catalog for accurate HD star positions (~118k stars)...",
           );
-          const hipResponse = await axiosGetWithRetry(
-            "https://vizier.cds.unistra.fr/viz-bin/asu-tsv",
-            {
-              params: {
-                "-source": "I/239/hip_main",
-                "-out": "_RAJ2000,_DEJ2000,HD,Vmag,Plx",
-                "-out.max": "200000",
-              },
-              responseType: "text",
-              timeout: 300000,
-            },
+          const hipLines = await fetchVizierTsv(
+            "I/239/hip_main",
+            "_RAJ2000,_DEJ2000,HD,Vmag,Plx",
+            200000,
           );
-          const hipLines = hipResponse.data
-            .split("\n")
-            .filter((l) => l && !l.startsWith("#") && !l.startsWith("-") && l.trim());
           const rows = [];
           for (const line of hipLines) {
             const cols = line.split("\t").map((c) => c.trim());
@@ -639,12 +418,13 @@ async function seed() {
     // --- Deep-sky-object bundle (galaxies, quasars, faint nebulae, clusters) ---
     // Each is skip-guarded: a re-run skips ones already loaded and retries any
     // that previously yielded 0 rows (e.g. a bad table id now fixed).
+    // HyperLEDA galaxies from the live table (hyperleda_v3), read from the
+    // download cache. Replaces the old PGC rows in one transaction.
     changed =
-      (await runStep(db, "hyperleda", ["PGC"], () => seedHyperLeda(db, insert))) ||
-      changed;
-    changed =
-      (await runStep(db, "milliquas", ["MILLIQUAS"], () => seedMilliquas(db, insert))) ||
-      changed;
+      (await loadHyperLeda(db, { cacheDir: catalogBuildConfig.cacheDir })) || changed;
+    // Milliquas quasars with their redshift (milliquas_v2), through the
+    // download cache. Replaces the old rows in one transaction.
+    changed = (await loadMilliquas(db, { fetcher })) || changed;
     for (const src of NEBULA_SOURCES) {
       const [key, , , , , catalog] = src;
       changed =
@@ -653,9 +433,6 @@ async function seed() {
     }
     changed =
       (await runStep(db, "clusters", ["OCL"], () => seedClusters(db, insert))) ||
-      changed;
-    changed =
-      (await runStep(db, "globulars", ["GCL"], () => seedGlobulars(db, insert))) ||
       changed;
 
     // Backfill galaxy & nebula distances from SIMBAD's mesDistance table (one
@@ -672,210 +449,89 @@ async function seed() {
         Promise.resolve(seedCuratedDistances(db)),
       )) || changed;
 
-    // --- Gaia DR3 G≤15 stars (~37M) ---
-    // Gaia tracks completed tiles itself, so it resumes a partial sweep rather
-    // than restarting; no runStep wrapper needed.
-    changed = (await seedGaia(db, insert)) || changed;
+    // Fill what the OpenNGC and Messier galaxy rows still lack (magnitude,
+    // distance, redshift, morphology, shape) from their HyperLEDA row. Runs
+    // after SIMBAD and the curated table, so those keep the last word on
+    // distances: only values that are still missing are filled.
+    changed = (await crossFillGalaxiesFromHyperLeda(db)) || changed;
 
-    // Spatial index over point positions, so the runtime DAO can prefilter a
-    // cone with the R-tree instead of scanning the full table — essential at
-    // ~38M rows. Point objects use a degenerate box (min==max) per axis.
-    // Rebuilt whenever any catalog actually (re)loaded this run, so id churn
-    // from a refreshed catalog can never leave the index pointing at stale ids.
-    buildRtreeIndex(db, { changed });
+    // --- Gaia DR3 G<=15 stars (~37M) ---
+    // Gaia tracks completed tiles itself, so it resumes a partial sweep rather
+    // than restarting. Every tile is checked against the archive's own count.
+    changed = (await loadGaia(db)) || changed;
+
+    // Compare every tile with the archive and refetch the ones the first
+    // sweep cut short (gaia_verify_v1). Needs the network; resumable per tile.
+    changed = (await verifyGaia(db)) || changed;
+
+    // The steps below look stars up by position: bring the star tier of the
+    // spatial indexes up to date now (the final index build reuses it).
+    ensureStarIndex(db);
+
+    // Star rows without a distance take it from the Hipparcos or Gaia row of
+    // the same star (star_distance_fill_v1); so do the stars the NGC lists.
+    changed = (await fillStarDistances(db)) || changed;
+
+    // GLADE+ deep galaxies that HyperLEDA does not list (glade_v1), streamed
+    // from the cache. Runs after the Gaia repair because it vetoes rows that
+    // sit on a catalogue star.
+    changed = (await loadGlade(db, { cacheDir: catalogBuildConfig.cacheDir })) || changed;
+
+    // Smaller fills: globular clusters with magnitude and distance
+    // (globulars_v2), open cluster distances from MWSC (clusters_fill_v1),
+    // Abell clusters with a redshift or an estimated distance (aco_v2), and
+    // the three missing Messier objects plus a distance on all 110
+    // (messier_complete_v1).
+    changed = (await loadGlobulars(db, { fetcher })) || changed;
+    changed = (await fillOpenClusterDistances(db)) || changed;
+    changed = (await loadAbell(db, { fetcher })) || changed;
+    changed = (await completeMessier(db)) || changed;
+
+    // Second pass over OpenNGC (openngc_fill_v1): B magnitudes labelled as B,
+    // duplicate entries linked to the entry they repeat, entries of objects
+    // that do not exist removed.
+    changed =
+      (await fillFromOpenNgc(db, { cacheDir: catalogBuildConfig.cacheDir })) || changed;
+
+    // New object catalogues, one step each: supernova remnants, reflection
+    // nebulae, compact groups, peculiar galaxies and planetary nebulae.
+    for (const catalogue of Object.keys(VIZIER_CATALOGUES)) {
+      changed = (await loadVizierCatalogue(db, { fetcher, catalogue })) || changed;
+    }
+
+    // Integrated V magnitudes for the open clusters that have none
+    // (cluster_magnitudes_v1).
+    changed = (await loadClusterMagnitudes(db, { fetcher })) || changed;
+
+    // Last data step: a deep-sky distance that still has no method is a
+    // literature value (distance_method_backfill_v1).
+    changed = (await backfillDistanceMethods(db)) || changed;
+
+    // Popular names from the Stellarium name list (common_names_v1): the
+    // most cited name first, on every catalogue, and on the Sharpless regions
+    // centred on a named nebula.
+    changed =
+      (await loadCommonNames(db, { cacheDir: catalogBuildConfig.cacheDir })) || changed;
+
+    // Spatial indexes over point positions, so the runtime DAO can prefilter a
+    // cone with an R-tree instead of scanning the full table (essential at
+    // ~40M rows). Three tiers: stars, bright deep-sky, faint deep-sky. Rebuilt
+    // whenever any catalog actually (re)loaded this run, so id churn from a
+    // refreshed catalog can never leave an index pointing at stale ids.
+    buildSpatialIndexes(db, { changed, rebuild: REBUILD });
 
     const count = db
       .prepare("SELECT COUNT(*) as count FROM objects")
       .get().count;
     console.log(`Database Ready. Total Objects: ${count}`);
+    // A source that failed its download or its row minimum is still missing
+    // here: name it and exit non-zero so the gap cannot go unnoticed.
+    if (reportUnloadedSources(db).length > 0) process.exitCode = 1;
   } catch (err) {
     console.error("Seeding failed:", err.stack);
+    process.exitCode = 1;
   } finally {
     db.close();
-  }
-}
-
-/**
- * (Re)builds the R-tree spatial index over object positions.
- *
- * The build is **atomic and verified**: the DROP + CREATE + bulk INSERT run in
- * a single transaction, so an interrupted run rolls back and leaves the prior
- * index intact rather than a half-filled, ID-mismatched one. After building it
- * confirms the R-tree row count equals the number of objects with coordinates;
- * only then is it skippable on the next run. If a prior run left a stale index
- * (row counts disagree), it is rebuilt.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {object} [opts]
- * @param {boolean} [opts.changed=false] - True when a catalog actually (re)loaded
- *   this run. Forces a rebuild even if the row count is unchanged, because a
- *   reloaded catalog churns object ids and a count-only check would otherwise
- *   skip and leave the index pointing at deleted ids.
- */
-function buildRtreeIndex(db, { changed = false } = {}) {
-  const objectsWithCoords = db
-    .prepare("SELECT COUNT(*) n FROM objects WHERE ra IS NOT NULL AND dec IS NOT NULL")
-    .get().n;
-
-  const hasRtree = db
-    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='objects_rtree'")
-    .get();
-  if (hasRtree && !REBUILD && !changed) {
-    const rtreeRows = db.prepare("SELECT COUNT(*) n FROM objects_rtree").get().n;
-    if (rtreeRows === objectsWithCoords) {
-      console.log(`✓ R-tree already built (${rtreeRows} rows) — skipping.`);
-      return;
-    }
-    console.log(
-      `R-tree stale (${rtreeRows} rows vs ${objectsWithCoords} objects) — rebuilding.`,
-    );
-  } else if (hasRtree && changed) {
-    console.log("Catalog changed this run — rebuilding R-tree.");
-  }
-
-  console.log(`Building R-tree spatial index over ${objectsWithCoords} objects...`);
-  const build = db.transaction(() => {
-    db.exec("DROP TABLE IF EXISTS objects_rtree");
-    db.exec(
-      "CREATE VIRTUAL TABLE objects_rtree USING rtree(id, minRA, maxRA, minDec, maxDec)",
-    );
-    db.exec(`
-      INSERT INTO objects_rtree (id, minRA, maxRA, minDec, maxDec)
-        SELECT id, ra, ra, dec, dec FROM objects WHERE ra IS NOT NULL AND dec IS NOT NULL
-    `);
-  });
-  build();
-
-  const built = db.prepare("SELECT COUNT(*) n FROM objects_rtree").get().n;
-  if (built !== objectsWithCoords) {
-    throw new Error(
-      `R-tree build mismatch: ${built} index rows vs ${objectsWithCoords} objects`,
-    );
-  }
-  console.log(`R-tree spatial index built (${built} rows).`);
-}
-
-/**
- * HyperLEDA / PGC galaxies. Brings deep galaxies far beyond the OpenNGC set.
- * Normalised to catalog='PGC', type='G'. VizieR source: VII/237 (HYPERLEDA).
- *
- * @param {import('better-sqlite3').Database} db
- * @param {import('better-sqlite3').Statement} insert
- * @returns {Promise<number>} Rows inserted (0 on failure, so the step retries)
- */
-/**
- * Builds a PGC → light-years map from RC3 recession velocities. Only galaxies
- * well inside the Hubble flow (cz ≥ RC3_MIN_CZ_KM_S) are included — nearby and
- * blueshifted galaxies are excluded and instead pinned by the curated table.
- * Best-effort: returns an empty map on failure so the galaxy load still runs.
- * VizieR source: VII/155 (RC3, de Vaucouleurs+).
- *
- * @returns {Promise<Map<number, number>>} PGC number → distance (light-years)
- */
-async function fetchRc3DistanceMap() {
-  const map = new Map();
-  try {
-    const lines = await fetchVizierTsv("VII/155/rc3", "PGC,cz", 99999);
-    for (const line of lines) {
-      const c = line.split("\t").map((x) => x.trim());
-      if (c.length < 2) continue;
-      const pgc = parseInt((c[0] || "").replace(/\D/g, ""), 10);
-      const cz = parseFloat(c[1]);
-      if (Number.isNaN(pgc) || Number.isNaN(cz) || cz < RC3_MIN_CZ_KM_S) continue;
-      const ly = redshiftVelocityToLy(cz);
-      if (ly != null) map.set(pgc, ly);
-    }
-    console.log(`RC3 redshift distances: ${map.size} galaxies (cz ≥ ${RC3_MIN_CZ_KM_S} km/s).`);
-  } catch (err) {
-    console.warn("RC3 distances download failed (skipping):", err.message);
-  }
-  return map;
-}
-
-async function seedHyperLeda(db, insert) {
-  console.log("Downloading HyperLEDA galaxies (PGC) from VizieR...");
-  try {
-    // Distant galaxies get a redshift (Hubble) distance from RC3; the curated
-    // table already pinned the nearby famous ones on their NGC/Messier rows.
-    const rc3 = await fetchRc3DistanceMap();
-    const lines = await fetchVizierTsv(
-      "VII/237/pgc",
-      "_RAJ2000,_DEJ2000,PGC,logD25",
-      4000000,
-    );
-    let n = 0;
-    const run = db.transaction(() => {
-      for (const line of lines) {
-        const c = line.split("\t").map((x) => x.trim());
-        if (c.length < 3) continue;
-        const ra = parseFloat(c[0]);
-        const dec = parseFloat(c[1]);
-        const pgc = c[2];
-        if (isNaN(ra) || isNaN(dec) || !pgc) continue;
-        // logD25 is log10 of the apparent diameter in 0.1-arcmin units.
-        const logD25 = parseFloat(c[3]);
-        const sizeArcmin = isNaN(logD25) ? null : Math.pow(10, logD25) / 10;
-        const distanceLy = rc3.get(Number(pgc)) ?? null;
-        insert.run("PGC", `PGC ${pgc}`, `PGC ${pgc}`, null, "G", ra, dec, null, sizeArcmin, distanceLy);
-        n++;
-      }
-    });
-    run();
-    console.log(`HyperLEDA galaxies seeded: ${n}.`);
-    return n;
-  } catch (err) {
-    console.warn("HyperLEDA download failed (skipping):", err.message);
-    return 0;
-  }
-}
-
-/**
- * Milliquas (Million Quasars) catalogue. Normalised to catalog='MILLIQUAS',
- * type='QSO'. VizieR source: VII/294 (Flesch).
- *
- * @param {import('better-sqlite3').Database} db
- * @param {import('better-sqlite3').Statement} insert
- * @returns {Promise<number>} Rows inserted (0 on failure, so the step retries)
- */
-async function seedMilliquas(db, insert) {
-  console.log("Downloading Milliquas quasars from VizieR...");
-  try {
-    const lines = await fetchVizierTsv(
-      "VII/294/catalog",
-      "_RAJ2000,_DEJ2000,Name,Rmag",
-      4000000,
-    );
-    let n = 0;
-    const run = db.transaction(() => {
-      for (const line of lines) {
-        const c = line.split("\t").map((x) => x.trim());
-        if (c.length < 3) continue;
-        const ra = parseFloat(c[0]);
-        const dec = parseFloat(c[1]);
-        const name = c[2];
-        if (isNaN(ra) || isNaN(dec) || !name) continue;
-        const rmag = parseFloat(c[3]);
-        insert.run(
-          "MILLIQUAS",
-          name,
-          name,
-          null,
-          "QSO",
-          ra,
-          dec,
-          isNaN(rmag) ? null : rmag,
-          null,
-          null, // quasar distance (redshift-based) intentionally not surfaced
-        );
-        n++;
-      }
-    });
-    run();
-    console.log(`Milliquas quasars seeded: ${n}.`);
-    return n;
-  } catch (err) {
-    console.warn("Milliquas download failed (skipping):", err.message);
-    return 0;
   }
 }
 
@@ -984,50 +640,6 @@ async function seedClusters(db, insert) {
 }
 
 /**
- * Harris (2010) Milky Way globular clusters (~160). Closes the one coverage gap
- * left by making the local catalog the single source (SIMBAD off by default),
- * and supplies their distances. Normalised to catalog='GCL', type='GlC' (the
- * classifier buckets it as a cluster); names keep their NGC/M designation so each
- * merges with the OpenNGC globular row that carries the size + common name.
- * VizieR source: VII/202 (Harris).
- *
- * @param {import('better-sqlite3').Database} db
- * @param {import('better-sqlite3').Statement} insert
- * @returns {Promise<number>} Rows inserted (0 on failure, so the step retries)
- */
-async function seedGlobulars(db, insert) {
-  console.log("Downloading Harris globular clusters from VizieR...");
-  try {
-    const lines = await fetchVizierTsv(
-      "VII/202/catalog",
-      "_RAJ2000,_DEJ2000,Name,Rsun",
-      9999,
-    );
-    let n = 0;
-    const run = db.transaction(() => {
-      for (const line of lines) {
-        const c = line.split("\t").map((x) => x.trim());
-        if (c.length < 3) continue;
-        const ra = parseFloat(c[0]);
-        const dec = parseFloat(c[1]);
-        const name = c[2];
-        if (isNaN(ra) || isNaN(dec) || !name) continue;
-        // Rsun is the heliocentric distance in kiloparsecs.
-        const distanceLy = kiloparsecsToLy(parseFloat(c[3]));
-        insert.run("GCL", name, name, null, "GlC", ra, dec, null, null, distanceLy);
-        n++;
-      }
-    });
-    run();
-    console.log(`Globular clusters seeded: ${n}.`);
-    return n;
-  } catch (err) {
-    console.warn("Globular clusters download failed (skipping):", err.message);
-    return 0;
-  }
-}
-
-/**
  * Applies the curated famous-object distance fallback to any still-null DSO row
  * whose designation matches. SIMBAD always wins (only null rows are touched), so
  * this only fills the iconic-nebula gaps SIMBAD leaves. Synchronous UPDATE.
@@ -1126,12 +738,8 @@ async function seedSimbadDistances(db) {
     const inList = batch.map((n) => `'${n.replace(/'/g, "''")}'`).join(",");
     const adql = `SELECT i.id, d.dist, d.unit FROM mesDistance d JOIN ident i ON i.oidref = d.oidref WHERE i.id IN (${inList})`;
     try {
-      const res = await axios.get(SIMBAD_TAP_URL, {
-        params: { request: "doQuery", lang: "adql", format: "tsv", query: adql },
-        responseType: "text",
-        timeout: 120000,
-      });
-      for (const line of String(res.data).split("\n")) {
+      const body = await fetcher.querySimbadTap(adql);
+      for (const line of String(body).split("\n")) {
         const cols = line.split("\t").map((c) => c.replace(/"/g, "").trim());
         if (cols.length < 3) continue;
         const ly = measurementToLy(parseFloat(cols[1]), cols[2]);
@@ -1164,207 +772,6 @@ async function seedSimbadDistances(db) {
   console.log(
     `SIMBAD distances applied to ${n} objects (${measurements.size} designations matched).`,
   );
-  return n;
-}
-
-/**
- * Gaia DR3 stars down to G≤15 (~90M rows). A single TAP sync request cannot
- * return the whole set, so the sky is split into RA/Dec tiles. Tiles are
- * *fetched* concurrently (a bounded pool — the long pole is ESA's per-query
- * latency, not bandwidth, so parallelism turns hours into tens of minutes),
- * while *inserts* run on the main thread as each fetch resolves (better-sqlite3
- * is synchronous and SQLite serialises writes anyway). A tile that keeps
- * failing is logged and skipped so one bad tile cannot abort the build.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {import('better-sqlite3').Statement} insert
- */
-async function seedGaia(db, insert) {
-  const allTiles = buildGaiaTiles();
-
-  // Resume: skip tiles already recorded complete in gaia_tiles (unless
-  // --rebuild, which drops that table up front). A tile's rows and its
-  // completion record are written in the same transaction, so a recorded
-  // tile is guaranteed fully inserted.
-  const doneKeys = new Set(
-    db.prepare("SELECT tile_key FROM gaia_tiles").all().map((r) => r.tile_key),
-  );
-  const tiles = allTiles.filter((t) => !doneKeys.has(gaiaTileKey(t)));
-
-  if (tiles.length === 0) {
-    console.log(`✓ Gaia already loaded (${allTiles.length} tiles) — skipping.`);
-    return false;
-  }
-  console.log(
-    `Downloading Gaia DR3 G≤${GAIA_MAG_LIMIT}: ${tiles.length} of ${allTiles.length} tiles ` +
-      `remaining (${GAIA_TILE_DEG}°, ${GAIA_FETCH_CONCURRENCY} concurrent` +
-      `${doneKeys.size > 0 ? `, ${doneKeys.size} already done` : ""})...`,
-  );
-
-  let total = 0;
-  let tilesOk = 0;
-  let tilesFailed = 0;
-  let tilesDone = 0;
-  let next = 0;
-
-  // Worker pulls the next tile index, fetches it (with retry), then inserts.
-  // Inserts are synchronous so they never interleave mid-transaction.
-  async function worker() {
-    while (next < tiles.length) {
-      const tile = tiles[next++];
-      try {
-        const lines = await fetchGaiaTileWithRetry(tile);
-        total += insertGaiaLines(db, insert, lines, gaiaTileKey(tile));
-        tilesOk++;
-      } catch (err) {
-        tilesFailed++;
-        console.warn(
-          `Gaia tile RA[${tile.raLo},${tile.raHi}) Dec[${tile.decLo},${tile.decHi}) ` +
-            `failed after ${GAIA_TILE_MAX_ATTEMPTS} attempts (skipping): ${err.message}`,
-        );
-      }
-      tilesDone++;
-      if (tilesDone % 25 === 0 || tilesDone === tiles.length) {
-        console.log(
-          `Gaia progress: ${tilesDone}/${tiles.length} tiles — ${total} stars ` +
-            `(${tilesFailed} skipped).`,
-        );
-      }
-    }
-  }
-
-  const pool = Array.from(
-    { length: Math.min(GAIA_FETCH_CONCURRENCY, tiles.length) },
-    () => worker(),
-  );
-  await Promise.all(pool);
-
-  console.log(
-    `Gaia DR3 seeded this run: ${total} stars across ${tilesOk} tiles (${tilesFailed} skipped/failed).`,
-  );
-  return total > 0;
-}
-
-/**
- * Stable progress key for a Gaia tile.
- *
- * @param {{raLo:number,raHi:number,decLo:number,decHi:number}} tile
- * @returns {string}
- */
-function gaiaTileKey({ raLo, raHi, decLo, decHi }) {
-  return `${raLo}_${raHi}_${decLo}_${decHi}`;
-}
-
-/**
- * Enumerates the RA/Dec tiles covering the whole sky. RA is half-open
- * [raLo, raHi) so adjacent tiles do not double-count border stars.
- *
- * @returns {Array<{raLo:number,raHi:number,decLo:number,decHi:number}>}
- */
-function buildGaiaTiles() {
-  const tiles = [];
-  for (let decLo = -90; decLo < 90; decLo += GAIA_TILE_DEG) {
-    const decHi = Math.min(90, decLo + GAIA_TILE_DEG);
-    for (let raLo = 0; raLo < 360; raLo += GAIA_TILE_DEG) {
-      const raHi = Math.min(360, raLo + GAIA_TILE_DEG);
-      tiles.push({ raLo, raHi, decLo, decHi });
-    }
-  }
-  return tiles;
-}
-
-/**
- * Fetches one Gaia tile from the ESA TAP service, retrying transient failures
- * with linear backoff before giving up.
- *
- * @param {{raLo:number,raHi:number,decLo:number,decHi:number}} tile
- * @returns {Promise<string[]>} Non-comment TSV data lines
- */
-async function fetchGaiaTileWithRetry(tile) {
-  const { raLo, raHi, decLo, decHi } = tile;
-  const adql = [
-    "SELECT source_id, ra, dec, phot_g_mean_mag, parallax",
-    "FROM gaiadr3.gaia_source",
-    `WHERE phot_g_mean_mag <= ${GAIA_MAG_LIMIT}`,
-    `AND ra >= ${raLo} AND ra < ${raHi}`,
-    `AND dec >= ${decLo} AND dec < ${decHi}`,
-  ].join(" ");
-
-  let lastErr;
-  for (let attempt = 1; attempt <= GAIA_TILE_MAX_ATTEMPTS; attempt++) {
-    try {
-      const res = await axios.get(GAIA_TAP_URL, {
-        params: {
-          REQUEST: "doQuery",
-          LANG: "ADQL",
-          FORMAT: "tsv",
-          QUERY: adql,
-        },
-        responseType: "text",
-        timeout: 300000,
-      });
-      return res.data
-        .split("\n")
-        .filter((l) => l && !l.startsWith("#") && l.trim());
-    } catch (err) {
-      lastErr = err;
-      if (attempt < GAIA_TILE_MAX_ATTEMPTS) {
-        await new Promise((r) => setTimeout(r, attempt * 5000));
-      }
-    }
-  }
-  throw lastErr;
-}
-
-/**
- * Inserts parsed Gaia TSV lines into the objects table AND records the tile as
- * complete in gaia_tiles — both in a single transaction, so a tile is never
- * marked done unless its rows committed (and vice versa). Synchronous
- * (better-sqlite3) — callers must not run two of these concurrently.
- *
- * @param {import('better-sqlite3').Database} db
- * @param {import('better-sqlite3').Statement} insert
- * @param {string[]} lines - Non-comment TSV data lines
- * @param {string} tileKey - Stable key recorded so the tile is skipped on re-run
- * @returns {number} Number of stars inserted
- */
-function insertGaiaLines(db, insert, lines, tileKey) {
-  const markTile = db.prepare(
-    `INSERT INTO gaia_tiles (tile_key, rows, completed_at)
-       VALUES (?, ?, datetime('now'))
-     ON CONFLICT(tile_key) DO UPDATE SET rows = excluded.rows, completed_at = excluded.completed_at`,
-  );
-  let n = 0;
-  const run = db.transaction(() => {
-    for (const line of lines) {
-      const c = line.split("\t").map((x) => x.trim());
-      if (c.length < 4) continue;
-      const sourceId = c[0];
-      const ra = parseFloat(c[1]);
-      const dec = parseFloat(c[2]);
-      const mag = parseFloat(c[3]);
-      // Skip the header row (non-numeric ra) and malformed rows.
-      if (!sourceId || isNaN(ra) || isNaN(dec)) continue;
-      const name = `Gaia DR3 ${sourceId}`;
-      // Gaia parallax is in milliarcsec; only positive values yield a distance.
-      const distanceLy = parallaxToLy(parseFloat(c[4]));
-      insert.run(
-        "Gaia",
-        name,
-        name,
-        null,
-        "Star",
-        ra,
-        dec,
-        isNaN(mag) ? null : mag,
-        null,
-        distanceLy,
-      );
-      n++;
-    }
-    markTile.run(tileKey, n);
-  });
-  run();
   return n;
 }
 

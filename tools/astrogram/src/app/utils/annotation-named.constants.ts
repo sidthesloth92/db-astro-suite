@@ -27,8 +27,12 @@ export const NAMED_CATALOG_TAGS: ReadonlySet<string> = new Set([
 /**
  * Designation patterns recognised as named, matched against a name/alias string
  * that has already been uppercased and trimmed. Deep-sky catalogues
- * (Messier/NGC/IC/Caldwell/Sharpless/Abell) plus named-star catalogues
- * (HD/HIP/HR) and Bayer (Greek-letter) star designations.
+ * (Messier/NGC/IC/Caldwell/Sharpless/Abell/UGC/Arp/HCG/vdB) plus named-star
+ * catalogues (HD/HIP/HR) and Bayer (Greek-letter) star designations.
+ *
+ * Survey numbers are deliberately absent: `ESO`, `MCG` and `PGC` names, the
+ * coordinate-style names of the deep `GLADE` galaxies (`2MASX J…`, `WISEA J…`)
+ * and bracketed IDs do not count as named.
  *
  * Anchored at the start so survey IDs that merely contain these letters later
  * (e.g. `[ZBF2015] NGC6207 41`, `2MASS J…`) do not match.
@@ -40,6 +44,10 @@ export const NAMED_DESIGNATION_PATTERNS: readonly RegExp[] = [
   /^C\s*\d/, // Caldwell — C 14
   /^SH\s*2-?\s*\d/, // Sharpless — Sh2-155
   /^(ACO|ABELL)\s*\d/, // Abell cluster — ACO 2151 / Abell 2151
+  /^UGC\s*\d/, // Uppsala General Catalogue of galaxies: UGC 2826
+  /^ARP\s*\d/, // Arp atlas of peculiar galaxies: Arp 220
+  /^HCG\s*\d/, // Hickson Compact Groups: HCG 92
+  /^VDB\s*\d/, // van den Bergh reflection nebulae: vdB 152
   /^HD\s*\d/, // Henry Draper — HD 46105
   /^HIP\s*\d/, // Hipparcos — HIP 24436
   /^HR\s*\d/, // Bright Star (Harvard Revised) — HR 1948

@@ -15,7 +15,7 @@
       </button>
       <dba-ui-inspector-field
         label="Label"
-        [dbaTooltip]="'Rename this annotation — pick a catalogue name below, or type your own.'"
+        [dbaTooltip]="'Rename this annotation: pick a catalogue name below, or type your own.'"
       >
         @if (isLabelOverridden()) {
           <button
@@ -65,6 +65,29 @@
           </div>
         </dba-ui-inspector-field>
       }
+      <!-- What the catalogues say about this object. Catalogue objects only:
+           a custom circle has no facts. A missing magnitude or distance says
+           so and gives the reason, instead of leaving a gap. -->
+      @if (facts().length > 0) {
+        <dl class="facts" data-testid="annotation-facts">
+          @for (fact of facts(); track fact.id) {
+            <div class="fact" [attr.data-testid]="'annotation-fact-' + fact.id">
+              <dt class="fact-label">{{ fact.label }}</dt>
+              <dd class="fact-body">
+                <span class="fact-value" [class.is-missing]="fact.reason !== undefined">{{
+                  fact.value
+                }}</span>
+                @if (fact.note) {
+                  &ngsp;<span class="fact-note">({{ fact.note }})</span>
+                }
+                @if (fact.reason) {
+                  &ngsp;<span class="fact-reason">{{ fact.reason }}</span>
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      }
     </dba-ui-inspector-section>
 
     <hr class="divider" aria-hidden="true" />
@@ -98,16 +121,33 @@
             slot="label-trailing"
             type="button"
             class="use-global-chip"
-            title="Use global circle color"
+            [title]="colorRevertTitle()"
             (click)="clearField('color')"
           >
             <dba-ui-icon [def]="rotateCcwIcon" [size]="10" />
           </button>
         }
-        <dba-ui-color-swatch-input
-          [value]="effectiveColor()"
-          (valueChange)="updateStyle({ color: $event })"
-        />
+        <!-- The picker changes this object only. Once it has its own colour,
+             the action beneath offers that colour to its whole type. -->
+        <div class="color-stack">
+          <dba-ui-color-swatch-input
+            [value]="effectiveColor()"
+            ariaLabel="Circle color"
+            (valueChange)="updateStyle({ color: $event })"
+          />
+          @if (canApplyColorToKind()) {
+            <button
+              type="button"
+              class="apply-kind-btn"
+              [dbaTooltip]="
+                'Use this circle color for every object of this type. Objects with their own color keep it.'
+              "
+              (click)="applyColorToKind('color')"
+            >
+              Apply to all {{ kindPluralLabel() }}
+            </button>
+          }
+        </div>
       </dba-ui-inspector-field>
       <dba-ui-inspector-field label="Thickness" [dbaTooltip]="'Override the circle line thickness for this annotation.'">
         @if (isThicknessOverridden()) {
@@ -162,16 +202,31 @@
             slot="label-trailing"
             type="button"
             class="use-global-chip"
-            title="Use global label color"
+            [title]="labelColorRevertTitle()"
             (click)="clearField('labelColor')"
           >
             <dba-ui-icon [def]="rotateCcwIcon" [size]="10" />
           </button>
         }
-        <dba-ui-color-swatch-input
-          [value]="effectiveLabelColor()"
-          (valueChange)="updateStyle({ labelColor: $event })"
-        />
+        <div class="color-stack">
+          <dba-ui-color-swatch-input
+            [value]="effectiveLabelColor()"
+            ariaLabel="Label color"
+            (valueChange)="updateStyle({ labelColor: $event })"
+          />
+          @if (canApplyLabelColorToKind()) {
+            <button
+              type="button"
+              class="apply-kind-btn"
+              [dbaTooltip]="
+                'Use this label color for every object of this type. Objects with their own color keep it.'
+              "
+              (click)="applyColorToKind('labelColor')"
+            >
+              Apply to all {{ kindPluralLabel() }}
+            </button>
+          }
+        </div>
       </dba-ui-inspector-field>
       <dba-ui-inspector-field label="Font size" [dbaTooltip]="'Override the label text size for this annotation.'">
         @if (isFontSizeOverridden()) {

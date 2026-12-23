@@ -1,0 +1,1607 @@
+{
+  "code": "SOLVE_SUCCESS",
+  "message": "Plate solve completed successfully.",
+  "details": {
+    "metadata": {
+      "ra": 56.66806333340365,
+      "dec": 68.12752101595919,
+      "scale": 0.0007663463597312838,
+      "wcs": "CRVAL1  = 57.597004899892255\nCRVAL2  = 68.1248608295096\nCRPIX1  = 766.1066318902971\nCRPIX2  = 451.7335419147818\nCD1_1   = 0.00009085944816494297\nCD1_2   = -0.0007610820307128793\nCD2_1   = 0.0007608153556767584\nCD2_2   = 0.00009073186491751403\nIMAGEW  = 1440\nIMAGEH  = 1802\nCTYPE1  = 'RA---TAN'\nCTYPE2  = 'DEC--TAN'",
+      "radius_searched": 0.8838605166670627
+    },
+    "objects": [
+      {
+        "name": "PGC 166074",
+        "type": "G",
+        "ra": 55.510417,
+        "dec": 68.207222,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166074",
+        "commonName": null,
+        "sizeArcmin": 0.7762471166286917,
+        "aliases": [
+          {
+            "name": "PGC 166074",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 2719866",
+        "type": "G",
+        "ra": 55.70375,
+        "dec": 68.537222,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 2719866",
+        "commonName": null,
+        "sizeArcmin": 0.4570881896148751,
+        "aliases": [
+          {
+            "name": "PGC 2719866",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 166861",
+        "type": "G",
+        "ra": 55.813333,
+        "dec": 68.261111,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166861",
+        "commonName": null,
+        "sizeArcmin": 2.187761623949553,
+        "aliases": [
+          {
+            "name": "PGC 166861",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 13693",
+        "type": "G",
+        "ra": 55.940833,
+        "dec": 68.301389,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 13693",
+        "commonName": null,
+        "sizeArcmin": 1.3182567385564075,
+        "aliases": [
+          {
+            "name": "PGC 13693",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 166478",
+        "type": "G",
+        "ra": 56.876667,
+        "dec": 68.926944,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166478",
+        "commonName": null,
+        "sizeArcmin": 0.6918309709189364,
+        "aliases": [
+          {
+            "name": "PGC 166478",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 165371",
+        "type": "G",
+        "ra": 55.695417,
+        "dec": 68.0675,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 165371",
+        "commonName": null,
+        "sizeArcmin": 0.4466835921509632,
+        "aliases": [
+          {
+            "name": "PGC 165371",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 166076",
+        "type": "G",
+        "ra": 55.873333,
+        "dec": 68.041111,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166076",
+        "commonName": null,
+        "sizeArcmin": 0.30902954325135906,
+        "aliases": [
+          {
+            "name": "PGC 166076",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 2706070",
+        "type": "G",
+        "ra": 56.255417,
+        "dec": 67.789444,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 2706070",
+        "commonName": null,
+        "sizeArcmin": 0.34673685045253166,
+        "aliases": [
+          {
+            "name": "PGC 2706070",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 166077",
+        "type": "G",
+        "ra": 56.307083,
+        "dec": 67.866111,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166077",
+        "commonName": null,
+        "sizeArcmin": 1.9498445997580454,
+        "aliases": [
+          {
+            "name": "PGC 166077",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "IC 342",
+        "type": "G",
+        "ra": 56.702083333333334,
+        "dec": 68.09636111111111,
+        "magnitude": 9.68,
+        "source": "local",
+        "catalog": "NGC/IC",
+        "entryId": "IC0342",
+        "commonName": null,
+        "sizeArcmin": 19.77,
+        "aliases": [
+          {
+            "name": "IC 342",
+            "type": "G",
+            "magnitude": 9.68,
+            "source": "local",
+            "catalog": "NGC/IC"
+          },
+          {
+            "name": "PGC 13826",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": 10697916.799999999
+      },
+      {
+        "name": "PGC 166078",
+        "type": "G",
+        "ra": 56.89625,
+        "dec": 67.668056,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166078",
+        "commonName": null,
+        "sizeArcmin": 0.7762471166286917,
+        "aliases": [
+          {
+            "name": "PGC 166078",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "PGC 166480",
+        "type": "G",
+        "ra": 57.320833,
+        "dec": 68.049444,
+        "magnitude": null,
+        "source": "local",
+        "catalog": "PGC",
+        "entryId": "PGC 166480",
+        "commonName": null,
+        "sizeArcmin": 0.6918309709189364,
+        "aliases": [
+          {
+            "name": "PGC 166480",
+            "type": "G",
+            "magnitude": null,
+            "source": "local",
+            "catalog": "PGC"
+          }
+        ],
+        "categories": [
+          "Galaxy"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "HD 23662",
+        "type": "Star",
+        "ra": 57.924065173,
+        "dec": 68.5074856557,
+        "magnitude": 6.31,
+        "source": "local",
+        "catalog": "HIP",
+        "entryId": "HD 23662",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "HD 23662",
+            "type": "Star",
+            "magnitude": 6.31,
+            "source": "local",
+            "catalog": "HIP"
+          },
+          {
+            "name": "Gaia DR3 493606886093407616",
+            "type": "Star",
+            "magnitude": 6.2906623,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 821.5516372795969
+      },
+      {
+        "name": "HD 23818",
+        "type": "Star",
+        "ra": 58.1475926992,
+        "dec": 67.5566428969,
+        "magnitude": 7.39,
+        "source": "local",
+        "catalog": "HIP",
+        "entryId": "HD 23818",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "HD 23818",
+            "type": "Star",
+            "magnitude": 7.39,
+            "source": "local",
+            "catalog": "HIP"
+          },
+          {
+            "name": "Gaia DR3 493305516828293120",
+            "type": "Star",
+            "magnitude": 7.3247666,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 789.7239709443099
+      },
+      {
+        "name": "HD 22086",
+        "type": "Star",
+        "ra": 54.4965376315,
+        "dec": 67.9945577183,
+        "magnitude": 8.17,
+        "source": "local",
+        "catalog": "HIP",
+        "entryId": "HD 22086",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "HD 22086",
+            "type": "Star",
+            "magnitude": 8.17,
+            "source": "local",
+            "catalog": "HIP"
+          },
+          {
+            "name": "Gaia DR3 493520746228522752",
+            "type": "Star",
+            "magnitude": 7.889203,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1716.6105263157897
+      },
+      {
+        "name": "HD 22829",
+        "type": "Star",
+        "ra": 56.2110259079,
+        "dec": 68.8206930496,
+        "magnitude": 8.3,
+        "source": "local",
+        "catalog": "HIP",
+        "entryId": "HD 22829",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "HD 22829",
+            "type": "Star",
+            "magnitude": 8.3,
+            "source": "local",
+            "catalog": "HIP"
+          },
+          {
+            "name": "Gaia DR3 494413171713466240",
+            "type": "Star",
+            "magnitude": 7.836962,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1716.6105263157897
+      },
+      {
+        "name": "Gaia DR3 493553559778542720",
+        "type": "Star",
+        "ra": 55.05023532599669,
+        "dec": 68.26925490128686,
+        "magnitude": 8.334799,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493553559778542720",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493553559778542720",
+            "type": "Star",
+            "magnitude": 8.334799,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1570.6546222963107
+      },
+      {
+        "name": "Gaia DR3 493365886888142208",
+        "type": "Star",
+        "ra": 58.169396475661415,
+        "dec": 67.89339680092651,
+        "magnitude": 8.541498,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493365886888142208",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493365886888142208",
+            "type": "Star",
+            "magnitude": 8.541498,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 532.5430587559506
+      },
+      {
+        "name": "Gaia DR3 493308849722572416",
+        "type": "Star",
+        "ra": 57.74047193960882,
+        "dec": 67.61431700598278,
+        "magnitude": 8.739011,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493308849722572416",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493308849722572416",
+            "type": "Star",
+            "magnitude": 8.739011,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 3562.7383744234685
+      },
+      {
+        "name": "Gaia DR3 493590977534717056",
+        "type": "Star",
+        "ra": 56.85753433449156,
+        "dec": 68.37609914110516,
+        "magnitude": 8.92112,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493590977534717056",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493590977534717056",
+            "type": "Star",
+            "magnitude": 8.92112,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1360.6629101041997
+      },
+      {
+        "name": "Gaia DR3 494318716792695936",
+        "type": "Star",
+        "ra": 55.20948310698304,
+        "dec": 68.61471384125207,
+        "magnitude": 9.04237,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 494318716792695936",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 494318716792695936",
+            "type": "Star",
+            "magnitude": 9.04237,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 2601.871728822907
+      },
+      {
+        "name": "Gaia DR3 493540090761416064",
+        "type": "Star",
+        "ra": 55.98059155135066,
+        "dec": 68.15367723664897,
+        "magnitude": 9.118159,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493540090761416064",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493540090761416064",
+            "type": "Star",
+            "magnitude": 9.118159,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 3316.805505237764
+      },
+      {
+        "name": "HD 23189",
+        "type": "Star",
+        "ra": 57.004321741,
+        "dec": 68.6728696478,
+        "magnitude": 9.17,
+        "source": "local",
+        "catalog": "HIP",
+        "entryId": "HD 23189",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "HD 23189",
+            "type": "Star",
+            "magnitude": 9.17,
+            "source": "local",
+            "catalog": "HIP"
+          },
+          {
+            "name": "Gaia DR3 493650660400463488",
+            "type": "Star",
+            "magnitude": 8.772154,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 56.693203545976004
+      },
+      {
+        "name": "Gaia DR3 493360080092469760",
+        "type": "Star",
+        "ra": 57.43368453706199,
+        "dec": 67.7186989811373,
+        "magnitude": 9.178698,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493360080092469760",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493360080092469760",
+            "type": "Star",
+            "magnitude": 9.178698,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1136.8252387698642
+      },
+      {
+        "name": "Gaia DR3 493554624930427776",
+        "type": "Star",
+        "ra": 54.95213794147966,
+        "dec": 68.306273297464,
+        "magnitude": 9.189632,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493554624930427776",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493554624930427776",
+            "type": "Star",
+            "magnitude": 9.189632,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 2344.7655860521527
+      },
+      {
+        "name": "Gaia DR3 493471817961339136",
+        "type": "Star",
+        "ra": 56.75937098898407,
+        "dec": 67.8480095699182,
+        "magnitude": 9.231492,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493471817961339136",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493471817961339136",
+            "type": "Star",
+            "magnitude": 9.231492,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 819.5933270762029
+      },
+      {
+        "name": "Gaia DR3 493539094328677632",
+        "type": "Star",
+        "ra": 55.55642371429932,
+        "dec": 68.20967798801648,
+        "magnitude": 9.32425,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493539094328677632",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493539094328677632",
+            "type": "Star",
+            "magnitude": 9.32425,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 4157.488734731131
+      },
+      {
+        "name": "Gaia DR3 493307642832288384",
+        "type": "Star",
+        "ra": 57.82802763938981,
+        "dec": 67.5612008053015,
+        "magnitude": 9.4003315,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493307642832288384",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493307642832288384",
+            "type": "Star",
+            "magnitude": 9.4003315,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 539.2116938890803
+      },
+      {
+        "name": "Gaia DR3 494306656524664448",
+        "type": "Star",
+        "ra": 54.83967233468927,
+        "dec": 68.4076424280895,
+        "magnitude": 9.435382,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 494306656524664448",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 494306656524664448",
+            "type": "Star",
+            "magnitude": 9.435382,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1617.59065265203
+      },
+      {
+        "name": "Gaia DR3 493258478345835648",
+        "type": "Star",
+        "ra": 56.79585606086683,
+        "dec": 67.54885537306724,
+        "magnitude": 9.487334,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493258478345835648",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493258478345835648",
+            "type": "Star",
+            "magnitude": 9.487334,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 3029.3365385242814
+      },
+      {
+        "name": "Gaia DR3 493416395703355264",
+        "type": "Star",
+        "ra": 58.435359823859685,
+        "dec": 68.44102067559875,
+        "magnitude": 9.495241,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493416395703355264",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493416395703355264",
+            "type": "Star",
+            "magnitude": 9.495241,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1527.0038186296654
+      },
+      {
+        "name": "Gaia DR3 493576271566737792",
+        "type": "Star",
+        "ra": 57.42547282076931,
+        "dec": 68.173707317596,
+        "magnitude": 9.536105,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493576271566737792",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493576271566737792",
+            "type": "Star",
+            "magnitude": 9.536105,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 5000.577089366159
+      },
+      {
+        "name": "Gaia DR3 493651656832521216",
+        "type": "Star",
+        "ra": 56.829041929295016,
+        "dec": 68.70049555453316,
+        "magnitude": 9.55674,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493651656832521216",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493651656832521216",
+            "type": "Star",
+            "magnitude": 9.55674,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 2513.579114715683
+      },
+      {
+        "name": "Gaia DR3 493291360616212608",
+        "type": "Star",
+        "ra": 58.01317057093453,
+        "dec": 67.4297230446358,
+        "magnitude": 9.638293,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493291360616212608",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493291360616212608",
+            "type": "Star",
+            "magnitude": 9.638293,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1952.8026341864218
+      },
+      {
+        "name": "Gaia DR3 494316723928254592",
+        "type": "Star",
+        "ra": 55.64434735199768,
+        "dec": 68.65917851838202,
+        "magnitude": 9.650003,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 494316723928254592",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 494316723928254592",
+            "type": "Star",
+            "magnitude": 9.650003,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 685.3085138270912
+      },
+      {
+        "name": "Gaia DR3 493616438100534144",
+        "type": "Star",
+        "ra": 58.41469388592149,
+        "dec": 68.69717082199571,
+        "magnitude": 9.6789255,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493616438100534144",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493616438100534144",
+            "type": "Star",
+            "magnitude": 9.6789255,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1922.5961659909165
+      },
+      {
+        "name": "Gaia DR3 493643169976796672",
+        "type": "Star",
+        "ra": 56.33246090770608,
+        "dec": 68.56015845938083,
+        "magnitude": 9.742883,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493643169976796672",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493643169976796672",
+            "type": "Star",
+            "magnitude": 9.742883,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1502.3537298348695
+      },
+      {
+        "name": "Gaia DR3 493345167966173824",
+        "type": "Star",
+        "ra": 58.956043775291,
+        "dec": 68.02349135138746,
+        "magnitude": 13.423457,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493345167966173824",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493345167966173824",
+            "type": "Star",
+            "magnitude": 13.423457,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 4397.692890389916
+      },
+      {
+        "name": "Gaia DR3 493210477791383424",
+        "type": "Star",
+        "ra": 57.16769305482156,
+        "dec": 67.32493979072076,
+        "magnitude": 13.423635,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493210477791383424",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493210477791383424",
+            "type": "Star",
+            "magnitude": 13.423635,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 6749.616305376155
+      },
+      {
+        "name": "Gaia DR3 493440825477504256",
+        "type": "Star",
+        "ra": 55.44790326161656,
+        "dec": 67.60838045527832,
+        "magnitude": 13.425537,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493440825477504256",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493440825477504256",
+            "type": "Star",
+            "magnitude": 13.425537,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 2580.7846248303354
+      },
+      {
+        "name": "Gaia DR3 493566307241352960",
+        "type": "Star",
+        "ra": 55.8307285258819,
+        "dec": 68.65889399251976,
+        "magnitude": 13.425711,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493566307241352960",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493566307241352960",
+            "type": "Star",
+            "magnitude": 13.425711,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 3692.1605537648957
+      },
+      {
+        "name": "Gaia DR3 493211130626368128",
+        "type": "Star",
+        "ra": 57.389838819455754,
+        "dec": 67.40370797933998,
+        "magnitude": 13.426031,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493211130626368128",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493211130626368128",
+            "type": "Star",
+            "magnitude": 13.426031,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1661.3007688445607
+      },
+      {
+        "name": "Gaia DR3 493318264290773504",
+        "type": "Star",
+        "ra": 58.376361215981426,
+        "dec": 67.81543891811187,
+        "magnitude": 13.429088,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493318264290773504",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493318264290773504",
+            "type": "Star",
+            "magnitude": 13.429088,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 4527.889979003194
+      },
+      {
+        "name": "Gaia DR3 493270091937414784",
+        "type": "Star",
+        "ra": 56.72070872095095,
+        "dec": 67.53036328577821,
+        "magnitude": 13.435796,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493270091937414784",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493270091937414784",
+            "type": "Star",
+            "magnitude": 13.435796,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 9433.24990946189
+      },
+      {
+        "name": "Gaia DR3 493319810478974464",
+        "type": "Star",
+        "ra": 58.43394560180461,
+        "dec": 67.88033017883342,
+        "magnitude": 13.440628,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493319810478974464",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493319810478974464",
+            "type": "Star",
+            "magnitude": 13.440628,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1516.6591657396293
+      },
+      {
+        "name": "Gaia DR3 493395333185154048",
+        "type": "Star",
+        "ra": 58.38709494168471,
+        "dec": 68.10137246500226,
+        "magnitude": 13.442071,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493395333185154048",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493395333185154048",
+            "type": "Star",
+            "magnitude": 13.442071,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 2697.921282219915
+      },
+      {
+        "name": "Gaia DR3 493550570481295360",
+        "type": "Star",
+        "ra": 55.30391826765013,
+        "dec": 68.24877930096434,
+        "magnitude": 13.442416,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493550570481295360",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493550570481295360",
+            "type": "Star",
+            "magnitude": 13.442416,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 9347.92944450983
+      },
+      {
+        "name": "Gaia DR3 493640970955267072",
+        "type": "Star",
+        "ra": 56.71415673174452,
+        "dec": 68.55846219459809,
+        "magnitude": 13.446036,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493640970955267072",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493640970955267072",
+            "type": "Star",
+            "magnitude": 13.446036,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "Gaia DR3 493673269107847552",
+        "type": "Star",
+        "ra": 57.440182118996766,
+        "dec": 68.78675529549832,
+        "magnitude": 13.449775,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493673269107847552",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493673269107847552",
+            "type": "Star",
+            "magnitude": 13.449775,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 2501.275360058373
+      },
+      {
+        "name": "Gaia DR3 493649801406581120",
+        "type": "Star",
+        "ra": 57.26535243876317,
+        "dec": 68.73798203670424,
+        "magnitude": 13.450234,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493649801406581120",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493649801406581120",
+            "type": "Star",
+            "magnitude": 13.450234,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 6725.599437466898
+      },
+      {
+        "name": "Gaia DR3 494416332809408128",
+        "type": "Star",
+        "ra": 55.67151031921385,
+        "dec": 68.84250767051113,
+        "magnitude": 13.45694,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 494416332809408128",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 494416332809408128",
+            "type": "Star",
+            "magnitude": 13.45694,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1922.292861558203
+      },
+      {
+        "name": "Gaia DR3 493433846151530368",
+        "type": "Star",
+        "ra": 55.21432433970954,
+        "dec": 67.50891019952657,
+        "magnitude": 13.458182,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493433846151530368",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493433846151530368",
+            "type": "Star",
+            "magnitude": 13.458182,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 2492.191843618014
+      },
+      {
+        "name": "Gaia DR3 493308403045984768",
+        "type": "Star",
+        "ra": 57.64465998256677,
+        "dec": 67.57843138130151,
+        "magnitude": 13.458519,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493308403045984768",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493308403045984768",
+            "type": "Star",
+            "magnitude": 13.458519,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 2747.979628168153
+      },
+      {
+        "name": "Gaia DR3 493504459712556800",
+        "type": "Star",
+        "ra": 54.74202577269043,
+        "dec": 67.88546271634164,
+        "magnitude": 13.462795,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493504459712556800",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493504459712556800",
+            "type": "Star",
+            "magnitude": 13.462795,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1287.6803015700289
+      },
+      {
+        "name": "Gaia DR3 493416533142295680",
+        "type": "Star",
+        "ra": 58.493180839920946,
+        "dec": 68.46746037122394,
+        "magnitude": 13.4674015,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493416533142295680",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493416533142295680",
+            "type": "Star",
+            "magnitude": 13.4674015,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 7498.224297097711
+      },
+      {
+        "name": "Gaia DR3 493270332455313152",
+        "type": "Star",
+        "ra": 56.658958319411354,
+        "dec": 67.5524238927089,
+        "magnitude": 13.467847,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493270332455313152",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493270332455313152",
+            "type": "Star",
+            "magnitude": 13.467847,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 3007.2056700022295
+      },
+      {
+        "name": "Gaia DR3 494314902862131072",
+        "type": "Star",
+        "ra": 55.49971874363989,
+        "dec": 68.58838162458852,
+        "magnitude": 13.471128,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 494314902862131072",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 494314902862131072",
+            "type": "Star",
+            "magnitude": 13.471128,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 2151.346004430007
+      },
+      {
+        "name": "Gaia DR3 493429452404145920",
+        "type": "Star",
+        "ra": 55.35000047543369,
+        "dec": 67.41913991110358,
+        "magnitude": 13.4744835,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493429452404145920",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493429452404145920",
+            "type": "Star",
+            "magnitude": 13.4744835,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 2399.920980923743
+      },
+      {
+        "name": "Gaia DR3 493307406613573632",
+        "type": "Star",
+        "ra": 57.7311365112032,
+        "dec": 67.55315608286219,
+        "magnitude": 13.47462,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493307406613573632",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493307406613573632",
+            "type": "Star",
+            "magnitude": 13.47462,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 2702.833818989661
+      },
+      {
+        "name": "Gaia DR3 493376813281324800",
+        "type": "Star",
+        "ra": 57.57795668806918,
+        "dec": 67.96351400045214,
+        "magnitude": 13.480697,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493376813281324800",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493376813281324800",
+            "type": "Star",
+            "magnitude": 13.480697,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": null
+      },
+      {
+        "name": "Gaia DR3 493272325320152960",
+        "type": "Star",
+        "ra": 56.30863245945699,
+        "dec": 67.53540600229582,
+        "magnitude": 13.481964,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493272325320152960",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493272325320152960",
+            "type": "Star",
+            "magnitude": 13.481964,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 2194.231582158259
+      },
+      {
+        "name": "Gaia DR3 493586064092175872",
+        "type": "Star",
+        "ra": 56.83474451301179,
+        "dec": 68.2925709427011,
+        "magnitude": 13.48464,
+        "source": "local",
+        "catalog": "Gaia",
+        "entryId": "Gaia DR3 493586064092175872",
+        "commonName": null,
+        "sizeArcmin": null,
+        "aliases": [
+          {
+            "name": "Gaia DR3 493586064092175872",
+            "type": "Star",
+            "magnitude": 13.48464,
+            "source": "local",
+            "catalog": "Gaia"
+          }
+        ],
+        "categories": [
+          "Star"
+        ],
+        "distanceLy": 1298.8116188247443
+      }
+    ]
+  }
+}

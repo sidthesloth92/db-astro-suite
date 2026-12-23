@@ -31,10 +31,11 @@
   cursor: grabbing;
 }
 
+/* The marker element is the circular hit area (the ring's diameter); what is
+   drawn (ring, symbol, brackets) is the SVG inside it, coloured by its
+   `color`. It carries no border, so the label is not dimmed with the ring. */
 .annotation-marker {
   position: absolute;
-  transform: translate(-50%, -50%);
-  border-style: solid;
   border-radius: 50%;
   /* Snappy drag — the previous `transition: all 0.25s` animated `left`/`top`,
      so every drag step lagged by 250ms. Only animate the visual properties
@@ -51,46 +52,70 @@
 }
 
 .annotation-marker.selected {
-  outline: 2px solid rgba(255, 255, 255, 0.9);
-  outline-offset: 3px;
-  filter: brightness(1.4) drop-shadow(0 0 6px white);
+  /* The filter makes the marker a stacking context; lift it (and its label)
+     above every other label. */
+  z-index: 4;
+  /* The outline and the glow are sized in `--ann-line` (the image scale, 1px
+     at the base label size, set per marker), so they grow with the photo like
+     the ring does and a selected ring still reads as selected on a large one. */
+  outline: calc(var(--ann-line, 1px) * 2) solid rgba(255, 255, 255, 0.9);
+  outline-offset: calc(var(--ann-line, 1px) * 3);
+  filter: brightness(1.4) drop-shadow(0 0 calc(var(--ann-line, 1px) * 6) white);
   cursor: grab;
 }
 
+/* Where a label sits around its marker. Its look is the label component's;
+   `--ann-gap` (distance from the marker edge) and `--ann-shift-x` (slide
+   back inside the image) are set per label. */
 .annotation-label {
   position: absolute;
-  top: calc(100% + 6px);
+  /* Labels sit above every ring and symbol, and more important labels above
+     less important ones, so a big ring never covers a small object's label
+     and the target's label is never covered. */
+  z-index: 1;
+  top: calc(100% + var(--ann-gap, 7px));
   left: 50%;
-  transform: translateX(-50%);
-  background: rgba(0, 0, 0, 0.6);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-weight: bold;
+  transform: translateX(calc(-50% + var(--ann-shift-x, 0px)));
   white-space: nowrap;
-  text-align: center;
-  text-transform: uppercase;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 1);
   cursor: pointer;
 }
 
 .annotation-label.label-top {
   top: auto;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: calc(100% + var(--ann-gap, 7px));
 }
 
 .annotation-label.label-right {
   top: 50%;
-  left: calc(100% + 6px);
+  left: calc(100% + var(--ann-gap, 7px));
   transform: translateY(-50%);
 }
 
 .annotation-label.label-left {
   top: 50%;
   left: auto;
-  right: calc(100% + 6px);
+  right: calc(100% + var(--ann-gap, 7px));
   transform: translateY(-50%);
+}
+
+.annotation-label.tier-notable {
+  z-index: 2;
+}
+
+.annotation-label.tier-target {
+  z-index: 3;
+}
+
+/* Callout: left and top (set per label) are the leader's elbow. The label is
+   lifted by the height of its name row (0.88em at line height 1.3, plus its
+   0.26em padding and its shelf line), so the shelf runs along the elbow, and
+   moved left of the elbow when it reads leftwards. */
+.annotation-label.label-callout {
+  transform: translateY(calc(-1.373em - var(--ann-line)));
+}
+
+.annotation-label.label-callout.is-left {
+  transform: translate(-100%, calc(-1.373em - var(--ann-line)));
 }
 
 .toolbar {

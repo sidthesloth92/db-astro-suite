@@ -34,6 +34,95 @@
   text-align: left;
 }
 
+/* A tile that pairs a checkbox with the colour swatch of its object type.
+   The swatch sits right after the label so it reads as that tile's colour,
+   not the neighbouring column's. The right padding keeps it clear of the next
+   column's checkbox when a long label fills the cell on a narrow phone. */
+.check-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 6px;
+}
+
+.check-cell dba-ui-color-swatch-input {
+  flex-shrink: 0;
+}
+
+/* "Reset type colors" action in the Object types header. Mirrors the Revert
+   button of the Selected Target panel. The "Show labels" action beside the
+   Field Stars tile shares the look. */
+.reset-btn,
+.field-star-labels-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  background: transparent;
+  border: 1px solid var(--db-color-border);
+  border-radius: 6px;
+  color: var(--db-color-text-dim);
+  font-family: var(--db-font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.reset-btn:hover,
+.field-star-labels-btn:hover {
+  color: var(--db-color-cyan);
+  border-color: var(--db-color-cyan);
+  background: var(--db-color-cyan-soft);
+  box-shadow: 0 0 15px var(--db-color-cyan-soft);
+}
+
+/* Sits right beside the Field Stars tile, in the same cell: hugs its text
+   and stays short enough not to grow the row. */
+.field-star-labels-btn {
+  flex-shrink: 0;
+  padding: 2px 8px;
+}
+
+/* "Use one color" is a toggle: a tick box like the filter checkboxes, pink
+   while it is on. */
+.one-color-btn .box {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1.5px solid var(--db-color-border-strong);
+  display: inline-grid;
+  place-items: center;
+  color: var(--db-color-text-primary);
+  flex-shrink: 0;
+}
+
+.one-color-btn.is-on {
+  color: var(--db-color-text-primary);
+  border-color: var(--db-color-neon-pink);
+}
+
+.one-color-btn.is-on .box {
+  background: var(--db-color-neon-pink);
+  border-color: var(--db-color-neon-pink);
+}
+
+/* "Use one color" and "Reset type colors" side by side in the Object types
+   header. */
+.kind-color-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .check .box {
   width: 14px;
   height: 14px;

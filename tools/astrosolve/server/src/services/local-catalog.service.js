@@ -2,6 +2,11 @@ import { LocalCatalogDao } from "../dao/local-catalog.dao.js";
 import { CatalogObject } from "../models/solve.model.js";
 import { CatalogError } from "../models/errors.model.js";
 import { raSeparationDeg } from "../utils/catalog-query.util.js";
+import { isBareNgcIcId } from "../utils/designation-key.util.js";
+import {
+  resolveDistanceMethod,
+  resolveMagnitudeBand,
+} from "../utils/catalog-row.util.js";
 
 /** Regex used to normalise OpenNGC compact names (e.g. NGC2023 → NGC 2023, IC0434 → IC 434). */
 const NAME_NORMALISE_RE = /^(NGC|IC)0*(\d+)$/;
@@ -84,11 +89,25 @@ export async function findObjectsInRadius(
         "local",
         obj.catalog,
         obj.entryId,
-        obj.commonName,
+        // A catalogue id is not a common name (see isBareNgcIcId): drop it so the
+        // best designation (for example "M 101") leads the label instead.
+        isBareNgcIcId(obj.commonName) ? null : obj.commonName,
         obj.sizeArcmin ?? null,
         undefined, // aliases (assembled later by the merge)
         undefined, // categories (assembled later by the merge)
         obj.distanceLy ?? null,
+        {
+          // The band and the method are only stored where the catalogue does
+          // not already imply them (see catalog-row.util.js).
+          magnitudeBand: resolveMagnitudeBand(obj),
+          distanceMethod: resolveDistanceMethod(obj),
+          redshift: obj.redshift ?? null,
+          morphType: obj.morphType ?? null,
+          altName: obj.altName ?? null,
+          axisRatio: obj.axisRatio ?? null,
+          positionAngle: obj.positionAngle ?? null,
+          flags: obj.flags ?? null,
+        },
       );
     });
 }

@@ -3,13 +3,24 @@
 # =============================================================================
 # rebuild-catalog.sh — (re)build the local celestial catalog, out-of-band
 # =============================================================================
-# Builds data/local-catalog/celestial.sqlite (OpenNGC + HyperLEDA + Milliquas +
-# faint nebulae/clusters + Gaia DR3 G≤15 + R-tree) on the server, DETACHED so an
-# SSH disconnect can't interrupt it. The build is resumable — re-running skips
-# already-loaded sources; pass --rebuild to force a clean rebuild.
+# Builds data/local-catalog/celestial.sqlite (OpenNGC + HyperLEDA + GLADE+ +
+# Milliquas + nebulae/clusters + Gaia DR3 G≤15 + popular names + R-tree) on the
+# server, DETACHED so an SSH disconnect can't interrupt it. The build is
+# resumable: re-running skips already-loaded sources; pass --rebuild to force
+# a clean rebuild.
+#
+# One source is NOT downloaded by the build: GLADE+ (gladep.dat.gz, 1.9 GB).
+# Put it in $APP_DIR/data/local-catalog/cache/glade/ first. Without it every
+# other source still loads, GLADE+ is reported as not loaded and the build
+# exits non-zero; add the file and run this script again.
+#
+# This script builds the LIVE file in place. To bring a running server up to
+# date after a release that changes the catalog, prefer uploading a finished
+# file or building on a copy: see "Rolling out a release that changes the
+# catalog" in the server README.
 #
 # Why this is separate from a deploy: the build is slow (a full R-tree rebuild
-# over ~38M rows). Deploys therefore do NOT build the catalog — they just pull
+# over ~58M rows). Deploys therefore do NOT build the catalog: they just pull
 # the image and swap the container (~seconds). This script is the deliberate,
 # out-of-band build you run for first-time setup and the occasional refresh.
 #
@@ -69,8 +80,8 @@ echo ""
 echo "Watch progress (safe to Ctrl-C / disconnect — the build keeps running):"
 echo "  docker logs -f catalog-build"
 echo ""
-echo "When you see 'R-tree spatial index built (...)', let the API pick up the"
-echo "new catalog by restarting it:"
+echo "When you see 'Database Ready' (and no line saying a source is NOT loaded),"
+echo "let the API pick up the new catalog by restarting it:"
 echo "  docker restart astrosolve"
 echo ""
 echo "(On a first-time build the API is serving catalog-less until that restart."

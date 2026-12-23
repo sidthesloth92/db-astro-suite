@@ -3,11 +3,17 @@ import { Injectable, inject } from '@angular/core';
 import { STORAGE_SERVICE_TOKEN } from '@db-astro-suite/ui';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
+import type { ImageSize } from '../models/image-size.model';
 import { readImageDimensions } from '../utils/image-dimensions.util';
+import { resizeImage } from '../utils/image-resize.util';
+import { resolveSolveCopySize } from '../utils/solve-copy-size.util';
 import {
   ACCESS_KEY_STORAGE_KEY,
   FALLBACK_UPLOAD_LIMITS,
+  PHOTO_MAX_BYTES,
+  PHOTO_MAX_SIDE_PX,
   SOFT_SIZE_RATIO,
+  SOLVE_COPY_JPEG_QUALITY,
 } from './astrosolve.constants';
 import { AccessKeyError } from './models/access-key.error';
 import { AstrosolveError } from './models/astrosolve.error';
@@ -64,20 +70,23 @@ export class AstrosolveService {
   }
 
   /**
-   * Returns a human-readable summary of the current limits suitable for
-   * placing under the file picker as a hint line.
+   * Returns a human-readable summary of the photos the app accepts, suitable
+   * for placing under the file picker as a hint line. The largest size is the
+   * app's own: a photo over the server's limits is solved from a smaller copy.
    */
   formatLimitsHint(limits: UploadLimits): string {
-    const maxMb = Math.round(limits.maxBytes / (1024 * 1024));
+    const maxMb = Math.round(PHOTO_MAX_BYTES / (1024 * 1024));
     const exts = limits.allowedExtensions.map((e) => e.replace(/^\./, '').toUpperCase()).join('/');
-    return `${exts} · max ${maxMb} MB · ${limits.minDimension}×${limits.minDimension} to ${limits.maxDimension}×${limits.maxDimension}`;
+    return `${exts} · max ${maxMb} MB · ${limits.minDimension}×${limits.minDimension} to ${PHOTO_MAX_SIDE_PX}×${PHOTO_MAX_SIDE_PX}`;
   }
 
   /**
-   * Runs the same checks the server will run, before the upload starts,
-   * so the user gets instant feedback instead of waiting for the bytes
-   * to travel. Returns `{ ok: true }` (with an optional soft warning) or
-   * a structured failure describing what to surface in the UI.
+   * Checks a picked photo before anything is uploaded, so the user gets
+   * instant feedback. The server's type and minimum size rules apply as
+   * they are; the largest photo is the app's own limit, because a photo
+   * over the server's limits is solved from a smaller copy (see
+   * `prepareSolveUpload`). Returns `{ ok: true }` (with an optional soft
+   * warning) or a structured failure describing what to surface in the UI.
    */
   async validateForUpload(file: File): Promise<UploadValidation> {
     const limits = await this.loadLimits();
@@ -92,8 +101,8 @@ export class AstrosolveService {
       };
     }
 
-    if (file.size > limits.maxBytes) {
-      const maxMb = Math.round(limits.maxBytes / (1024 * 1024));
+    if (file.size > PHOTO_MAX_BYTES) {
+      const maxMb = Math.round(PHOTO_MAX_BYTES / (1024 * 1024));
       return {
         ok: false,
         kind: 'size',
@@ -117,15 +126,16 @@ export class AstrosolveService {
         reason: `Image is ${width}×${height}. Minimum ${limits.minDimension}×${limits.minDimension} required for a reliable plate solve.`,
       };
     }
-    if (width > limits.maxDimension || height > limits.maxDimension) {
+    if (width > PHOTO_MAX_SIDE_PX || height > PHOTO_MAX_SIDE_PX) {
       return {
         ok: false,
         kind: 'dimension',
-        reason: `Image is ${width}×${height}. Maximum ${limits.maxDimension}×${limits.maxDimension} allowed.`,
+        reason: `Image is ${width}×${height}. Maximum ${PHOTO_MAX_SIDE_PX}×${PHOTO_MAX_SIDE_PX} allowed.`,
       };
     }
 
-    if (file.size > limits.maxBytes * SOFT_SIZE_RATIO) {
+    const isSentAsIs = resolveSolveCopySize(dimensions, file.size, limits) === null;
+    if (isSentAsIs && file.size > limits.maxBytes * SOFT_SIZE_RATIO) {
       const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
       return {
         ok: true,
@@ -134,6 +144,63 @@ export class AstrosolveService {
     }
 
     return { ok: true };
+  }
+
+  /**
+   * The file to send for plate solving: the photo itself whenever the server
+   * accepts it, else a copy with its long side at `SOLVE_COPY_LONG_SIDE_PX`,
+   * as PNG (or JPEG when the PNG is still over the byte limit). Positions
+   * come back as fractions of the solved image, and the WCS projection is
+   * scaled to the photo, so the labels land on the photo either way.
+   *
+   * @param file A photo that passed `validateForUpload`.
+   * @throws AstrosolveError when the photo is over the server's limits and no
+   *   copy it accepts can be made.
+   */
+  async prepareSolveUpload(file: File): Promise<File> {
+    const limits = await this.loadLimits();
+    // An unreadable photo is sent as it is: the server gives the reason.
+    const photo = await readImageDimensions(file).catch(() => null);
+    const copySize = photo ? resolveSolveCopySize(photo, file.size, limits) : null;
+    if (!copySize) {
+      return file;
+    }
+    let reason = 'no copy fits the server limits';
+    try {
+      const copy = await this.encodeSolveCopy(file, copySize, limits);
+      if (copy) {
+        return copy;
+      }
+    } catch (error: unknown) {
+      reason = error instanceof Error ? error.message : String(error);
+    }
+    const maxMb = Math.round(limits.maxBytes / (1024 * 1024));
+    throw new AstrosolveError(
+      `This photo could not be prepared for solving (${reason}). Try a copy under ${limits.maxDimension} px and ${maxMb} MB.`,
+    );
+  }
+
+  /**
+   * The copy of a photo at the given size: PNG, else JPEG when the PNG is
+   * over the server's byte limit, or `null` when the server would refuse both.
+   *
+   * @param file The photo.
+   * @param size Size of the copy, in pixels.
+   * @param limits The server's upload limits.
+   */
+  private async encodeSolveCopy(file: File, size: ImageSize, limits: UploadLimits): Promise<File | null> {
+    if (Math.max(size.width, size.height) > limits.maxDimension) {
+      return null;
+    }
+    const baseName = file.name.replace(/\.[^.]*$/, '') || 'photo';
+    const png = await resizeImage(file, size, 'image/png');
+    if (png.size <= limits.maxBytes) {
+      return new File([png], `${baseName}-solve.png`, { type: 'image/png' });
+    }
+    const jpeg = await resizeImage(file, size, 'image/jpeg', SOLVE_COPY_JPEG_QUALITY);
+    return jpeg.size <= limits.maxBytes
+      ? new File([jpeg], `${baseName}-solve.jpg`, { type: 'image/jpeg' })
+      : null;
   }
 
   /** Persists the supplied access key to browser storage. */

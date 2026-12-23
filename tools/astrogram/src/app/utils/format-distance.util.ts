@@ -32,3 +32,28 @@ export function formatLightYears(ly: number | null | undefined): string {
   }
   return `${round1(ly / 1_000_000_000)} Bly`;
 }
+
+/**
+ * Formats a distance in light-years in full words, for sentences and the
+ * detail pane: "2,540 light-years" below a million (comma-grouped, rounded to
+ * 3 significant figures), "23.1 million light-years", "2.1 billion
+ * light-years". The unit is chosen after rounding, so a value never reads
+ * "1,000,000 light-years" or "1000 million light-years". Returns an empty
+ * string for a missing or non-positive value.
+ *
+ * @param ly Distance in light-years.
+ */
+export function formatLightYearsLong(ly: number | null | undefined): string {
+  if (ly == null || !Number.isFinite(ly) || ly <= 0) {
+    return '';
+  }
+  const rounded = round3sig(ly);
+  if (rounded < 1_000_000) {
+    return `${rounded.toLocaleString('en-US')} ${rounded === 1 ? 'light-year' : 'light-years'}`;
+  }
+  const millions = round1(ly / 1_000_000);
+  if (millions < 1000) {
+    return `${millions} million light-years`;
+  }
+  return `${round1(ly / 1_000_000_000)} billion light-years`;
+}

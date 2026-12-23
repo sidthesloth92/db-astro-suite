@@ -65,4 +65,21 @@ describe("classifyType", () => {
   it("exposes quasars as a canonical bucket", () => {
     assert.ok(OBJECT_BUCKETS.includes("quasars"));
   });
+
+  it("gives every type code the catalogue builder writes a kind", () => {
+    // Every code found in a full build, with the kind the app shows it as.
+    const kinds = {
+      stars: ["Star", "*", "**"],
+      galaxies: ["G", "GPair", "GTrpl", "GGroup", "GClus"],
+      quasars: ["QSO"],
+      nebulae: ["HII", "RNe", "DNe", "Neb", "RfN", "EmN", "PN", "SNR", "Nova"],
+      clusters: ["OCl", "OpC", "GCl", "GlC", "Cl+N", "*Ass"],
+      // No kind on purpose: OpenNGC's own "none of the above", and a duplicate
+      // entry whose original is not in the catalogue.
+      other: ["Other", "Dup"],
+    };
+    for (const [kind, codes] of Object.entries(kinds)) {
+      for (const code of codes) assert.equal(classifyType(code), kind, code);
+    }
+  });
 });

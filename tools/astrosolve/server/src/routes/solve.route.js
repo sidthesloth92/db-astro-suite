@@ -196,6 +196,12 @@ export default async function (fastify, opts) {
       a.objects_returned_from_local = breakdown.fromLocal;
       a.objects_returned_from_simbad = breakdown.fromSimbad;
 
+      // Outcome of the image measurement step ("is it really in the picture?").
+      a.measure_status = result.measurement?.status ?? null;
+      a.measure_duration_ms = result.measurement?.durationMs ?? null;
+      a.objects_measured = result.measurement?.measured ?? null;
+      a.objects_confirmed = result.measurement?.confirmed ?? null;
+
       // Fold per-subsystem diagnostics — populated for every subsystem
       // that ran, even on the happy path. The hook serialises to JSON
       // and writes to `solve_events.diagnostics`.
@@ -216,6 +222,7 @@ export default async function (fastify, opts) {
           result.metadata,
           result.objects,
           result.warnings,
+          result.measurement,
         ),
       );
     } catch (e) {

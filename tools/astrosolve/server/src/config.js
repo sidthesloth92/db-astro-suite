@@ -198,12 +198,13 @@ const config = Object.freeze({
   /**
    * Maximum upload size in bytes for POST /api/v1/solve, enforced both by
    * Fastify multipart limits and surfaced via GET /api/v1/limits so the
-   * client can prevalidate. Defaults to 10 MB. Configure via
-   * ASTROSOLVE_UPLOAD_MAX_BYTES.
+   * client can prevalidate. Defaults to 25 MB. Configure via
+   * ASTROSOLVE_UPLOAD_MAX_BYTES. Astrogram sends a photo up to this size as
+   * it is, and a larger one as a smaller copy.
    */
   uploadMaxBytes: parsePositiveInteger(
     process.env.ASTROSOLVE_UPLOAD_MAX_BYTES,
-    10 * 1024 * 1024,
+    25 * 1024 * 1024,
   ),
 
   /**
@@ -260,6 +261,25 @@ const config = Object.freeze({
    * to re-enable it as a supplementary source.
    */
   simbadEnabled: process.env.SIMBAD_ENABLED === "true",
+
+  /**
+   * When true, the solve pipeline measures the uploaded picture at the
+   * position of each catalogued galaxy and quasar and reports whether light
+   * is really there. Defaults to true; set ASTROSOLVE_MEASURE_ENABLED=false
+   * to switch the step off (objects are then returned without a verdict).
+   */
+  measureEnabled: process.env.ASTROSOLVE_MEASURE_ENABLED !== "false",
+
+  /**
+   * Hard time limit (ms) of the image measurement of one solve, decoding
+   * included. When it elapses the measurement worker is terminated and the
+   * solve is returned without a verdict; the measurement never fails a solve.
+   * Defaults to 5 seconds. Configure via ASTROSOLVE_MEASURE_TIMEOUT_MS.
+   */
+  measureTimeoutMs: parsePositiveInteger(
+    process.env.ASTROSOLVE_MEASURE_TIMEOUT_MS,
+    5_000,
+  ),
 });
 
 export default config;

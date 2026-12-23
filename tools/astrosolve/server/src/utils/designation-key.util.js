@@ -85,3 +85,19 @@ export function formatDesignation(name) {
   const s = (name ?? "").trim().replace(/\s+/g, " ");
   return s.replace(DISPLAY_SPACED_PREFIXES, "$1 $2");
 }
+
+// A bare NGC/IC catalogue id with nothing else: "NGC5457", "NGC 5457", "IC4725".
+const BARE_NGC_IC_ID = /^(NGC|IC)\s*0*\d+[A-Za-z]?$/i;
+
+/**
+ * Whether a string is only an NGC/IC catalogue id rather than a real common
+ * name. The local catalogue stores the NGC id in the `commonName` column of a
+ * Messier row when the object has no popular name (M 101 carries "NGC5457"),
+ * which would otherwise be shown as the label in place of "M 101".
+ *
+ * @param {string | null | undefined} name
+ * @returns {boolean}
+ */
+export function isBareNgcIcId(name) {
+  return BARE_NGC_IC_ID.test((name ?? "").trim());
+}

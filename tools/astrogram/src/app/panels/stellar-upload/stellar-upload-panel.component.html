@@ -15,22 +15,37 @@
   </div>
 } @else if (isEmpty()) {
   <div class="upload-shell">
-    <button type="button" class="upload-card" (click)="pickFile()">
+    <!-- While a picked photo is prepared (checked, copied smaller for the
+         solve when it is very large, and loaded) the card says so and takes
+         no other photo. -->
+    <button
+      type="button"
+      class="upload-card"
+      [class.is-preparing]="isPreparing()"
+      [disabled]="isPreparing()"
+      [attr.aria-busy]="isPreparing()"
+      (click)="pickFile()"
+    >
       <div class="upload-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
         </svg>
       </div>
-      <div class="upload-title">Upload Target</div>
-      <div class="upload-help">UPLOAD AN IMAGE TO BEGIN PLATE SOLVING</div>
-      @if (uploadLimitsHint(); as hint) {
-        <div class="upload-limits">{{ hint }}</div>
-      }
-      @if (loadLimitsError(); as err) {
-        <div class="upload-limits">{{ err }}</div>
-      }
-      @if (uploadError(); as err) {
-        <div class="upload-error">{{ err }}</div>
+      @if (isPreparing()) {
+        <div class="upload-title" role="status" aria-live="polite">Preparing photo...</div>
+        <div class="upload-help">GETTING YOUR PHOTO READY. A LARGE ONE TAKES A FEW SECONDS</div>
+      } @else {
+        <div class="upload-title">Upload Target</div>
+        <div class="upload-help">UPLOAD AN IMAGE TO BEGIN PLATE SOLVING</div>
+        @if (uploadLimitsHint(); as hint) {
+          <div class="upload-limits">{{ hint }}</div>
+        }
+        @if (loadLimitsError(); as err) {
+          <div class="upload-limits">{{ err }}</div>
+        }
+        @if (uploadError(); as err) {
+          <div class="upload-error">{{ err }}</div>
+        }
       }
     </button>
   </div>
