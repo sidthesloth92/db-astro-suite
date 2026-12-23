@@ -1,5 +1,6 @@
 import type { AnnotationDataLine } from './annotation-data-line.model';
 import type { AnnotationKind } from './annotation-kind.model';
+import type { AnnotationLabelAnchor } from './annotation-label-anchor.types';
 import type { AnnotationLabelTier } from './annotation-label-tier.types';
 import type { GlobalAnnotationSettings } from './annotation-settings.models';
 import type { ImageAnnotation } from './annotation.models';
@@ -30,4 +31,9 @@ export interface MarkerViewInput {
   readonly imageHeight: number;
   /** How much larger than their base size labels are drawn on this image (see `resolveLabelImageScale`). */
   readonly labelScale: number;
+  /**
+   * Where its label sits, when the labels of the map were laid out together
+   * (see `chooseLabelAnchors`). Left out, the label takes its usual place.
+   */
+  readonly labelAnchor?: AnnotationLabelAnchor;
 }

@@ -23,7 +23,10 @@ import {
   trashIcon,
 } from '@db-astro-suite/ui';
 import type { AnnotationKind } from '../../models/annotation-kind.model';
+import type { AnnotationLabelAnchor } from '../../models/annotation-label-anchor.types';
+import type { LabelLayoutItem } from '../../models/annotation-label-layout-item.model';
 import type { AnnotationLabelTier } from '../../models/annotation-label-tier.types';
+import type { MarkerViewInput } from '../../models/annotation-marker-view-input.model';
 import type { AnnotationMarkerView } from '../../models/annotation-marker-view.model';
 import { DistanceMethod, ImageAnnotation } from '../../models/annotation.models';
 import { ViewState } from '../../models/stellar-view.model';
@@ -40,7 +43,11 @@ import {
   resolveAnnotationShowLabel,
 } from '../../utils/annotation-label.util';
 import { resolveLabelImageScale } from '../../utils/annotation-label-scale.util';
-import { buildAnnotationMarkerView } from '../../utils/annotation-marker-view.util';
+import { chooseLabelAnchors } from '../../utils/annotation-label-declutter.util';
+import {
+  buildAnnotationMarkerView,
+  buildLabelLayoutItem,
+} from '../../utils/annotation-marker-view.util';
 import {
   formatDistanceSubline,
   formatMagnitudeSubline,
@@ -691,13 +698,18 @@ export class StellarMapPreviewComponent implements OnInit {
   /** Reuses the view of an annotation whose object and inputs are unchanged. */
   private readonly markerViewMemo = createAnnotationViewMemo<AnnotationMarkerView>();
 
+  /** Reuses the candidate label places of an annotation whose object and inputs are unchanged. */
+  private readonly labelItemMemo = createAnnotationViewMemo<LabelLayoutItem>();
+
   /**
    * Render-ready markers, one per visible annotation, in the chosen label
-   * style. The drawing rules live in `buildAnnotationMarkerView`. A view is
+   * style. The drawing rules live in `buildAnnotationMarkerView`, and where
+   * each label sits among the others in `chooseLabelAnchors`. A view is
    * rebuilt only when its annotation object (they are replaced, never
-   * changed) or one of its inputs changes, so dragging one object of a wide
-   * field (thousands of objects) rebuilds one view, and change detection
-   * passes (pan, zoom, hover) rebuild none.
+   * changed), one of its inputs or its label's anchor changes, so dragging
+   * one object of a wide field (thousands of objects) rebuilds that view and
+   * those of the labels that make room for it, and change detection passes
+   * (pan, zoom, hover) rebuild none.
    */
   readonly markerViews = computed<AnnotationMarkerView[]>(() => {
     const d = this.mapData();
@@ -717,7 +729,7 @@ export class StellarMapPreviewComponent implements OnInit {
       imageWidth,
       imageHeight,
     ].join('|');
-    return this.visibleAnnotations().map((annotation) => {
+    const drafts = this.visibleAnnotations().map((annotation) => {
       const kind = classifyAnnotationKind(annotation);
       const showLabel = this.effectiveShowLabel(annotation, kind);
       const tier = tiers?.get(annotation.id) ?? 'notable';
@@ -726,23 +738,38 @@ export class StellarMapPreviewComponent implements OnInit {
       const ringColor = resolveAnnotationColor('color', annotation.style, kind, d);
       const textColor = resolveAnnotationColor('labelColor', annotation.style, kind, d);
       const key = `${sharedKey}|${tier}|${+showLabel}|${+isDistanceShown}|${+isMagnitudeShown}|${ringColor}|${textColor}`;
-      return this.markerViewMemo(annotation, key, () =>
-        buildAnnotationMarkerView({
-          annotation,
-          kind,
-          tier,
-          showLabel,
-          label: resolveAnnotationMapLabel(annotation),
-          dataLine: showLabel
-            ? buildAnnotationDataLine(annotation, isDistanceShown, isMagnitudeShown)
-            : null,
-          ringColor,
-          textColor,
-          settings: g,
-          imageWidth,
-          imageHeight,
-          labelScale,
-        }),
+      const toInput = (labelAnchor?: AnnotationLabelAnchor): MarkerViewInput => ({
+        annotation,
+        kind,
+        tier,
+        showLabel,
+        label: resolveAnnotationMapLabel(annotation),
+        dataLine: showLabel
+          ? buildAnnotationDataLine(annotation, isDistanceShown, isMagnitudeShown)
+          : null,
+        ringColor,
+        textColor,
+        settings: g,
+        imageWidth,
+        imageHeight,
+        labelScale,
+        labelAnchor,
+      });
+      return { annotation, key, showLabel, toInput };
+    });
+    // The labels are laid out together, so that they overlap as little as
+    // possible: each gets the anchor that keeps it clear of the others.
+    const anchors = chooseLabelAnchors(
+      drafts
+        .filter((draft) => draft.showLabel)
+        .map((draft) =>
+          this.labelItemMemo(draft.annotation, draft.key, () => buildLabelLayoutItem(draft.toInput())),
+        ),
+    );
+    return drafts.map((draft) => {
+      const anchor = anchors.get(draft.annotation.id);
+      return this.markerViewMemo(draft.annotation, `${draft.key}|${anchor ?? ''}`, () =>
+        buildAnnotationMarkerView(draft.toInput(anchor)),
       );
     });
   });
