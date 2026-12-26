@@ -50,7 +50,7 @@ DB finds the current app too busy. This is the main goal of the redesign.
 
 Design for a window of 1288 x 702 first, then 1440 x 900. The screen must work without page scrolling from 1180 x 640 up.
 
-- **Header, 48 px:** name and version on the left. Shortcuts and GitHub on the right, then the folder and Rescan in the corner.
+- **Header, 48 px:** name and version on the left. On the right: a `?` button for the shortcuts, the folder, and Rescan. The GitHub link is gone, at DB's request.
 - **Folder field:** a folder icon, the folder name and a pencil. A click anywhere on it opens the folder picker. The tooltip says "Choose another folder". Cut names longer than 300 px and show them in full on hover.
 - The browser only gives the app the name of the picked folder, never the full path on the disk. Show the name. For a picked folder with subfolders in use, "NGC 1893 / Lights" is fine.
 - **Rescan** is an icon beside it. The tooltip says "Rescan for new files". Turn the icon while it works, and stand still under reduced motion.
@@ -75,7 +75,7 @@ Design for a window of 1288 x 702 first, then 1440 x 900. The screen must work w
 
 ## Decisions that are easy to miss
 
-- **Key hints are gone from the screen.** Shortcuts in the header and `?` show the full list. This replaces the hint line under the picture in the briefs.
+- **Key hints are gone from the screen.** The `?` button in the header and the `?` key show the full list, and each icon's tooltip shows its own key. This replaces the hint line under the picture in the briefs.
 - **Details opens in the right pane, under the list.** It never touches the picture. At 1440 x 900 twelve rows of the list stay visible, at 1288 x 702 about four.
 - **Only one of Details and About the levels is open at a time.** Opening one closes the other, so the list keeps a usable height.
 - **Every Details line is a fixed 27 px with room for the star value**, even when it is empty. Nothing moves while stepping or holding B.
@@ -124,7 +124,7 @@ Top to bottom: Play, play speed, zoom with the percentage under it, Side by side
 
 ## Shortcuts window
 
-- `?` or Shortcuts in the header opens it. `?`, `Esc`, the close button or a click outside closes it.
+- The `?` key or the `?` button in the header opens it. `?`, `Esc`, the close button or a click outside closes it.
 - It is the one thing allowed to cover the picture, because the user asks for it and it closes at once.
 - While it is open, no other shortcut works. Keep the focus inside, and put it back where it was after closing.
 - `Esc` closes this window first. A second `Esc` leaves full screen.
