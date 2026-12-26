@@ -50,8 +50,12 @@ DB finds the current app too busy. This is the main goal of the redesign.
 
 Design for a window of 1288 x 702 first, then 1440 x 900. The screen must work without page scrolling from 1180 x 640 up.
 
-- **Header, 48 px:** name and version on the left. Folder menu, Shortcuts and GitHub on the right.
-- **Folder menu** (the folder name): Rescan, Measure again, Other folder.
+- **Header, 48 px:** name and version on the left. Shortcuts and GitHub on the right, then the folder and Rescan in the corner.
+- **Folder field:** a folder icon, the folder name and a pencil. A click anywhere on it opens the folder picker. The tooltip says "Choose another folder". Cut names longer than 300 px and show them in full on hover.
+- The browser only gives the app the name of the picked folder, never the full path on the disk. Show the name. For a picked folder with subfolders in use, "NGC 1893 / Lights" is fine.
+- **Rescan** is an icon beside it. The tooltip says "Rescan for new files". Turn the icon while it works, and stand still under reduced motion.
+- **Measure again has no button any more**, because DB asked for only these two. Do not remove the function from the code until DB confirms.
+- The permission message now says "click the folder name at the top right" in place of "with Other folder".
 - **Picture pane:** the picture, a 44 px column of icons on its right, and two rows of 36 px below. No row above the picture.
 - Pane width is `min(100vh - 76px, 100% - 610px)`, so a square frame fills the height. **Do not add rows above or below the picture.** Picture size is a direct request from DB.
 - **Wider frames** (3:2, 4:3) leave free space in the pane. Keep the two rows directly under the picture and let the spare space fall below them.

@@ -53,6 +53,8 @@ table.t{width:100%;min-width:640px;table-layout:fixed;border-collapse:separate;b
 .app .ib:hover:not(:disabled){transform:none}
 .ib::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 7px);right:0;z-index:9;padding:6px 9px;border-radius:6px;border:1px solid rgba(255,255,255,.1);background:#171c28;color:#e0e0e0;font:400 12px/1.2 var(--db-font-ui);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
 .ib:hover::after,.ib:focus-visible::after,.ib.show::after{opacity:1}
+.app .folder{width:auto;max-width:300px;height:32px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:#11151f;color:#e0e0e0;font:500 13.5px/1.2 var(--db-font-ui);white-space:nowrap;cursor:pointer}
+.app .folder:hover{border-color:#00e5ff;background:rgba(0,229,255,.08)}.app .folder:hover span{color:#00e5ff!important}
 .tools{width:44px;flex:none;box-sizing:border-box;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:6px;background:#0b0e16}
 .tools .ib{width:34px;height:32px;border-color:transparent}
 .ib.rt::after{bottom:auto;right:auto;left:calc(100% + 8px);top:50%;transform:translateY(-50%)}
