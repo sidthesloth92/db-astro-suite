@@ -116,11 +116,14 @@ One row above the picture. Left to right: Play, play speed, zoom, Side by side, 
 
 **Left column, about this frame:** position, quality, full Why text and time. Then:
 
+- *Measurements.* One bar per measurement, filling from left to right, with the value at the end. Longer is always better, so measures where low is good (size, trail, sky, noise, out of frame) are flipped. The full names from Details are in the tooltip.
+  - **Bar colour is the app's own rating of that measurement:** green is fine, orange is a mild fault, red is a clear fault. It must agree with the Why text, so take it from the same checks that write Why and do not add new cutoffs. A frame called "slightly trailed" gets an orange Trail bar even when the number looks good.
+  - `!` (mild) or `!!` (clear) after the value repeats the rating, so colour is not the only sign.
+  - **The thin light line under each bar is the best frame** on the same scale. While the best frame itself is on screen, both are the same length.
+  - Scale: from the worst to the best value in the folder, leaving out extreme frames so one bad frame does not squash the rest. Keep the scale fixed while stepping. The scale limits in the design are sample values, and so are the limits for Out of frame, Worth and Stars, which have no Why word of their own.
 - *Against the folder.* One line per measure with a mark for every frame in the list. Right is always better, so size and trail are flipped. Cyan is this frame, green is the best frame. With thousands of frames, group the marks.
-- *Framing.* The cyan box is the shared area and the dashed box is this frame.
-- *One star, close up.* The same star cut from this frame and from the best frame, at the same zoom and brightness. Pick a bright star near the centre that is not burnt out. The two stars in the design are drawn from the size and trail values. The app should show real pixels.
 
-**Right column, the folder and actions:** a bar for every frame in list order (height is quality, a pink mark means ticked, click to jump), frames to keep, frames marked, exposure time kept, then the actions with their keys.
+**Right column, the folder and actions:** a bar for every frame in list order (height is quality, a pink mark means ticked, click to jump), frames to keep, frames marked, exposure time kept, then the actions with their keys, then *Framing*: the cyan box is the shared area and the dashed box is this frame.
 
 - "Kept" is the exposure time of the frames not marked, from the file headers. Above an hour, write it as `2h 14m`.
 - With more frames than fit as bars, group them and show the worst quality in each group.
