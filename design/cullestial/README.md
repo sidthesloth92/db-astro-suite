@@ -34,6 +34,7 @@ Live, clickable version (private to DB): https://claude.ai/artifact/Vu8UgPBtkYH6
 | `12-shortcuts` | The shortcuts window | Added after the briefs |
 | `13-auto-mark-menu` | The Auto-mark menu, nothing ticked | Added after the briefs |
 | `14-main-1288x702`, `15-full-screen-1288x702` | The same screens in the window size DB uses | Check against these too |
+| `16-play-speed-menu` | The play speed menu open | Added after the briefs |
 
 **Not designed yet:** Start, Measuring, a frame that cannot be read, and the narrow window. Do not invent these. Keep what the app has and only apply the suite styles.
 
@@ -50,17 +51,18 @@ DB finds the current app too busy. This is the main goal of the redesign.
 
 Design for a window of 1288 x 702 first, then 1440 x 900. The screen must work without page scrolling from 1180 x 640 up.
 
-- **Header, 48 px:** name and version on the left, the folder and Rescan in the exact centre of the window, Shortcuts on the right. The centre stays put whatever the length of the folder name. The two tooltips open sideways inside the header, so they do not cover the picture. Shortcuts is quiet grey text with no border, icon or key box, so it blends in. The GitHub link is gone, at DB's request.
+- **Header, 44 px:** name and version on the left, the folder and Rescan in the exact centre of the window, Shortcuts on the right. The centre stays put whatever the length of the folder name. The two tooltips open sideways inside the header, so they do not cover the picture. Shortcuts is quiet grey text with no border, icon or key box, so it blends in. The GitHub link is gone, at DB's request.
 - **Folder field:** a folder icon, the folder name and a pencil. A click anywhere on it opens the folder picker. The tooltip says "Choose another folder". Cut names longer than 300 px and show them in full on hover.
 - The browser only gives the app the name of the picked folder, never the full path on the disk. Show the name. For a picked folder with subfolders in use, "NGC 1893 / Lights" is fine.
 - **Rescan** is an icon beside it. The tooltip says "Rescan for new files". Turn the icon while it works, and stand still under reduced motion.
 - **Measure again has no button any more**, because DB asked for only these two. Do not remove the function from the code until DB confirms.
 - The permission message now says "click the folder name at the top" in place of "with Other folder".
-- **Picture pane:** the picture, a 44 px column of icons on its right, and two rows of 36 px below. No row above the picture.
-- Pane width is `min(100vh - 76px, 100% - 610px)`, so a square frame fills the height. **Do not add rows above or below the picture.** Picture size is a direct request from DB.
-- **Wider frames** (3:2, 4:3) leave free space in the pane. Keep the two rows directly under the picture and let the spare space fall below them.
-- **First row under the picture:** position, file name, tag, Set as best, details.
-- **Second row under the picture:** stack area, the advice and its button. This replaces the advice row above the list. The cyan and green squares are the legend for the drawing.
+- **Picture pane,** top to bottom: icon bar 38 px, the picture, file row 30 px, key bar 28 px. Things used often are above the picture, things used rarely are below. That order is a direct request from DB.
+- Pane width is `max(680px, min(100vh - 140px, 100% - 610px))`, so a square frame fills the height and the icon bar always fits. **Do not add more rows above or below the picture.** Picture size is a direct request from DB.
+- In a small window the pane is wider than a square picture. Centre the picture and leave the sides black.
+- **Wider frames** (3:2, 4:3) leave free space above and below. Keep the picture centred between the bars.
+- **File row:** position, file name, zoom percentage, tag, Set as best, details.
+- **Key bar:** the main keys, always visible. When the pane is narrow, drop `drag` first (under 810 px), then `wheel` (under 735 px).
 - **Divider,** 7 px.
 - **Right pane:** one row of 46 px with the tabs and Auto-mark, then the list, then a footer of 56 px with Move.
 - List rows are 26 px, header 30 px. That gives 27 rows at 1440 x 900 and 20 at 1288 x 702.
@@ -75,7 +77,7 @@ Design for a window of 1288 x 702 first, then 1440 x 900. The screen must work w
 
 ## Decisions that are easy to miss
 
-- **Key hints are gone from the screen.** Shortcuts in the header and the `?` key show the full list, and each icon's tooltip shows its own key. This replaces the hint line under the picture in the briefs.
+- **The key bar shows only the main keys.** Shortcuts in the header and the `?` key show the full list, and each icon's tooltip shows its own key.
 - **Details opens in the right pane, under the list.** It never touches the picture. At 1440 x 900 twelve rows of the list stay visible, at 1288 x 702 about four.
 - **Only one of Details and About the levels is open at a time.** Opening one closes the other, so the list keeps a usable height.
 - **Every Details line is a fixed 27 px with room for the star value**, even when it is empty. Nothing moves while stepping or holding B.
@@ -85,21 +87,22 @@ Design for a window of 1288 x 702 first, then 1440 x 900. The screen must work w
 - **Three row states use three different signals**, so one row can have all of them: selected is a cyan outline, ticked is a pink box and pink row, best is a star and a green `#` cell (plus a faint green row when it is not ticked).
 - **Why is cut to one line**, with the full text on hover. Details always has room for the full text.
 - Stars, Worth and File are the last columns. They need a sideways scroll in smaller windows, or a drag of the divider. The file name of the selected frame is always under the picture.
-- Under the picture, the start of the file name is what gets cut, never the date and number.
+- Under the picture, cut the file name at the start, never at the end, so the date and number always show.
 - Labels say what a button will do next: Show / Hide details. For icon buttons the tooltip says it.
 - Details is disabled in Side by side, because the pane it lives in is hidden.
 - Deleting for good is red, outlined, and asks in the pane. Put back is the main action on that tab.
 
-## Icon column
+## Icon bar
 
-Top to bottom: Play, play speed, zoom with the percentage under it, Side by side, stack markers, and Full screen at the bottom. Buttons are 34 x 32 px. This replaces the toolbar above the picture.
+One row above the picture. Left to right: Play, play speed, zoom, Side by side, stack markers, a thin line, the stack advice, and Full screen at the far right. Buttons are 32 x 30 px with no border.
 
-- Play speed opens a small menu: Slow, Medium, Fast. Medium is the default. After a choice, give the focus back to the list so the shortcuts keep working.
+- **Stack advice:** "Stack 90.1%. Remove this and 5 more for 7.2% more", then "Mark these 6". It is shorter than in the briefs so that everything fits on one row. The full sentence, with the green band, is in the tooltip. If the row is too narrow, cut the sentence, never the button.
+- During play and on the Rejected tab only the stack size shows. The space of the rest stays.
+- Play speed opens a small menu inside the row: Slow, Medium, Fast. The current one is marked. Medium is the default. After a choice, give the focus back to the list so the shortcuts keep working.
 - Zoom switches between Fit and 100%. The wheel gives the steps in between.
 - Every icon has a tooltip and the same `aria-label`: what it will do next, then its key. Example: "Hide stack markers, M".
 - The icon itself changes shape with the state, so colour is never the only sign.
-- Tooltips and the speed menu open to the right, over the list, so they do not cover the picture. In Side by side there is no list, so they open to the left.
-- `libs/ui` has `icon-rail` and `icon-rail-item`. Use them if they can be made this narrow without the short text codes.
+- Tooltips open upwards, over the header, so they do not cover the picture.
 
 ## Full screen
 
@@ -108,7 +111,7 @@ Top to bottom: Play, play speed, zoom with the percentage under it, Side by side
 - The picture gets the full height and nothing covers it. Square frames leave free space at the sides, and the info goes there, in two columns of at least 270 px.
 - **Wider frames** (3:2, 4:3) need a smaller picture to keep both columns. `I` hides them and gives the picture everything.
 - `I` hides and shows the info. With it hidden and the picture at Fit, a small reminder of the keys sits in the free space at the bottom left. It disappears when zoomed, or when there is no free space.
-- Side by side works here too. The icon column and the rows under the picture come back, and only the header stays hidden.
+- Side by side works here too. The icon bar and the rows under the picture come back, and only the header stays hidden.
 
 **Left column, about this frame:** position, quality, full Why text and time. Then:
 

@@ -55,8 +55,13 @@ table.t{width:100%;min-width:640px;table-layout:fixed;border-collapse:separate;b
 .ib:hover::after,.ib:focus-visible::after,.ib.show::after{opacity:1}
 .app .folder{width:auto;max-width:300px;height:32px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:#11151f;color:#e0e0e0;font:500 13.5px/1.2 var(--db-font-ui);white-space:nowrap;cursor:pointer}
 .app .folder:hover{border-color:#00e5ff;background:rgba(0,229,255,.08)}.app .folder:hover span{color:#00e5ff!important}
-.tools{width:44px;flex:none;box-sizing:border-box;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:6px;background:#0b0e16}
-.tools .ib{width:34px;height:32px;border-color:transparent}
+.tools{height:38px;flex:none;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:3px;background:#0b0e16;white-space:nowrap}
+.tools .ib{width:32px;height:30px;border-color:transparent}
+.menu.row{display:flex;gap:2px;padding:3px}.menu.row .mi{width:auto;padding:5px 10px;font-size:12.5px}
+.mi.now{color:#ff2d95;background:rgba(255,45,149,.12)}
+.keybar{height:28px;flex:none;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:14px;overflow:hidden;border-top:1px solid rgba(255,255,255,.06);font-size:12px;line-height:1;color:#8b92a6;white-space:nowrap}
+.keybar>span{display:flex;align-items:center;gap:5px;flex:none}.keybar .kbd{padding:2px 5px;color:#a3a9ba;border-color:rgba(255,255,255,.1)}
+.pane{container-type:inline-size}@container (max-width:735px){.keybar .wide{display:none}}@container (max-width:810px){.keybar .wider{display:none}}
 .ib.rt::after{bottom:auto;right:auto;left:calc(100% + 8px);top:50%;transform:translateY(-50%)}
 .ib.lf::after{bottom:auto;left:auto;right:calc(100% + 8px);top:50%;transform:translateY(-50%)}
 .inside .ib.rt::after{left:auto;right:calc(100% + 8px)}
@@ -84,7 +89,8 @@ table.t{width:100%;min-width:640px;table-layout:fixed;border-collapse:separate;b
 <div class="app" tabindex="-1" style="width: 100%; min-width: 1180px; height: 100vh; min-height: 640px; box-sizing: border-box; display: flex; flex-direction: column; position: relative; overflow: hidden; background: #05060a; color: #e0e0e0; font-family: Outfit,system-ui,sans-serif">
 
 <main style="flex: 1 1 0; min-height: 0; display: flex">
-<section aria-label="Picture" style="width: 100%; flex: none; display: flex; flex-direction: column; background: #0b0e16">
+<section class="pane" aria-label="Picture" style="width: 100%; flex: none; display: flex; flex-direction: column; background: #0b0e16">
+
 <div style="flex: 1 1 0; min-height: 0; position: relative; display: flex"><div style="flex: 1 1 0; width: auto; min-width: 0; position: relative; display: flex; flex-direction: column">
 <div style="flex: 1 1 0; min-height: 0; display: flex; gap: 4px; background: #05060a"><div style="flex: 1 1 0; min-width: 0; container-type: size; position: relative; overflow: hidden; display: grid; place-items: center; background: #000">
 <div style="position: relative; overflow: hidden; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); transform: translate(0px,0px) scale(2.2)">
