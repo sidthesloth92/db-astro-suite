@@ -32,59 +32,87 @@ Live, clickable version (private to DB): https://claude.ai/artifact/Vu8UgPBtkYH6
 | `10-full-screen` | Full screen with the info columns | Added after the briefs |
 | `11-full-screen-picture-only` | Full screen, info hidden, zoomed in | Added after the briefs |
 | `12-shortcuts` | The shortcuts window | Added after the briefs |
+| `13-auto-mark-menu` | The Auto-mark menu, nothing ticked | Added after the briefs |
+| `14-main-1288x702`, `15-full-screen-1288x702` | The same screens in the window size DB uses | Check against these too |
 
 **Not designed yet:** Start, Measuring, a frame that cannot be read, and the narrow window. Do not invent these. Keep what the app has and only apply the suite styles.
 
-## Layout, at 1440 x 900
+## Keep it calm
 
-- Header 48 px, full width: name, version, tagline, folder name and folder buttons, four key hints, shortcuts button, GitHub.
-- Picture pane: toolbar 40, picture, one row of 40 below. The picture is as large as it can be: pane width is `min(100vh - 128px, 100% - 676px)`. **Do not add rows above or below the picture.** Picture size is a direct request from DB.
-- Divider 7 px.
-- Right pane, top to bottom: tabs 44, Auto-mark 46, stack advice 60, list, footer 60 with Move.
-- List rows are 26 px, header 30 px. At least 20 rows show with everything closed.
+DB finds the current app too busy. This is the main goal of the redesign.
+
+- One strong button per screen: Move. Everything else is quiet text or an icon without a border until hovered.
+- Do not add rows. A new control goes into a menu that is already there.
+- "Sub-frame culling" is gone from the header.
+- Show a control only when it can be used. "Compare within" appears only when the folder mixes filters or settings, beside Auto-mark. "Clear marks" appears only when something is ticked.
+
+## Layout
+
+Design for a window of 1288 x 702 first, then 1440 x 900. The screen must work without page scrolling from 1180 x 640 up.
+
+- **Header, 48 px:** name and version on the left. Folder menu, Shortcuts and GitHub on the right.
+- **Folder menu** (the folder name): Rescan, Measure again, Other folder.
+- **Picture pane:** the picture, a 44 px column of icons on its right, and two rows of 36 px below. No row above the picture.
+- Pane width is `min(100vh - 76px, 100% - 610px)`, so a square frame fills the height. **Do not add rows above or below the picture.** Picture size is a direct request from DB.
+- **Wider frames** (3:2, 4:3) leave free space in the pane. Keep the two rows directly under the picture and let the spare space fall below them.
+- **First row under the picture:** position, file name, tag, Set as best, details.
+- **Second row under the picture:** stack area, the advice and its button. This replaces the advice row above the list. The cyan and green squares are the legend for the drawing.
+- **Divider,** 7 px.
+- **Right pane:** one row of 46 px with the tabs and Auto-mark, then the list, then a footer of 56 px with Move.
+- List rows are 26 px, header 30 px. That gives 27 rows at 1440 x 900 and 20 at 1288 x 702.
+
+## Auto-mark menu
+
+- One button beside the tabs opens it. It replaces the row of level buttons.
+- Each level shows its name, its limit, when to use it, and how many frames it would mark. Work out the counts when the menu opens.
+- Choosing a level marks the frames at once and shows the message in the footer.
+- "About the levels" is the last item and opens the full guide above the list.
+- It is not shown on the Rejected tab.
 
 ## Decisions that are easy to miss
 
-- **The header shows only the main keys** (step, reject, best frame, full screen). The full list is in the shortcuts window. This replaces the hint line under the picture in the briefs.
-- **Details opens in the right pane, under the list.** It never touches the picture. Seven rows of the list stay visible.
+- **Key hints are gone from the screen.** Shortcuts in the header and `?` show the full list. This replaces the hint line under the picture in the briefs.
+- **Details opens in the right pane, under the list.** It never touches the picture. At 1440 x 900 twelve rows of the list stay visible, at 1288 x 702 about four.
 - **Only one of Details and About the levels is open at a time.** Opening one closes the other, so the list keeps a usable height.
 - **Every Details line is a fixed 27 px with room for the star value**, even when it is empty. Nothing moves while stepping or holding B.
 - In each Details line, the standard ("sharp up to 1.27") sits under the label and the star value sits under the number, so the two numbers line up.
-- **Fixed widths for buttons and tags that change text:** About the levels, Set as best, Details, and the tag beside the file name.
+- **Fixed widths for buttons and tags that change text:** Set as best, Details, and the tag beside the file name.
 - While B is held, the tag space shows "Best frame" in place of "Marked to reject". The list still shows the tick.
 - **Three row states use three different signals**, so one row can have all of them: selected is a cyan outline, ticked is a pink box and pink row, best is a star and a green `#` cell (plus a faint green row when it is not ticked).
 - **Why is cut to one line**, with the full text on hover. Details always has room for the full text.
-- File is the last column and needs a sideways scroll at 1440 px. The file name of the selected frame is always under the picture.
+- Stars, Worth and File are the last columns. They need a sideways scroll in smaller windows, or a drag of the divider. The file name of the selected frame is always under the picture.
 - Under the picture, the start of the file name is what gets cut, never the date and number.
-- Labels say what a button will do next: Show / Hide details, About the levels / Close the guide. For icon buttons the tooltip says it.
+- Labels say what a button will do next: Show / Hide details. For icon buttons the tooltip says it.
 - Details is disabled in Side by side, because the pane it lives in is hidden.
 - Deleting for good is red, outlined, and asks in the pane. Put back is the main action on that tab.
 
-## Toolbar icons
+## Icon column
 
-Play, stack markers, Side by side and Full screen are icon buttons, 30 x 28 px. This replaces the text buttons in the briefs.
+Top to bottom: Play, play speed, zoom with the percentage under it, Side by side, stack markers, and Full screen at the bottom. Buttons are 34 x 32 px. This replaces the toolbar above the picture.
 
-- Play speed (Slow, Medium, Fast) is one `select` of 92 px beside Play, not three buttons. Medium is the default. After a choice, give the focus back to the picture area so the shortcuts keep working.
+- Play speed opens a small menu: Slow, Medium, Fast. Medium is the default. After a choice, give the focus back to the list so the shortcuts keep working.
+- Zoom switches between Fit and 100%. The wheel gives the steps in between.
 - Every icon has a tooltip and the same `aria-label`: what it will do next, then its key. Example: "Hide stack markers, M".
 - The icon itself changes shape with the state, so colour is never the only sign.
-- Tooltips open upwards, over the header, so they never cover the picture. Show them on hover and on keyboard focus.
+- Tooltips and the speed menu open to the right, over the list, so they do not cover the picture. In Side by side there is no list, so they open to the left.
+- `libs/ui` has `icon-rail` and `icon-rail-item`. Use them if they can be made this narrow without the short text codes.
 
 ## Full screen
 
-- `F` or the toolbar icon opens it. `F` or `Esc` goes back to the normal screen, with the same frame selected, the same ticks and the same place in the list.
+- `F` or the full screen icon opens it. `F` or `Esc` goes back to the normal screen, with the same frame selected, the same ticks and the same place in the list.
 - Also ask the browser for real full screen. If the browser refuses, still fill the window. If the user leaves the browser's full screen, leave this mode too.
 - The picture gets the full height and nothing covers it. Square frames leave free space at the sides, and the info goes there, in two columns of at least 270 px.
 - **Wider frames** (3:2, 4:3) need a smaller picture to keep both columns. `I` hides them and gives the picture everything.
 - `I` hides and shows the info. With it hidden and the picture at Fit, a small reminder of the keys sits in the free space at the bottom left. It disappears when zoomed, or when there is no free space.
-- Side by side works here too. The toolbar and the row under the picture come back, and only the header stays hidden.
+- Side by side works here too. The icon column and the rows under the picture come back, and only the header stays hidden.
 
-**Left column, about this frame:** position, quality, full Why text, time, altitude, meridian. Then:
+**Left column, about this frame:** position, quality, full Why text and time. Then:
 
 - *Against the folder.* One line per measure with a mark for every frame in the list. Right is always better, so size and trail are flipped. Cyan is this frame, green is the best frame. With thousands of frames, group the marks.
 - *Framing.* The cyan box is the shared area and the dashed box is this frame.
 - *One star, close up.* The same star cut from this frame and from the best frame, at the same zoom and brightness. Pick a bright star near the centre that is not burnt out. The two stars in the design are drawn from the size and trail values. The app should show real pixels.
 
-**Right column, the folder and actions:** a bar for every frame in list order (height is quality, a pink mark means ticked, click to jump), frames to keep, frames marked, exposure time kept, stack area, then the actions with their keys.
+**Right column, the folder and actions:** a bar for every frame in list order (height is quality, a pink mark means ticked, click to jump), frames to keep, frames marked, exposure time kept, then the actions with their keys.
 
 - "Kept" is the exposure time of the frames not marked, from the file headers. Above an hour, write it as `2h 14m`.
 - With more frames than fit as bars, group them and show the worst quality in each group.
@@ -92,7 +120,7 @@ Play, stack markers, Side by side and Full screen are icon buttons, 30 x 28 px. 
 
 ## Shortcuts window
 
-- `?` or the keyboard icon opens it. `?`, `Esc`, the close button or a click outside closes it.
+- `?` or Shortcuts in the header opens it. `?`, `Esc`, the close button or a click outside closes it.
 - It is the one thing allowed to cover the picture, because the user asks for it and it closes at once.
 - While it is open, no other shortcut works. Keep the focus inside, and put it back where it was after closing.
 - `Esc` closes this window first. A second `Esc` leaves full screen.
@@ -120,7 +148,7 @@ Play, stack markers, Side by side and Full screen are icon buttons, 30 x 28 px. 
 - Use tokens from `libs/theme`. The pages contain some raw hex values. Match them to a token, for example `#8b92a6` is `--db-color-text-dim`. The few tinted row and message backgrounds have no token yet, so add them to the theme.
 - Best frame rule: highest score, then smallest star size. A frame the user chose wins until they click it again or it leaves the folder.
 - Remember ticks and column widths per the brief. Use `STORAGE_SERVICE_TOKEN`, not `localStorage`. The prototype does not save anything.
-- All numbers, dates and the star picture are sample data. Rows 1 to 6 are from the brief and the rest are made up, including "7.2% more stack area".
+- All numbers, dates and the star picture are sample data. Rows 1 to 6 are from the brief and the rest are made up, including "7.2% more". Use the version, the folder name and the counts from the app.
 - The tick box has no suite part yet. The one drawn here is a proposal.
 
 ## Open question for DB
