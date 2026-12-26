@@ -56,7 +56,7 @@ Design for a window of 1288 x 702 first, then 1440 x 900. The screen must work w
 - **Folder field:** a folder icon, the folder name and a pencil. A click anywhere on it opens the folder picker. The tooltip says "Choose another folder". Cut names longer than 300 px and show them in full on hover.
 - The browser only gives the app the name of the picked folder, never the full path on the disk. Show the name. For a picked folder with subfolders in use, "NGC 1893 / Lights" is fine.
 - **Rescan** is an icon beside it. The tooltip says "Rescan for new files". Turn the icon while it works, and stand still under reduced motion.
-- **Measure again has no button any more**, because DB asked for only these two. Do not remove the function from the code until DB confirms.
+- **Measure again is removed**, confirmed by DB. Take out the button and any code only it uses. Keep the measuring itself, because opening a folder and Rescan still need it. Brief 1 still lists Measure again; this line replaces it.
 - The permission message now says "click the folder name at the top" in place of "with Other folder".
 - **Picture pane,** top to bottom: icon bar 38 px, the picture, file row 30 px, key bar 28 px. Things used often are above the picture, things used rarely are below. That order is a direct request from DB.
 - Pane width is `max(680px, min(100vh - 140px, 100% - 610px))`, so a square frame fills the height and the icon bar always fits. **Do not add more rows above or below the picture.** Picture size is a direct request from DB.
