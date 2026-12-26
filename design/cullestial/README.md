@@ -99,7 +99,8 @@ One row above the picture. Left to right: Play, play speed, zoom, Side by side, 
 - **Stack advice:** "Stack 90.1%. Remove this and 5 more for 7.2% more", then "Mark these 6". It is shorter than in the briefs so that everything fits on one row. The full sentence, with the green band, is in the tooltip. If the row is too narrow, cut the sentence, never the button.
 - During play and on the Rejected tab only the stack size shows. The space of the rest stays.
 - Play speed opens a small menu inside the row: Slow, Medium, Fast. The current one is marked. Medium is the default. After a choice, give the focus back to the list so the shortcuts keep working.
-- Zoom switches between Fit and 100%. The wheel gives the steps in between.
+- The zoom icon switches between full detail (100%) and fit to screen. The wheel gives the steps in between.
+- **`Z` always fits the picture to the screen.** It is not a switch, and it does nothing when the picture already fits. This replaces "Z full detail" in the briefs. Full detail has no key.
 - Every icon has a tooltip and the same `aria-label`: what it will do next, then its key. Example: "Hide stack markers, M".
 - The icon itself changes shape with the state, so colour is never the only sign.
 - Tooltips open upwards, over the header, so they do not cover the picture.
@@ -141,7 +142,7 @@ One row above the picture. Left to right: Play, play speed, zoom, Side by side, 
 | B, held | Show the best frame |
 | S | Side by side |
 | D | Show or hide details (new) |
-| Z | Full detail, again to fit |
+| Z | Fit to screen |
 | F | Full screen (new) |
 | I | In full screen, hide or show the info (new) |
 | M | Hide or show the stack markers (new) |
