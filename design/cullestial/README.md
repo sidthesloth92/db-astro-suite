@@ -33,6 +33,7 @@ Live, clickable version (private to DB): https://claude.ai/artifact/Vu8UgPBtkYH6
 | `11-full-screen-picture-only` | Full screen, info hidden, zoomed in | Added after the briefs |
 | `12-shortcuts` | The shortcuts window | Added after the briefs |
 | `13-auto-mark-menu` | The Auto-mark menu, nothing ticked | Added after the briefs |
+| `17-full-screen-play-speed` | Full screen with the play speed menu open | Added after the briefs |
 | `14-main-1288x702`, `15-full-screen-1288x702` | The same screens in the window size DB uses | Check against these too |
 | `16-play-speed-menu` | The play speed menu open | Added after the briefs |
 
@@ -109,9 +110,19 @@ One row above the picture. Left to right: Play, play speed, zoom, Side by side, 
 
 - `F` or the full screen icon opens it. `F` or `Esc` goes back to the normal screen, with the same frame selected, the same ticks and the same place in the list.
 - Also ask the browser for real full screen. If the browser refuses, still fill the window. If the user leaves the browser's full screen, leave this mode too.
-- The picture gets the full height and nothing covers it. Square frames leave free space at the sides, and the info goes there, in two columns of at least 270 px.
+- The picture gets the full height. Only the stack area drawing and the floating bar (below) sit on it. Square frames leave free space at the sides, and the info goes there, in two columns of at least 270 px.
 - **Wider frames** (3:2, 4:3) need a smaller picture to keep both columns. `I` hides them and gives the picture everything.
-- `I` hides and shows the info. With it hidden and the picture at Fit, a small reminder of the keys sits in the free space at the bottom left. It disappears when zoomed, or when there is no free space.
+- `I` hides and shows the info. With it hidden, the picture gets the whole window.
+
+**Floating bar, for everything that changes how the picture looks.** It sits at the bottom centre of the picture, 18 px from the edge, 44 px high.
+
+- Always: Play, play speed (icon and its name, menu opens upwards), zoom icon with the zoom in percent, Side by side, stack markers. Same icons, tooltips and actions as the icon bar on the normal screen.
+- Only while the info is hidden: position ("3 of 22") and a fixed slot for "Reject" or "Best" on the left, **Show info** and Leave full screen on the right.
+- It fades out after 2.5 seconds without mouse movement or a key press, and comes back on the next one. So pressing `R` always shows the new state for a moment.
+- It does not fade while the mouse is on it, while the speed menu is open, or while it has keyboard focus. Autoplay does not bring it back.
+- It is only for full screen. On the normal screen nothing covers the picture.
+- Hidden while Side by side is on, because the normal icon bar is there then.
+
 - Side by side works here too. The icon bar and the rows under the picture come back, and only the header stays hidden.
 
 **Left column, about this frame:** position, quality, full Why text and time. Then:
@@ -123,7 +134,7 @@ One row above the picture. Left to right: Play, play speed, zoom, Side by side, 
   - Scale: from the worst to the best value in the folder, leaving out extreme frames so one bad frame does not squash the rest. Keep the scale fixed while stepping. The scale limits in the design are sample values, and so are the limits for Out of frame, Worth and Stars, which have no Why word of their own.
 - *Against the folder.* One line per measure with a mark for every frame in the list. Right is always better, so size and trail are flipped. Cyan is this frame, green is the best frame. With thousands of frames, group the marks.
 
-**Right column, the folder and actions:** a bar for every frame in list order (height is quality, a pink mark means ticked, click to jump), frames to keep, frames marked, exposure time kept, then the actions with their keys, then *Framing*: the cyan box is the shared area and the dashed box is this frame.
+**Right column, the folder and actions:** a bar for every frame in list order (height is quality, a pink mark means ticked, click to jump), frames to keep, frames marked, exposure time kept, then the actions for the frame and the screen with their keys (Reject, Set as best, Hide the info, All shortcuts), then *Framing*: the cyan box is the shared area and the dashed box is this frame.
 
 - "Kept" is the exposure time of the frames not marked, from the file headers. Above an hour, write it as `2h 14m`.
 - With more frames than fit as bars, group them and show the worst quality in each group.
@@ -132,7 +143,7 @@ One row above the picture. Left to right: Play, play speed, zoom, Side by side, 
 ## Shortcuts window
 
 - The `?` key or Shortcuts in the header opens it. `?`, `Esc`, the close button or a click outside closes it.
-- It is the one thing allowed to cover the picture, because the user asks for it and it closes at once.
+- It is the one thing allowed to cover the picture on the normal screen, because the user asks for it and it closes at once.
 - While it is open, no other shortcut works. Keep the focus inside, and put it back where it was after closing.
 - `Esc` closes this window first. A second `Esc` leaves full screen.
 - Ignore single-key shortcuts while the user types in a field.
