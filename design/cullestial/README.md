@@ -64,6 +64,7 @@ Live, clickable version (private to DB): https://claude.ai/artifact/Vu8UgPBtkYH6
 
 Play, stack markers, Side by side and Full screen are icon buttons, 30 x 28 px. This replaces the text buttons in the briefs.
 
+- Play speed (Slow, Medium, Fast) is one `select` of 92 px beside Play, not three buttons. Medium is the default. After a choice, give the focus back to the picture area so the shortcuts keep working.
 - Every icon has a tooltip and the same `aria-label`: what it will do next, then its key. Example: "Hide stack markers, M".
 - The icon itself changes shape with the state, so colour is never the only sign.
 - Tooltips open upwards, over the header, so they never cover the picture. Show them on hover and on keyboard focus.
