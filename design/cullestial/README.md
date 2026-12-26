@@ -62,7 +62,7 @@ Design for a window of 1288 x 702 first, then 1440 x 900. The screen must work w
 - Pane width is `max(680px, min(100vh - 140px, 100% - 610px))`, so a square frame fills the height and the icon bar always fits. **Do not add more rows above or below the picture.** Picture size is a direct request from DB.
 - In a small window the pane is wider than a square picture. Centre the picture and leave the sides black.
 - **Wider frames** (3:2, 4:3) leave free space above and below. Keep the picture centred between the bars.
-- **File row:** position, file name, zoom percentage, tag, Set as best, details.
+- **File row:** position, file name, tag, Set as best, details.
 - **Key bar:** the main keys, always visible. When the pane is narrow, drop `drag` first (under 810 px), then `wheel` (under 735 px).
 - **Divider,** 7 px.
 - **Right pane:** one row of 46 px with the tabs and Auto-mark, then the list, then a footer of 56 px with Move.
@@ -95,12 +95,12 @@ Design for a window of 1288 x 702 first, then 1440 x 900. The screen must work w
 
 ## Icon bar
 
-One row above the picture. Left to right: Play, play speed, zoom, Side by side, stack markers, a thin line, the stack advice, and Full screen at the far right. Buttons are 32 x 30 px with no border.
+One row above the picture. Left to right: Play, play speed, zoom with the zoom in percent beside it, Side by side, stack markers, a thin line, the stack advice, and Full screen at the far right. Buttons are 32 x 30 px with no border.
 
 - **Stack advice:** "Stack 90.1%. Remove this and 5 more for 7.2% more", then "Mark these 6". It is shorter than in the briefs so that everything fits on one row. The full sentence, with the green band, is in the tooltip. If the row is too narrow, cut the sentence, never the button.
 - During play and on the Rejected tab only the stack size shows. The space of the rest stays.
 - Play speed opens a small menu inside the row: Slow, Medium, Fast. The current one is marked. Medium is the default. After a choice, give the focus back to the list so the shortcuts keep working.
-- The zoom icon switches between full detail (100%) and fit to screen. The wheel gives the steps in between.
+- The zoom icon switches between full detail (100%) and fit to screen. The wheel gives the steps in between. The percent has a fixed width, so nothing moves while zooming.
 - **`Z` always fits the picture to the screen.** It is not a switch, and it does nothing when the picture already fits. This replaces "Z full detail" in the briefs. Full detail has no key.
 - Every icon has a tooltip and the same `aria-label`: what it will do next, then its key. Example: "Hide stack markers, M".
 - The icon itself changes shape with the state, so colour is never the only sign.
