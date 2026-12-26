@@ -10,7 +10,7 @@ Live, clickable version (private to DB): https://claude.ai/artifact/Vu8UgPBtkYH6
 
 | Path | Use it for |
 | --- | --- |
-| `briefs/brief-1.md`, `briefs/brief-2.md` | What the app must do. Part 2 adds to part 1 and wins where they differ. |
+| `briefs/brief-1.md`, `briefs/brief-2.md` | What the app must do. Part 2 adds to part 1 and wins where they differ. Changes DB asked for after the briefs are in this README, and win over both. |
 | `screens/*.jpg` | How each state must look, at 1440 x 900 (saved at 2x). |
 | `screens/*.html` | The same states as plain pages. Read exact sizes, spacing and markup here. Open them from inside the repo so the fonts load. |
 | `source/Main.dc.html` | The working prototype, with the state logic in its script. The other files there only open it in one state. |
@@ -29,33 +29,88 @@ Live, clickable version (private to DB): https://claude.ai/artifact/Vu8UgPBtkYH6
 | `07-long-why` | Long Why texts, full text on hover | 7 |
 | `08-permission-message` | Permission message | 8 |
 | `09-rejected-delete` | Rejected tab, delete asks first | Brief 1, screen 6 |
+| `10-full-screen` | Full screen with the info columns | Added after the briefs |
+| `11-full-screen-picture-only` | Full screen, info hidden, zoomed in | Added after the briefs |
+| `12-shortcuts` | The shortcuts window | Added after the briefs |
 
 **Not designed yet:** Start, Measuring, a frame that cannot be read, and the narrow window. Do not invent these. Keep what the app has and only apply the suite styles.
 
 ## Layout, at 1440 x 900
 
-- Header 48 px, full width: name, version, tagline, keyboard hints, GitHub.
+- Header 48 px, full width: name, version, tagline, folder name and folder buttons, four key hints, shortcuts button, GitHub.
 - Picture pane: toolbar 40, picture, one row of 40 below. The picture is as large as it can be: pane width is `min(100vh - 128px, 100% - 676px)`. **Do not add rows above or below the picture.** Picture size is a direct request from DB.
 - Divider 7 px.
-- Right pane, top to bottom: folder 44, tabs 44, Auto-mark 46, stack advice 60, list, footer 60 with Move.
+- Right pane, top to bottom: tabs 44, Auto-mark 46, stack advice 60, list, footer 60 with Move.
 - List rows are 26 px, header 30 px. At least 20 rows show with everything closed.
 
 ## Decisions that are easy to miss
 
-- **Keyboard hints are in the header**, not under the picture as the brief says. This gives the picture the height.
-- **Details opens in the right pane, under the list.** It never touches the picture. Six rows of the list stay visible.
+- **The header shows only the main keys** (step, reject, best frame, full screen). The full list is in the shortcuts window. This replaces the hint line under the picture in the briefs.
+- **Details opens in the right pane, under the list.** It never touches the picture. Seven rows of the list stay visible.
 - **Only one of Details and About the levels is open at a time.** Opening one closes the other, so the list keeps a usable height.
 - **Every Details line is a fixed 27 px with room for the star value**, even when it is empty. Nothing moves while stepping or holding B.
 - In each Details line, the standard ("sharp up to 1.27") sits under the label and the star value sits under the number, so the two numbers line up.
-- **Fixed widths for buttons and tags that change text:** Play, Side by side, stack markers, About the levels, Set as best, Details, and the tag beside the file name.
+- **Fixed widths for buttons and tags that change text:** About the levels, Set as best, Details, and the tag beside the file name.
 - While B is held, the tag space shows "Best frame" in place of "Marked to reject". The list still shows the tick.
 - **Three row states use three different signals**, so one row can have all of them: selected is a cyan outline, ticked is a pink box and pink row, best is a star and a green `#` cell (plus a faint green row when it is not ticked).
 - **Why is cut to one line**, with the full text on hover. Details always has room for the full text.
 - File is the last column and needs a sideways scroll at 1440 px. The file name of the selected frame is always under the picture.
 - Under the picture, the start of the file name is what gets cut, never the date and number.
-- Labels say what a button will do next: Hide / Show stack markers, Show / Hide details, Side by side / Back to list, About the levels / Close the guide.
+- Labels say what a button will do next: Show / Hide details, About the levels / Close the guide. For icon buttons the tooltip says it.
 - Details is disabled in Side by side, because the pane it lives in is hidden.
 - Deleting for good is red, outlined, and asks in the pane. Put back is the main action on that tab.
+
+## Toolbar icons
+
+Play, stack markers, Side by side and Full screen are icon buttons, 30 x 28 px. This replaces the text buttons in the briefs.
+
+- Every icon has a tooltip and the same `aria-label`: what it will do next, then its key. Example: "Hide stack markers, M".
+- The icon itself changes shape with the state, so colour is never the only sign.
+- Tooltips open upwards, over the header, so they never cover the picture. Show them on hover and on keyboard focus.
+
+## Full screen
+
+- `F` or the toolbar icon opens it. `F` or `Esc` goes back to the normal screen, with the same frame selected, the same ticks and the same place in the list.
+- Also ask the browser for real full screen. If the browser refuses, still fill the window. If the user leaves the browser's full screen, leave this mode too.
+- The picture gets the full height and nothing covers it. Square frames leave free space at the sides, and the info goes there, in two columns of at least 270 px.
+- **Wider frames** (3:2, 4:3) need a smaller picture to keep both columns. `I` hides them and gives the picture everything.
+- `I` hides and shows the info. With it hidden and the picture at Fit, a small reminder of the keys sits in the free space at the bottom left. It disappears when zoomed, or when there is no free space.
+- Side by side works here too. The toolbar and the row under the picture come back, and only the header stays hidden.
+
+**Left column, about this frame:** position, quality, full Why text, time, altitude, meridian. Then:
+
+- *Against the folder.* One line per measure with a mark for every frame in the list. Right is always better, so size and trail are flipped. Cyan is this frame, green is the best frame. With thousands of frames, group the marks.
+- *Framing.* The cyan box is the shared area and the dashed box is this frame.
+- *One star, close up.* The same star cut from this frame and from the best frame, at the same zoom and brightness. Pick a bright star near the centre that is not burnt out. The two stars in the design are drawn from the size and trail values. The app should show real pixels.
+
+**Right column, the folder and actions:** a bar for every frame in list order (height is quality, a pink mark means ticked, click to jump), frames to keep, frames marked, exposure time kept, stack area, then the actions with their keys.
+
+- "Kept" is the exposure time of the frames not marked, from the file headers. Above an hour, write it as `2h 14m`.
+- With more frames than fit as bars, group them and show the worst quality in each group.
+- Moving files is not offered here. Marks are reviewed and moved on the normal screen.
+
+## Shortcuts window
+
+- `?` or the keyboard icon opens it. `?`, `Esc`, the close button or a click outside closes it.
+- It is the one thing allowed to cover the picture, because the user asks for it and it closes at once.
+- While it is open, no other shortcut works. Keep the focus inside, and put it back where it was after closing.
+- `Esc` closes this window first. A second `Esc` leaves full screen.
+- Ignore single-key shortcuts while the user types in a field.
+
+| Key | Does |
+| --- | --- |
+| Up, Down | Previous or next frame |
+| Space | Play or pause |
+| R | Reject, again to undo |
+| B, held | Show the best frame |
+| S | Side by side |
+| D | Show or hide details (new) |
+| Z | Full detail, again to fit |
+| F | Full screen (new) |
+| I | In full screen, hide or show the info (new) |
+| M | Hide or show the stack markers (new) |
+| ? | Shortcuts (new) |
+| Esc | Close the window, or leave full screen (new) |
 
 ## Building it in this repo
 

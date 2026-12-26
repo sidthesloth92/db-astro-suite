@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Full screen, info hidden, zoomed</title>
+<link rel="stylesheet" href="../assets/ds/tokens.css">
+<link rel="stylesheet" href="../assets/ds/components/bundle.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Orbitron:wght@700&family=Outfit:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+.app{--font-ui:Outfit,system-ui,sans-serif;--font-mono-code:Fira Code,ui-monospace,monospace;--db-font-ui:Outfit,system-ui,sans-serif;--db-font-mono-code:Fira Code,ui-monospace,monospace;--db-font-wordmark:Orbitron,sans-serif;color-scheme:dark}
+.app .dba-text-button{white-space:nowrap;flex:none}
+.app .dba-text-button small{font:400 11.5px/1 var(--db-font-ui);letter-spacing:0;text-transform:none;opacity:.85}
+.app .dba-segmented{flex:none}
+.app .dba-header__title{font-size:20px}
+a{color:#8b92a6}a:hover{color:#00e5ff}
+.app button:focus-visible,.app a:focus-visible,.app input:focus-visible,.app select:focus-visible,.list:focus-visible{outline:2px solid #00e5ff;outline-offset:2px}
+.list:focus-visible{outline-offset:-2px}
+table.t{width:100%;min-width:640px;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.t th{position:sticky;top:0;z-index:2;height:30px;padding:0;background:#11151f;border-bottom:1px solid rgba(255,255,255,.1);border-right:1px solid rgba(255,255,255,.06);text-align:left}
+.t th button{width:100%;height:30px;padding:0 6px;border:0;background:none;color:#8b92a6;font:500 11.5px/1 Outfit,system-ui,sans-serif;text-align:inherit;cursor:pointer;white-space:nowrap;overflow:hidden}
+.t th button:hover,.t th.on button{color:#e0e0e0}.t th.k button{color:#e0e0e0;font-weight:600}
+.t .n{text-align:right}
+.t td{height:26px;box-sizing:border-box;padding:0 6px;border-bottom:1px solid rgba(255,255,255,.035);font:400 11.5px/1 Fira Code,ui-monospace,monospace;color:#8b92a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+.t td.why{font:500 13px/1 Outfit,system-ui,sans-serif;color:#e0e0e0}
+.t tr:hover td{background:#11151f}
+.t tr.tick td{background:rgba(255,45,149,.09)}
+.t tr.sel td{background:#13202b;color:#c3c8d4;box-shadow:inset 0 1px #00e5ff,inset 0 -1px #00e5ff}
+.t tr.sel td:first-child{box-shadow:inset 0 1px #00e5ff,inset 0 -1px #00e5ff,inset 3px 0 #00e5ff}
+.t tr.tick.sel td{background:#2b1b30}
+.t td.off{color:#e0e0e0}
+.ck{appearance:none;-webkit-appearance:none;position:relative;width:15px;height:15px;margin:0;display:block;border:1px solid #5a6175;border-radius:4px;background:#05060a;cursor:pointer}
+.ck:hover{border-color:#00e5ff}.ck:checked{background:#ff2d95;border-color:#ff2d95}
+.ck:checked::after{content:'';position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #e0e0e0;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.kbd{display:inline-block;padding:2px 5px;border:1px solid rgba(255,255,255,.14);border-radius:4px;font:500 11px/1 Fira Code,ui-monospace,monospace;color:#e0e0e0}
+.app:focus{outline:none}
+.app .tight{letter-spacing:.045em;padding:6px 9px}
+.list::-webkit-scrollbar{width:4px;height:4px}.list::-webkit-scrollbar-thumb:horizontal{background:#3a4052}.list::-webkit-scrollbar-corner{background:transparent}
+.t th{position:sticky}.t th button,.t td{padding-left:5px;padding-right:5px}
+.rz{position:absolute;right:0;top:0;width:7px;height:30px;cursor:col-resize;touch-action:none}.rz:hover{background:rgba(0,229,255,.35)}
+.t td.num{text-align:right;color:#8b92a6}.t td.num b{color:#5ae08a;font-weight:400;margin-right:3px}
+.t tr.best td{background:rgba(90,224,138,.07)}
+.t tr.best.tick td{background:rgba(255,45,149,.09)}.t tr.best.sel td{background:#14252a}.t tr.best.tick.sel td{background:#2b1b30}
+.t tr.best td.num{background:rgba(90,224,138,.17);color:#e0e0e0}
+.t td.why{font-size:12.5px;font-weight:400}
+.gh{margin:0;height:20px;font:500 10.5px/20px var(--db-font-mono-code);letter-spacing:.12em;text-transform:uppercase;color:#8b92a6}
+.dr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;height:27px;align-content:start;white-space:nowrap;font:400 12px/14px var(--db-font-ui);color:#c3c8d4}
+.dr b{font:500 12px/14px var(--db-font-mono-code);color:#e0e0e0;text-align:right}.dr small{font-size:11px;line-height:12px;color:#8b92a6}
+.dr i,.sv{font:400 11px/12px var(--db-font-mono-code);text-align:right}
+.lv p{margin:0;font-size:12px;line-height:1.35;color:#8b92a6}.lv p.use{font-size:12.5px;font-weight:600;color:#e0e0e0}
+.app .del{color:#ff4d5e;border-color:rgba(255,77,94,.5)}.app .del:hover:not(:disabled){background:rgba(255,77,94,.12);color:#ff4d5e;border-color:#ff4d5e}
+.app .ib{width:30px;height:28px;flex:none;position:relative}
+.app .ib:hover:not(:disabled){transform:none}
+.ib::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 7px);right:0;z-index:9;padding:6px 9px;border-radius:6px;border:1px solid rgba(255,255,255,.1);background:#171c28;color:#e0e0e0;font:400 12px/1.2 var(--db-font-ui);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
+.ib:hover::after,.ib:focus-visible::after,.ib.show::after{opacity:1}
+.ib.dn::after{bottom:auto;top:calc(100% + 7px)}.ib.tl::after{right:auto;left:0}
+.rail{flex:1 1 0;min-width:270px;box-sizing:border-box;display:flex;justify-content:center;background:#05060a;overflow:hidden}
+.rail>div{width:100%;max-width:300px;height:100%;min-height:900px;box-sizing:border-box;padding:16px;display:flex;flex-direction:column;gap:14px}
+.rail h2{margin:0;font:500 10.5px/1.2 var(--db-font-mono-code);letter-spacing:.12em;text-transform:uppercase;color:#8b92a6}
+.act{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:none;color:#c3c8d4;font:400 13px/1 var(--db-font-ui);text-align:left;cursor:pointer;white-space:nowrap}
+.act:hover:not(:disabled){background:rgba(0,229,255,.1);color:#00e5ff}.act:disabled{opacity:.45;cursor:not-allowed}.act .kbd{margin-left:auto}
+.act.rej{border-color:rgba(255,45,149,.55);background:rgba(255,45,149,.12);color:#e0e0e0;font-weight:500}.act.rej:hover:not(:disabled){background:rgba(255,45,149,.22);color:#fff}
+.nb{flex:1 1 0;min-width:0;height:62px;padding:0;border:0;background:none;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer}.nb:hover{background:rgba(255,255,255,.08)}.nb.sel{background:rgba(0,229,255,.16);box-shadow:0 0 0 1.5px #00e5ff}
+.sc{display:flex;align-items:center;gap:10px;min-height:28px;font-size:13px;line-height:1.3;color:#c3c8d4}.sc>span:first-child{width:104px;flex:none;display:flex;gap:4px;justify-content:flex-end}
+.app .delgo{background:#ff4d5e;color:#05060a;border-color:#ff4d5e}
+</style>
+</head>
+<body>
+<div class="app" tabindex="-1" style="width: 100%; min-width: 1240px; height: 100vh; min-height: 900px; box-sizing: border-box; display: flex; flex-direction: column; position: relative; overflow: hidden; background: #05060a; color: #e0e0e0; font-family: Outfit,system-ui,sans-serif">
+
+<main style="flex: 1 1 0; min-height: 0; display: flex">
+<section aria-label="Picture" style="width: 100%; flex: none; display: flex; flex-direction: column; background: #0b0e16">
+
+<div style="flex: 1 1 0; min-height: 0; position: relative; display: flex"><div style="flex: 1 1 0; width: auto; min-width: 0; position: relative; display: flex; flex-direction: column">
+<div style="flex: 1 1 0; min-height: 0; display: flex; gap: 4px; background: #05060a"><div style="flex: 1 1 0; min-width: 0; container-type: size; position: relative; overflow: hidden; display: grid; place-items: center; background: #000">
+<div style="position: relative; overflow: hidden; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); transform: translate(0px,0px) scale(2.2)">
+<img src="../assets/frame.jpg" alt="The frame on screen: a star cluster in faint red nebula" draggable="false" style="position: absolute; left: -14%; top: -14%; width: 128%; height: 128%; max-width: none; transform: translateY(-6.16%); filter: brightness(0.97) blur(0.31px)">
+
+</div></div></div></div></div>
+
+</section>
+
+</main>
+
+</div>
+</body>
+</html>
