@@ -1,0 +1,96 @@
+/* DB Astro Suite Design System — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --db-color-surface-bg: #05060a;
+  --db-color-surface: #0b0e16;
+  --db-color-surface-raised: #11151f;
+  --db-color-surface-hi: #171c28;
+  --db-color-neon-pink: #ff2d95;
+  --db-color-neon-blue: #0066ff;
+  --db-color-cyan: #00e5ff;
+  --db-color-cyan-soft: rgba(0, 229, 255, 0.1);
+  --db-color-orange: #ff6b3d;
+  --db-color-green: #5ae08a;
+  --db-color-green-soft: rgba(90, 224, 138, 0.12);
+  --db-color-red: #ff4d5e;
+  --db-color-red-soft: rgba(255, 77, 94, 0.12);
+  --db-color-pink-soft: rgba(255, 45, 149, 0.12);
+  --db-color-pink-dim: rgba(255, 45, 149, 0.45);
+  --db-color-text-primary: #e0e0e0;
+  --db-color-text-dim: #8b92a6;
+  --db-color-text-faint: #5a6175;
+  --db-color-text-link: #7aa7d9;
+  --db-color-text-error: #ff6b6b;
+  --db-color-border: rgba(255, 255, 255, 0.06);
+  --db-color-border-strong: rgba(255, 255, 255, 0.1);
+  --db-color-border-active: rgba(255, 45, 149, 0.55);
+  --db-glass-bg: rgba(10, 15, 25, 0.85);
+  --db-glass-border: rgba(255, 45, 149, 0.2);
+  --db-color-sheet-bg: rgba(11, 14, 22, 0.72);
+  --db-color-sheet-header-bg: rgba(11, 14, 22, 0.55);
+  --db-color-scrim: rgba(0, 0, 0, 0.45);
+  --db-color-switch-knob: #ffffff;
+  --db-color-filter-default: #ff00ff;
+  --db-color-avatar-warm: #ffc36b;
+  --db-color-avatar-deep: #6b1a48;
+  --db-color-space-black: var(--db-color-surface-bg);
+  --db-color-accent-pink: var(--db-color-filter-default);
+  --db-color-text-muted: var(--db-color-text-dim);
+  --db-cli-heading: #ff2d95;
+  --db-cli-value: #ff7ab8;
+  --db-cli-brand-deep: #b31e69;
+  --db-cli-ok: #5ae08a;
+  --db-cli-warn: #ff6b3d;
+  --db-cli-fail: #ff4d5e;
+  --db-cli-dim: #8b92a6;
+  --db-cli-muted: #5a6175;
+  --db-cli-trough: #171c28;
+  --db-shadow-neon: 0 0 10px rgba(255, 45, 149, 0.2), inset 0 0 5px rgba(255, 45, 149, 0.1);
+  --db-shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.8);
+  --db-shadow-sheet: 0 -8px 30px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.3);
+  --db-shadow-stage: 0 0 50px rgba(0, 0, 0, 0.5);
+}
+:root {
+  --db-spacing-xs: 0.25rem;
+  --db-spacing-sm: 0.5rem;
+  --db-spacing-md: 1rem;
+  --db-spacing-lg: 1.5rem;
+  --db-spacing-xl: 2rem;
+  --db-form-spacing: 1rem;
+  --db-form-label-spacing: 0.25rem;
+  --db-form-input-padding: 0.5rem;
+  --db-radius-sm: 0.25rem;
+  --db-radius-md: 0.5rem;
+  --db-radius-lg: 0.75rem;
+  --db-radius-card: 0px;
+  --db-form-control-height: 2rem;
+  --db-form-font-size: 0.75rem;
+  --db-form-label-font-size: 0.625rem;
+  --db-bp-mobile: 768px;
+  --db-glass-blur: blur(12px);
+  --db-color-star: 255, 255, 255;
+  --font-ui: "Outfit", -apple-system, system-ui, sans-serif;
+  --font-display-major: "Outfit", -apple-system, system-ui, sans-serif;
+  --font-mono-code: "Fira Code", ui-monospace, monospace;
+  --font-wordmark: "Orbitron", sans-serif;
+  --font-form-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.wordmark-lg { font-family: var(--font-wordmark); font-size: 32px; line-height: 1; font-weight: 700; letter-spacing: 0.06em; }
+.wordmark-md { font-family: var(--font-wordmark); font-size: 26px; line-height: 1; font-weight: 700; letter-spacing: 0.06em; }
+.heading { font-family: var(--font-display-major); font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: 0.045em; }
+.feature-heading { font-family: var(--font-display-major); font-size: 15px; line-height: 1.2; font-weight: 700; letter-spacing: 0.045em; }
+.section-title { font-family: var(--font-ui); font-size: 12.5px; line-height: 1.2; font-weight: 600; }
+.body { font-family: var(--font-ui); font-size: 12.5px; line-height: 1.55; font-weight: 400; }
+.field-label { font-family: var(--font-ui); font-size: 11px; line-height: 1.2; font-weight: 400; }
+.select-label { font-family: var(--font-ui); font-size: 11px; line-height: 1; font-weight: 500; letter-spacing: 0.12em; }
+.status-pill { font-family: var(--font-ui); font-size: 10.5px; line-height: 1; font-weight: 500; letter-spacing: 0.22em; }
+.mono-coordinate { font-family: var(--font-mono-code); font-size: 12px; line-height: 1.2; font-weight: 500; }
+.mono-readout { font-family: var(--font-mono-code); font-size: 11px; line-height: 1.2; font-weight: 500; }
+.ring-caption { font-family: var(--font-mono-code); font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.12em; }
+.data-label { font-family: var(--font-mono-code); font-size: 9px; line-height: 1; font-weight: 500; letter-spacing: 0.12em; }
+.rail-short-code { font-family: var(--font-mono-code); font-size: 8.5px; line-height: 1; font-weight: 500; letter-spacing: 0.04em; }
+@font-face { font-family: "Orbitron"; src: url("../../../../libs/theme/fonts/Orbitron-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Outfit"; src: url("../../../../libs/theme/fonts/outfit-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Outfit"; src: url("../../../../libs/theme/fonts/outfit-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Outfit"; src: url("../../../../libs/theme/fonts/outfit-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Outfit"; src: url("../../../../libs/theme/fonts/outfit-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Fira Code"; src: url("../../../../libs/theme/fonts/fira-code-variable.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: swap; }
