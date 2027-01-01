@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.47.0](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.46.0...db-astro-suite-v1.47.0) (2027-01-01)
+
+
+### Features
+
+* **hub:** add the Celestory tool page ([#133](https://github.com/sidthesloth92/db-astro-suite/issues/133)) ([ea9dff7](https://github.com/sidthesloth92/db-astro-suite/commit/ea9dff73e4d57585ab733977a649c3fde8d19b85))
+
 ## [1.46.0](https://github.com/sidthesloth92/db-astro-suite/compare/db-astro-suite-v1.45.0...db-astro-suite-v1.46.0) (2026-12-23)
 
 
